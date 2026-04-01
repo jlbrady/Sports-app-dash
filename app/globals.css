@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root {
+  --font-heading: "Newsreader", Georgia, serif;
+  --font-body: "Space Grotesk", "Segoe UI", sans-serif;
+  --color-ink: #ecf1ff;
+  --color-surface: #0a1224;
+  --color-surface-2: #101c35;
+  --color-line: rgba(191, 208, 255, 0.14);
+  --color-muted: rgba(225, 233, 255, 0.72);
+  --color-warm: #f3c969;
+  --shadow-panel: 0 24px 70px rgba(3, 9, 22, 0.38);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background:
+    radial-gradient(circle at top left, rgba(54, 105, 255, 0.18), transparent 36%),
+    radial-gradient(circle at top right, rgba(229, 63, 63, 0.12), transparent 28%),
+    linear-gradient(180deg, #07101f 0%, #09162a 42%, #06101d 100%);
+  min-height: 100%;
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  margin: 0;
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(243, 201, 105, 0.28);
+}
+
+.live-dot {
+  animation: live-pulse 1.4s ease-out infinite;
+  background: #ff8f73;
+  border-radius: 9999px;
+  display: inline-block;
+  height: 0.55rem;
+  width: 0.55rem;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 143, 115, 0.55);
+    transform: scale(0.95);
+  }
+
+  70% {
+    box-shadow: 0 0 0 0.5rem rgba(255, 143, 115, 0);
+    transform: scale(1);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 143, 115, 0);
+    transform: scale(0.95);
+  }
+}

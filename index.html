@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NY Sports Desk</title>
+  <meta
+    name="description"
+    content="Local-first New York sports dashboard with league filters, team detail, and a citywide pulse board."
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="backdrop backdrop-a" aria-hidden="true"></div>
+  <div class="backdrop backdrop-b" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="title-lockup">
+        <p class="eyebrow">New York sports operations board</p>
+        <h1>NY Sports Desk</h1>
+        <p class="subcopy">
+          Citywide schedule, momentum, and team context in one local-first workspace.
+        </p>
+      </div>
+
+      <div class="topbar-meta">
+        <div class="meta-block">
+          <span class="meta-label">Clock</span>
+          <strong id="live-clock" aria-live="polite" aria-atomic="true">Loading...</strong>
+        </div>
+        <div class="meta-block">
+          <span class="meta-label">Feed</span>
+          <strong>Local demo data</strong>
+        </div>
+      </div>
+    </header>
+
+    <section class="toolbar" aria-label="Dashboard controls">
+      <div id="league-filters" class="league-filters"></div>
+      <div class="toolbar-note">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="summary-line" aria-live="polite" aria-atomic="true">Tracking the full city board.</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <aside class="team-rail" aria-label="Teams">
+        <div class="rail-header">
+          <p class="section-kicker">Selection</p>
+          <h2>Team board</h2>
+        </div>
+        <div id="team-list" class="team-list"></div>
+      </aside>
+
+      <section class="board" aria-label="Main dashboard">
+        <section class="focus-shell">
+          <div id="focus-panel" class="focus-panel"></div>
+          <div id="city-pulse" class="city-pulse"></div>
+        </section>
+
+        <section class="lane-grid">
+          <section class="lane">
+            <div class="section-heading">
+              <p class="section-kicker">Schedule</p>
+              <h2>Today's slate</h2>
+            </div>
+            <div id="schedule-list" class="schedule-list"></div>
+          </section>
+
+          <section class="lane">
+            <div class="section-heading">
+              <p class="section-kicker">Context</p>
+              <h2>Standings scan</h2>
+            </div>
+            <div id="standings-grid" class="standings-grid"></div>
+          </section>
+        </section>
+
+        <section class="story-module">
+          <div class="section-heading">
+            <p class="section-kicker">Front office tape</p>
+            <h2>Signal stream</h2>
+          </div>
+          <div id="story-tape" class="story-tape"></div>
+        </section>
+      </section>
+
+      <aside class="inspector" aria-label="Detailed notes">
+        <div id="detail-panel" class="detail-panel"></div>
+      </aside>
+    </main>
+  </div>
+</body>
+</html>

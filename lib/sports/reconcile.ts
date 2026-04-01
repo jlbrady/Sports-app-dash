@@ -1,0 +1,309 @@
+import manualOverrides from "@/data/manual-overrides.json";
+
+import { trackedTeamMap, trackedTeams } from "@/config/tracked-teams";
+import { normalizeName, uniqueBroadcasts } from "@/lib/sports/text-utils";
+import type {
+  BroadcastInfo,
+  BroadcastSource,
+  DashboardPayload,
+  DashboardState,
+  DashboardTeam,
+  ManualBroadcastOverride,
+  ScheduleSource,
+  ScoreSource,
+  SourceCandidate,
+  SourceSnapshot
+} from "@/lib/sports/types";
+
+const STATE_PRIORITY = {
+  live: 0,
+  upcoming: 1,
+  final: 2
+} as const;
+
+const SCORE_PRIORITY: Record<ScoreSource, number> = {
+  mlb: 0,
+  nhl: 0,
+  nba: 0,
+  ncaa: 0,
+  espn: 1
+};
+
+const SCHEDULE_PRIORITY: Record<ScheduleSource, number> = {
+  mlb: 0,
+  nhl: 0,
+  nba: 0,
+  mgoblue: 0,
+  espn: 1
+};
+
+const BROADCAST_PRIORITY: Record<BroadcastSource, number> = {
+  manual: 0,
+  mlb: 1,
+  nhl: 1,
+  nba: 1,
+  mgoblue: 1,
+  espn: 2
+};
+
+export function reconcileDashboard(
+  snapshots: SourceSnapshot[],
+  generatedAt = new Date().toISOString()
+): DashboardPayload {
+  const teams = trackedTeams.map((team) => reconcileTeam(team.teamKey, snapshots));
+
+  return {
+    generatedAt,
+    teams
+  };
+}
+
+function reconcileTeam(teamKey: string, snapshots: SourceSnapshot[]): DashboardTeam {
+  const team = trackedTeamMap.get(teamKey);
+
+  if (!team) {
+    throw new Error(`Unknown team: ${teamKey}`);
+  }
+
+  const candidates = snapshots
+    .map((snapshot) => snapshot.candidates[teamKey])
+    .filter((candidate): candidate is SourceCandidate => Boolean(candidate));
+
+  const baseCandidate = pickBaseCandidate(candidates);
+  const scoreCandidate = pickScoreCandidate(candidates, baseCandidate);
+  const scheduleCandidate = pickScheduleCandidate(candidates, baseCandidate);
+  const broadcastChoice = pickBroadcasts(candidates, baseCandidate, teamKey);
+  const stale = isTeamStale(teamKey, snapshots, scoreCandidate, scheduleCandidate, broadcastChoice.source);
+
+  if (!baseCandidate) {
+    const failed = hasRelevantFailure(team.league, snapshots);
+
+    return {
+      teamKey,
+      displayName: team.displayName,
+      league: team.league,
+      state: failed ? "source-error" : "season-complete",
+      opponent: null,
+      homeAway: null,
+      startTime: null,
+      score: null,
+      broadcasts: [],
+      sources: team.defaultSources,
+      sourceStatus: stale ? "stale" : "fresh"
+    };
+  }
+
+  const state = mapDashboardState(baseCandidate.state);
+
+  return {
+    teamKey,
+    displayName: team.displayName,
+    league: team.league,
+    state,
+    opponent: baseCandidate.opponent,
+    homeAway: baseCandidate.homeAway,
+    startTime: scheduleCandidate?.startTime ?? baseCandidate.startTime,
+    score: state === "live" ? scoreCandidate?.score ?? baseCandidate.score : baseCandidate.score,
+    broadcasts: broadcastChoice.broadcasts,
+    sources: {
+      score: scoreCandidate?.scoreSource ?? team.defaultSources.score,
+      schedule: scheduleCandidate?.scheduleSource ?? team.defaultSources.schedule,
+      broadcast: broadcastChoice.source ?? team.defaultSources.broadcast
+    },
+    sourceStatus: stale ? "stale" : "fresh"
+  };
+}
+
+function pickBaseCandidate(candidates: SourceCandidate[]) {
+  return [...candidates].sort((left, right) => {
+    const stateDelta = STATE_PRIORITY[left.state] - STATE_PRIORITY[right.state];
+
+    if (stateDelta !== 0) {
+      return stateDelta;
+    }
+
+    const leftScore = left.scoreSource ? SCORE_PRIORITY[left.scoreSource] : 5;
+    const rightScore = right.scoreSource ? SCORE_PRIORITY[right.scoreSource] : 5;
+
+    if (leftScore !== rightScore) {
+      return leftScore - rightScore;
+    }
+
+    const leftTime = left.startTime ? new Date(left.startTime).getTime() : Number.MAX_SAFE_INTEGER;
+    const rightTime = right.startTime ? new Date(right.startTime).getTime() : Number.MAX_SAFE_INTEGER;
+
+    return leftTime - rightTime;
+  })[0];
+}
+
+function pickScoreCandidate(candidates: SourceCandidate[], baseCandidate?: SourceCandidate) {
+  return candidates
+    .filter((candidate) => candidate.scoreSource)
+    .filter((candidate) => matchesEvent(candidate, baseCandidate))
+    .sort((left, right) => {
+      const leftPriority = left.scoreSource ? SCORE_PRIORITY[left.scoreSource] : 5;
+      const rightPriority = right.scoreSource ? SCORE_PRIORITY[right.scoreSource] : 5;
+
+      return leftPriority - rightPriority;
+    })[0];
+}
+
+function pickScheduleCandidate(candidates: SourceCandidate[], baseCandidate?: SourceCandidate) {
+  return candidates
+    .filter((candidate) => candidate.scheduleSource)
+    .filter((candidate) => matchesEvent(candidate, baseCandidate))
+    .sort((left, right) => {
+      const leftPriority = left.scheduleSource ? SCHEDULE_PRIORITY[left.scheduleSource] : 5;
+      const rightPriority = right.scheduleSource ? SCHEDULE_PRIORITY[right.scheduleSource] : 5;
+
+      return leftPriority - rightPriority;
+    })[0];
+}
+
+function pickBroadcasts(
+  candidates: SourceCandidate[],
+  baseCandidate: SourceCandidate | undefined,
+  teamKey: string
+): {
+  broadcasts: BroadcastInfo[];
+  source: BroadcastSource | undefined;
+} {
+  const override = findOverride(teamKey, baseCandidate);
+
+  if (override) {
+    return {
+      broadcasts: override.broadcasts,
+      source: "manual"
+    };
+  }
+
+  const candidate = candidates
+    .filter((item) => item.broadcastSource && item.broadcasts.length > 0)
+    .filter((item) => matchesEvent(item, baseCandidate))
+    .sort((left, right) => {
+      const leftPriority = left.broadcastSource ? BROADCAST_PRIORITY[left.broadcastSource] : 10;
+      const rightPriority = right.broadcastSource ? BROADCAST_PRIORITY[right.broadcastSource] : 10;
+
+      return leftPriority - rightPriority;
+    })[0];
+
+  return {
+    broadcasts: uniqueBroadcasts(candidate?.broadcasts ?? []),
+    source: candidate?.broadcastSource
+  };
+}
+
+function findOverride(teamKey: string, baseCandidate: SourceCandidate | undefined) {
+  const overrides = manualOverrides.overrides as ManualBroadcastOverride[];
+
+  if (!baseCandidate) {
+    return null;
+  }
+
+  return (
+    overrides.find((override) => {
+      if (override.teamKey !== teamKey) {
+        return false;
+      }
+
+      if (override.date && baseCandidate.startTime?.slice(0, 10) !== override.date) {
+        return false;
+      }
+
+      if (
+        override.opponentIncludes &&
+        !normalizeName(baseCandidate.opponent).includes(normalizeName(override.opponentIncludes))
+      ) {
+        return false;
+      }
+
+      return true;
+    }) ?? null
+  );
+}
+
+function matchesEvent(candidate: SourceCandidate, baseCandidate: SourceCandidate | undefined) {
+  if (!baseCandidate) {
+    return true;
+  }
+
+  if (candidate === baseCandidate) {
+    return true;
+  }
+
+  const sameOpponent =
+    normalizeName(candidate.opponent) !== "" &&
+    normalizeName(candidate.opponent) === normalizeName(baseCandidate.opponent);
+
+  if (sameOpponent) {
+    return true;
+  }
+
+  if (candidate.startTime && baseCandidate.startTime) {
+    const diff = Math.abs(
+      new Date(candidate.startTime).getTime() - new Date(baseCandidate.startTime).getTime()
+    );
+
+    if (diff <= 6 * 60 * 60 * 1000) {
+      return candidate.homeAway === baseCandidate.homeAway || candidate.homeAway === null;
+    }
+  }
+
+  return false;
+}
+
+function isTeamStale(
+  teamKey: string,
+  snapshots: SourceSnapshot[],
+  scoreCandidate: SourceCandidate | undefined,
+  scheduleCandidate: SourceCandidate | undefined,
+  broadcastSource: BroadcastSource | undefined
+) {
+  return snapshots.some((snapshot) => {
+    if (!snapshot.stale) {
+      return false;
+    }
+
+    const candidate = snapshot.candidates[teamKey];
+
+    if (!candidate) {
+      return hasRelevantFailure(trackedTeamMap.get(teamKey)!.league, [snapshot]);
+    }
+
+    return (
+      candidate === scoreCandidate ||
+      candidate === scheduleCandidate ||
+      candidate.broadcastSource === broadcastSource
+    );
+  });
+}
+
+function hasRelevantFailure(league: DashboardTeam["league"], snapshots: SourceSnapshot[]) {
+  const relevantSources = getRelevantSources(league);
+
+  return snapshots.some((snapshot) => snapshot.error && relevantSources.includes(snapshot.source));
+}
+
+function getRelevantSources(league: DashboardTeam["league"]) {
+  switch (league) {
+    case "MLB":
+      return ["mlb"];
+    case "NBA":
+      return ["nba", "espn"];
+    case "NHL":
+      return ["nhl"];
+    default:
+      return ["ncaa", "mgoblue", "espn"];
+  }
+}
+
+function mapDashboardState(state: SourceCandidate["state"]): DashboardState {
+  switch (state) {
+    case "live":
+      return "live";
+    case "upcoming":
+      return "upcoming";
+    default:
+      return "season-complete";
+  }
+}
