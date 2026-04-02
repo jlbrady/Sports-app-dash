@@ -1,32 +1,39 @@
 import type { Metadata } from "next";
-import { Newsreader, Space_Grotesk } from "next/font/google";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import type { ReactNode } from "react";
 
+import { AppThemeProvider } from "@/components/app-theme-provider";
 import "./globals.css";
 
-const headingFont = Newsreader({
-  subsets: ["latin"],
-  variable: "--font-heading"
-});
-
-const bodyFont = Space_Grotesk({
+const bodyFont = IBM_Plex_Sans({
   subsets: ["latin"],
   variable: "--font-body"
 });
 
+const monoFont = IBM_Plex_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  weight: ["400", "500", "600"]
+});
+
 export const metadata: Metadata = {
-  title: "NY + Michigan Sports Dashboard",
-  description: "Live and upcoming game tracker for New York pro teams and Michigan basketball and hockey."
+  title: "NY + Michigan Sports Operations Board",
+  description:
+    "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey."
 };
 
 export default function RootLayout({
   children
 }: Readonly<{
-  children: React.ReactNode;
+  children: ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${headingFont.variable} ${bodyFont.variable}`}>
-        {children}
+    <html lang="en" className={`${bodyFont.variable} ${monoFont.variable}`}>
+      <body>
+        <AppRouterCacheProvider options={{ enableCssLayer: true }}>
+          <AppThemeProvider>{children}</AppThemeProvider>
+        </AppRouterCacheProvider>
       </body>
     </html>
   );

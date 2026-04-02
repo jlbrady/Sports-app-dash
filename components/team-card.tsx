@@ -1,3 +1,12 @@
+import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
+import LiveTvRoundedIcon from "@mui/icons-material/LiveTvRounded";
+import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
+import SyncAltRoundedIcon from "@mui/icons-material/SyncAltRounded";
+import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
+import { Avatar, Box, Chip, Divider, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import type { ReactNode } from "react";
+
 import { trackedTeamMap } from "@/config/tracked-teams";
 import type { DashboardTeam } from "@/lib/sports/types";
 
@@ -20,9 +29,9 @@ const leagueLabels = {
 
 const stateLabels = {
   live: "Live",
-  upcoming: "Next Game",
+  upcoming: "Next Up",
   "season-complete": "Idle",
-  "source-error": "Delayed"
+  "source-error": "Needs Attention"
 } as const;
 
 export function TeamCard({ team }: { team: DashboardTeam }) {
@@ -32,125 +41,293 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
     return null;
   }
 
+  const stateTone = getStateTone(team);
+  const signalValue = getSignalValue(team);
   const opponentLabel = getOpponentLabel(team);
   const detailLabel = getDetailLabel(team);
-  const broadcastLabels = team.broadcasts.map((broadcast) => ({
-    ...broadcast,
-    label: broadcast.kind === "streaming" ? `${broadcast.name} Stream` : broadcast.name
-  }));
+  const sourceLine = `${team.sources.score.toUpperCase()} score / ${team.sources.schedule.toUpperCase()} schedule / ${team.sources.broadcast.toUpperCase()} watch`;
+  const broadcastLabels = team.broadcasts.map((broadcast) =>
+    broadcast.kind === "streaming" ? `${broadcast.name} Stream` : broadcast.name
+  );
 
   return (
-    <article
-      className="group relative overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.045] p-5 shadow-[0_24px_70px_rgba(3,9,22,0.36)] backdrop-blur-xl transition-transform duration-300 hover:-translate-y-1"
-      style={{
-        backgroundImage: `linear-gradient(145deg, ${withOpacity(teamConfig.primaryColor, 0.24)} 0%, rgba(9, 17, 31, 0.84) 48%, rgba(7, 12, 22, 0.96) 100%)`
+    <Paper
+      sx={{
+        borderRadius: 6,
+        display: "grid",
+        gap: 2,
+        overflow: "hidden",
+        p: 2.5,
+        position: "relative",
+        background: `linear-gradient(180deg, ${alpha(teamConfig.primaryColor, 0.4)} 0%, ${alpha("#08111f", 0.96)} 62%, ${alpha("#050b14", 0.98)} 100%)`
       }}
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-        style={{
-          backgroundImage: `linear-gradient(90deg, transparent, ${withOpacity(teamConfig.accentColor, 0.72)}, transparent)`
+      <Box
+        sx={{
+          background: `linear-gradient(90deg, ${alpha(teamConfig.accentColor, 0.96)}, transparent)`,
+          height: 4,
+          left: 0,
+          position: "absolute",
+          right: 0,
+          top: 0
         }}
       />
 
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <div
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-white/15 bg-black/15 p-2"
-            style={{
-              boxShadow: `inset 0 0 0 1px ${withOpacity(teamConfig.accentColor, 0.1)}`
+      <Stack direction="row" justifyContent="space-between" spacing={1.5}>
+        <Stack alignItems="center" direction="row" spacing={1.5}>
+          <Avatar
+            src={teamConfig.logoUrl}
+            sx={{
+              bgcolor: alpha(teamConfig.accentColor, 0.12),
+              border: `1px solid ${alpha(teamConfig.accentColor, 0.22)}`,
+              borderRadius: 3,
+              height: 52,
+              p: 1,
+              width: 52
             }}
-          >
-            <img
-              alt={`${teamConfig.displayName} logo`}
-              className="h-full w-full object-contain"
-              src={teamConfig.logoUrl}
-            />
-          </div>
+            variant="rounded"
+          />
 
-          <div className="min-w-0">
-            <p className="text-[0.7rem] font-medium uppercase tracking-[0.32em] text-white/60">
+          <Box>
+            <Typography color="text.secondary" variant="overline">
               {leagueLabels[team.league]}
-            </p>
-            <h2 className="truncate font-[family-name:var(--font-heading)] text-2xl text-white">
+            </Typography>
+            <Typography sx={{ lineHeight: 1.1 }} variant="h6">
               {teamConfig.shortName}
-            </h2>
-          </div>
-        </div>
+            </Typography>
+            <Typography color="text.secondary" sx={{ fontSize: "0.82rem" }}>
+              {teamConfig.displayName}
+            </Typography>
+          </Box>
+        </Stack>
 
-        <StatusBadge state={team.state} accentColor={teamConfig.accentColor} />
-      </div>
+        <Stack alignItems="flex-end" spacing={1}>
+          <Chip
+            label={stateLabels[team.state]}
+            size="small"
+            sx={{
+              backgroundColor: alpha(stateTone.main, 0.18),
+              borderColor: alpha(stateTone.main, 0.36),
+              color: stateTone.contrast
+            }}
+            variant="outlined"
+          />
+          <Chip
+            icon={team.sourceStatus === "fresh" ? <SensorsRoundedIcon /> : <WarningAmberRoundedIcon />}
+            label={team.sourceStatus === "fresh" ? "Fresh feed" : "Cached feed"}
+            size="small"
+            sx={{
+              color: "text.secondary",
+              "& .MuiChip-icon": {
+                color: team.sourceStatus === "fresh" ? "success.main" : "warning.main"
+              }
+            }}
+            variant="outlined"
+          />
+        </Stack>
+      </Stack>
 
-      <div className="mt-7">
-        <p className="text-sm uppercase tracking-[0.24em] text-white/55">{stateLabels[team.state]}</p>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-white">{opponentLabel}</p>
-        <p className="mt-3 text-sm leading-6 text-white/70">{detailLabel}</p>
-      </div>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "minmax(0, 1.2fr) minmax(220px, 0.8fr)"
+          }
+        }}
+      >
+        <Paper
+          sx={{
+            borderRadius: 4,
+            p: 2,
+            backgroundColor: alpha("#07111f", 0.7)
+          }}
+        >
+          <Typography color="text.secondary" variant="overline">
+            Matchup
+          </Typography>
+          <Typography sx={{ mt: 0.75 }} variant="h5">
+            {opponentLabel}
+          </Typography>
+          <Typography color="text.secondary" sx={{ lineHeight: 1.65, mt: 1.25 }} variant="body2">
+            {detailLabel}
+          </Typography>
+        </Paper>
 
-      <div className="mt-6 flex items-end justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.26em] text-white/45">Watch</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {broadcastLabels.length > 0 ? (
-              broadcastLabels.map((broadcast) => (
-                <span
-                  key={`${team.teamKey}-${broadcast.name}-${broadcast.kind}`}
-                  className="inline-flex items-center rounded-full border border-white/15 bg-black/20 px-3 py-1 text-xs font-medium text-white/85"
-                >
-                  {broadcast.label}
-                </span>
-              ))
-            ) : (
-              <span className="inline-flex items-center rounded-full border border-dashed border-white/15 px-3 py-1 text-xs text-white/55">
-                Broadcast TBD
-              </span>
-            )}
-          </div>
-        </div>
+        <Paper
+          sx={{
+            borderRadius: 4,
+            display: "grid",
+            gap: 1.5,
+            p: 2,
+            backgroundColor: alpha("#06101d", 0.88)
+          }}
+        >
+          <Stack alignItems="center" direction="row" justifyContent="space-between">
+            <Typography color="text.secondary" variant="overline">
+              Scoreboard
+            </Typography>
+            <Typography
+              sx={{
+                color: alpha(teamConfig.accentColor, 0.92),
+                fontFamily: "var(--font-mono)"
+              }}
+              variant="caption"
+            >
+              {team.state === "live" ? "LIVE" : "STANDBY"}
+            </Typography>
+          </Stack>
 
-        <div className="text-right">
-          <p className="text-xs uppercase tracking-[0.26em] text-white/45">Sources</p>
-          <p className="mt-2 text-xs leading-5 text-white/65">
-            {team.sources.score.toUpperCase()} score
-            <br />
-            {team.sources.schedule.toUpperCase()} schedule
-            <br />
-            {team.sources.broadcast.toUpperCase()} watch
-          </p>
-        </div>
-      </div>
+          {team.score ? (
+            <Stack alignItems="baseline" direction="row" justifyContent="space-between">
+              <Box>
+                <Typography color="text.secondary" variant="caption">
+                  {teamConfig.shortName}
+                </Typography>
+                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1 }} variant="h3">
+                  {team.score.team}
+                </Typography>
+              </Box>
+              <Typography color="text.secondary" sx={{ fontFamily: "var(--font-mono)" }} variant="h5">
+                -
+              </Typography>
+              <Box sx={{ textAlign: "right" }}>
+                <Typography color="text.secondary" variant="caption">
+                  Opponent
+                </Typography>
+                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1 }} variant="h3">
+                  {team.score.opponent}
+                </Typography>
+              </Box>
+            </Stack>
+          ) : (
+            <Typography color="text.secondary" sx={{ minHeight: 52 }} variant="body2">
+              Live scoring appears here automatically once the game starts.
+            </Typography>
+          )}
+        </Paper>
+      </Box>
 
-      {team.sourceStatus === "stale" ? (
-        <div className="mt-4 rounded-2xl border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-xs text-amber-100/85">
-          Using cached data while one or more providers catch up.
-        </div>
-      ) : null}
-    </article>
+      <Divider />
+
+      <Stack spacing={1.25}>
+        <TelemetryRow
+          icon={<AccessTimeRoundedIcon fontSize="small" />}
+          label="Clock"
+          value={team.startTime ? `${gameTimeFormatter.format(new Date(team.startTime))} ET` : "Schedule pending"}
+        />
+        <TelemetryRow
+          icon={<LiveTvRoundedIcon fontSize="small" />}
+          label="Watch"
+          value={broadcastLabels.length > 0 ? broadcastLabels.join(" | ") : "Broadcast assignment pending"}
+        />
+        <TelemetryRow
+          icon={<SyncAltRoundedIcon fontSize="small" />}
+          label="Source mix"
+          value={sourceLine}
+        />
+      </Stack>
+
+      <Box>
+        <Stack alignItems="center" direction="row" justifyContent="space-between" sx={{ mb: 0.9 }}>
+          <Typography color="text.secondary" variant="caption">
+            Signal confidence
+          </Typography>
+          <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="caption">
+            {signalValue}%
+          </Typography>
+        </Stack>
+        <LinearProgress
+          sx={{
+            "& .MuiLinearProgress-bar": {
+              backgroundImage: `linear-gradient(90deg, ${alpha(stateTone.main, 0.82)}, ${stateTone.main})`
+            }
+          }}
+          value={signalValue}
+          variant="determinate"
+        />
+      </Box>
+    </Paper>
   );
 }
 
-function StatusBadge({
-  state,
-  accentColor
+function TelemetryRow({
+  icon,
+  label,
+  value
 }: {
-  state: DashboardTeam["state"];
-  accentColor: string;
+  icon: ReactNode;
+  label: string;
+  value: string;
 }) {
-  const isLive = state === "live";
-
   return (
-    <span
-      className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em]"
-      style={{
-        borderColor: withOpacity(accentColor, isLive ? 0.7 : 0.26),
-        backgroundColor: withOpacity(accentColor, isLive ? 0.18 : 0.1),
-        color: "#ffffff"
-      }}
-    >
-      {isLive ? <span className="live-dot" /> : null}
-      {stateLabels[state]}
-    </span>
+    <Stack alignItems="flex-start" direction="row" spacing={1.25}>
+      <Box
+        sx={{
+          color: "primary.main",
+          display: "grid",
+          flexShrink: 0,
+          placeItems: "center",
+          pt: 0.25
+        }}
+      >
+        {icon}
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography color="text.secondary" variant="caption">
+          {label}
+        </Typography>
+        <Typography sx={{ lineHeight: 1.55 }} variant="body2">
+          {value}
+        </Typography>
+      </Box>
+    </Stack>
   );
+}
+
+function getStateTone(team: DashboardTeam) {
+  if (team.state === "live") {
+    return {
+      contrast: "#dfffee",
+      main: "#3dd68c"
+    };
+  }
+
+  if (team.state === "upcoming") {
+    return {
+      contrast: "#fff1dc",
+      main: "#ffb454"
+    };
+  }
+
+  if (team.state === "source-error") {
+    return {
+      contrast: "#ffe4e8",
+      main: "#ff6b7a"
+    };
+  }
+
+  return {
+    contrast: "#dbe7ff",
+    main: "#7296d1"
+  };
+}
+
+function getSignalValue(team: DashboardTeam) {
+  if (team.state === "live") {
+    return team.sourceStatus === "fresh" ? 100 : 74;
+  }
+
+  if (team.state === "upcoming") {
+    return team.sourceStatus === "fresh" ? 90 : 66;
+  }
+
+  if (team.state === "source-error") {
+    return 28;
+  }
+
+  return team.sourceStatus === "fresh" ? 72 : 56;
 }
 
 function getOpponentLabel(team: DashboardTeam) {
@@ -159,7 +336,7 @@ function getOpponentLabel(team: DashboardTeam) {
   }
 
   if (team.state === "season-complete") {
-    return "No game in the next 7 days";
+    return "No game in the next seven days";
   }
 
   if (!team.opponent) {
@@ -172,38 +349,16 @@ function getOpponentLabel(team: DashboardTeam) {
 
 function getDetailLabel(team: DashboardTeam) {
   if (team.state === "live" && team.score) {
-    return `${team.score.team} - ${team.score.opponent} right now`;
+    return `Current score: ${team.score.team}-${team.score.opponent}. Watch and source panels stay in sync during the live window.`;
   }
 
   if (team.state === "upcoming" && team.startTime) {
-    return `${gameTimeFormatter.format(new Date(team.startTime))} ET`;
+    return `Next scheduled window opens ${gameTimeFormatter.format(new Date(team.startTime))} ET.`;
   }
 
   if (team.state === "season-complete") {
-    return "Nothing scheduled inside the current seven-day window.";
+    return "Nothing is scheduled inside the current seven-day watch window.";
   }
 
-  if (team.state === "source-error") {
-    return "We could not reconcile a current game snapshot from the configured providers.";
-  }
-
-  if (team.startTime) {
-    return `${gameTimeFormatter.format(new Date(team.startTime))} ET`;
-  }
-
-  return "Schedule details are still loading.";
-}
-
-function withOpacity(hex: string, opacity: number) {
-  const value = hex.replace("#", "");
-
-  if (value.length !== 6) {
-    return hex;
-  }
-
-  const red = Number.parseInt(value.slice(0, 2), 16);
-  const green = Number.parseInt(value.slice(2, 4), 16);
-  const blue = Number.parseInt(value.slice(4, 6), 16);
-
-  return `rgba(${red}, ${green}, ${blue}, ${opacity})`;
+  return "One or more upstream providers missed the latest snapshot. Cached data stays visible until the next healthy refresh.";
 }
