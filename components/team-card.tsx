@@ -1,4 +1,5 @@
 import AccessTimeRoundedIcon from "@mui/icons-material/AccessTimeRounded";
+import DragIndicatorRoundedIcon from "@mui/icons-material/DragIndicatorRounded";
 import LiveTvRoundedIcon from "@mui/icons-material/LiveTvRounded";
 import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
 import SyncAltRoundedIcon from "@mui/icons-material/SyncAltRounded";
@@ -56,7 +57,8 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
         borderRadius: 6,
         display: "grid",
         gap: 2,
-        overflow: "hidden",
+        isolation: "isolate",
+        overflow: "visible",
         p: 2.5,
         position: "relative",
         background: `linear-gradient(180deg, ${alpha(teamConfig.primaryColor, 0.4)} 0%, ${alpha("#08111f", 0.96)} 62%, ${alpha("#050b14", 0.98)} 100%)`
@@ -65,6 +67,8 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
       <Box
         sx={{
           background: `linear-gradient(90deg, ${alpha(teamConfig.accentColor, 0.96)}, transparent)`,
+          borderTopLeftRadius: "inherit",
+          borderTopRightRadius: "inherit",
           height: 4,
           left: 0,
           position: "absolute",
@@ -92,13 +96,25 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
             <Typography color="text.secondary" variant="overline">
               {leagueLabels[team.league]}
             </Typography>
-            <Typography sx={{ lineHeight: 1.1 }} variant="h6">
+            <Typography sx={{ lineHeight: 1.2 }} variant="h6">
               {teamConfig.shortName}
             </Typography>
             <Typography color="text.secondary" sx={{ fontSize: "0.82rem" }}>
               {teamConfig.displayName}
             </Typography>
           </Box>
+
+          <Stack
+            alignItems="center"
+            direction="row"
+            spacing={0.35}
+            sx={{ color: alpha("#f4f7ff", 0.42), display: { xs: "none", sm: "inline-flex" } }}
+          >
+            <DragIndicatorRoundedIcon fontSize="small" />
+            <Typography color="inherit" variant="caption">
+              Drag
+            </Typography>
+          </Stack>
         </Stack>
 
         <Stack alignItems="flex-end" spacing={1}>
@@ -147,7 +163,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
           <Typography color="text.secondary" variant="overline">
             Matchup
           </Typography>
-          <Typography sx={{ mt: 0.75 }} variant="h5">
+          <Typography sx={{ lineHeight: 1.12, mt: 0.75 }} variant="h5">
             {opponentLabel}
           </Typography>
           <Typography color="text.secondary" sx={{ lineHeight: 1.65, mt: 1.25 }} variant="body2">
@@ -185,7 +201,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
                 <Typography color="text.secondary" variant="caption">
                   {teamConfig.shortName}
                 </Typography>
-                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1 }} variant="h3">
+                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1.08 }} variant="h3">
                   {team.score.team}
                 </Typography>
               </Box>
@@ -196,7 +212,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
                 <Typography color="text.secondary" variant="caption">
                   Opponent
                 </Typography>
-                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1 }} variant="h3">
+                <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1.08 }} variant="h3">
                   {team.score.opponent}
                 </Typography>
               </Box>

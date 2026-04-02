@@ -1,9 +1,13 @@
 export type TeamKey =
   | "yankees"
+  | "mets"
   | "michigan-basketball"
   | "michigan-hockey"
   | "knicks"
+  | "nets"
   | "rangers"
+  | "islanders"
+  | "devils"
   | "red-sox"
   | "celtics"
   | "bruins";

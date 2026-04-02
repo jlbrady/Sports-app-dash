@@ -42,11 +42,19 @@ const theme = createTheme({
     h1: {
       fontWeight: 700,
       letterSpacing: "-0.06em",
-      lineHeight: 0.95
+      lineHeight: 1.02
+    },
+    h3: {
+      fontWeight: 700,
+      lineHeight: 1.06
     },
     h2: {
       fontWeight: 700,
       letterSpacing: "-0.04em"
+    },
+    h5: {
+      fontWeight: 600,
+      lineHeight: 1.12
     },
     h4: {
       fontWeight: 700,
@@ -54,16 +62,19 @@ const theme = createTheme({
     },
     h6: {
       fontWeight: 600,
-      letterSpacing: "-0.02em"
+      letterSpacing: "-0.02em",
+      lineHeight: 1.18
     },
     button: {
       fontWeight: 600,
+      lineHeight: 1.2,
       textTransform: "none"
     },
     overline: {
       fontSize: "0.68rem",
       fontWeight: 700,
-      letterSpacing: "0.28em"
+      letterSpacing: "0.28em",
+      lineHeight: 1.45
     }
   },
   components: {
@@ -136,6 +147,8 @@ const theme = createTheme({
         root: {
           borderRadius: 999,
           fontWeight: 600,
+          lineHeight: 1.2,
+          minHeight: 44,
           paddingBlock: 10,
           paddingInline: 18
         },
@@ -147,27 +160,44 @@ const theme = createTheme({
     MuiChip: {
       styleOverrides: {
         root: {
+          alignItems: "center",
           borderRadius: 999,
-          fontWeight: 600
+          fontWeight: 600,
+          height: "auto",
+          minHeight: 32,
+          paddingBlock: 2
         },
         label: {
+          lineHeight: 1.25,
           paddingInline: 10
         }
       }
     },
     MuiToggleButtonGroup: {
       styleOverrides: {
+        root: {
+          overflow: "visible"
+        },
         grouped: {
-          borderColor: alpha("#d9e4ff", 0.1)
+          borderColor: alpha("#d9e4ff", 0.1),
+          borderRadius: "999px !important",
+          margin: 0,
+          "&:not(:first-of-type)": {
+            borderLeft: `1px solid ${alpha("#d9e4ff", 0.1)}`,
+            marginLeft: 0
+          }
         }
       }
     },
     MuiToggleButton: {
       styleOverrides: {
         root: {
+          alignItems: "center",
           borderColor: alpha("#d9e4ff", 0.12),
           borderRadius: 999,
           color: alpha("#f4f7ff", 0.7),
+          lineHeight: 1.2,
+          minHeight: 44,
           paddingInline: 16,
           textTransform: "none",
           "&.Mui-selected": {

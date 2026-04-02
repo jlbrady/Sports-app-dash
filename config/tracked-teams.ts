@@ -47,11 +47,29 @@ export const trackedTeams = [
     }
   },
   {
+    teamKey: "mets",
+    displayName: "New York Mets",
+    shortName: "Mets",
+    league: "MLB",
+    order: 1,
+    leagueTeamId: 121,
+    logoUrl: "https://www.mlbstatic.com/team-logos/121.svg",
+    primaryColor: "#002d72",
+    accentColor: "#ff5910",
+    aliases: ["new york mets", "mets", "ny mets"],
+    espnSportPath: "baseball/mlb",
+    defaultSources: {
+      score: "mlb",
+      schedule: "mlb",
+      broadcast: "mlb"
+    }
+  },
+  {
     teamKey: "michigan-basketball",
     displayName: "Michigan Basketball",
     shortName: "Michigan MBB",
     league: "NCAAMB",
-    order: 1,
+    order: 2,
     logoUrl: "https://mgoblue.com/images/logos/site/site.png",
     primaryColor: "#00274c",
     accentColor: "#ffcb05",
@@ -69,7 +87,7 @@ export const trackedTeams = [
     displayName: "Michigan Hockey",
     shortName: "Michigan Hockey",
     league: "NCAAH",
-    order: 2,
+    order: 3,
     logoUrl: "https://mgoblue.com/images/logos/site/site.png",
     primaryColor: "#0a2c56",
     accentColor: "#ffcb05",
@@ -87,7 +105,7 @@ export const trackedTeams = [
     displayName: "New York Knicks",
     shortName: "Knicks",
     league: "NBA",
-    order: 3,
+    order: 4,
     leagueTeamId: 1610612752,
     logoUrl: "https://cdn.nba.com/logos/nba/1610612752/global/L/logo.svg",
     primaryColor: "#1d428a",
@@ -102,11 +120,30 @@ export const trackedTeams = [
     }
   },
   {
+    teamKey: "nets",
+    displayName: "Brooklyn Nets",
+    shortName: "Nets",
+    league: "NBA",
+    order: 5,
+    leagueTeamId: 1610612751,
+    logoUrl: "https://cdn.nba.com/logos/nba/1610612751/global/L/logo.svg",
+    primaryColor: "#0f1116",
+    accentColor: "#ffffff",
+    aliases: ["brooklyn nets", "nets"],
+    scheduleUrl: "https://www.nba.com/nets/schedule",
+    espnSportPath: "basketball/nba",
+    defaultSources: {
+      score: "nba",
+      schedule: "nba",
+      broadcast: "nba"
+    }
+  },
+  {
     teamKey: "rangers",
     displayName: "New York Rangers",
     shortName: "Rangers",
     league: "NHL",
-    order: 4,
+    order: 6,
     leagueAbbreviation: "NYR",
     logoUrl: "https://assets.nhle.com/logos/nhl/svg/NYR_light.svg",
     primaryColor: "#0038a8",
@@ -120,11 +157,47 @@ export const trackedTeams = [
     }
   },
   {
+    teamKey: "islanders",
+    displayName: "New York Islanders",
+    shortName: "Islanders",
+    league: "NHL",
+    order: 7,
+    leagueAbbreviation: "NYI",
+    logoUrl: "https://assets.nhle.com/logos/nhl/svg/NYI_light.svg",
+    primaryColor: "#00539b",
+    accentColor: "#f47d30",
+    aliases: ["new york islanders", "islanders", "nyi"],
+    espnSportPath: "hockey/nhl",
+    defaultSources: {
+      score: "nhl",
+      schedule: "nhl",
+      broadcast: "nhl"
+    }
+  },
+  {
+    teamKey: "devils",
+    displayName: "New Jersey Devils",
+    shortName: "Devils",
+    league: "NHL",
+    order: 8,
+    leagueAbbreviation: "NJD",
+    logoUrl: "https://assets.nhle.com/logos/nhl/svg/NJD_light.svg",
+    primaryColor: "#ce1126",
+    accentColor: "#111111",
+    aliases: ["new jersey devils", "devils", "nj devils"],
+    espnSportPath: "hockey/nhl",
+    defaultSources: {
+      score: "nhl",
+      schedule: "nhl",
+      broadcast: "nhl"
+    }
+  },
+  {
     teamKey: "red-sox",
     displayName: "Boston Red Sox",
     shortName: "Red Sox",
     league: "MLB",
-    order: 5,
+    order: 9,
     leagueTeamId: 111,
     logoUrl: "https://www.mlbstatic.com/team-logos/111.svg",
     primaryColor: "#bd3039",
@@ -142,7 +215,7 @@ export const trackedTeams = [
     displayName: "Boston Celtics",
     shortName: "Celtics",
     league: "NBA",
-    order: 6,
+    order: 10,
     leagueTeamId: 1610612738,
     logoUrl: "https://cdn.nba.com/logos/nba/1610612738/global/L/logo.svg",
     primaryColor: "#007a33",
@@ -161,7 +234,7 @@ export const trackedTeams = [
     displayName: "Boston Bruins",
     shortName: "Bruins",
     league: "NHL",
-    order: 7,
+    order: 11,
     leagueAbbreviation: "BOS",
     logoUrl: "https://assets.nhle.com/logos/nhl/svg/BOS_light.svg",
     primaryColor: "#ffb81c",
@@ -175,5 +248,16 @@ export const trackedTeams = [
     }
   }
 ] satisfies TrackedTeam[];
+
+export const defaultDashboardTeamKeys: TeamKey[] = [
+  "yankees",
+  "michigan-basketball",
+  "michigan-hockey",
+  "knicks",
+  "rangers",
+  "red-sox",
+  "celtics",
+  "bruins"
+];
 
 export const trackedTeamMap = new Map(trackedTeams.map((team) => [team.teamKey, team]));

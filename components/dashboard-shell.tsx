@@ -9,6 +9,7 @@ import TravelExploreRoundedIcon from "@mui/icons-material/TravelExploreRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -16,6 +17,7 @@ import {
   Divider,
   Paper,
   Stack,
+  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography
@@ -26,7 +28,15 @@ import { startTransition, useEffect, useEffectEvent, useState } from "react";
 
 import { TeamCard } from "@/components/team-card";
 import { trackedTeamMap } from "@/config/tracked-teams";
-import type { DashboardLeague, DashboardPayload, DashboardTeam } from "@/lib/sports/types";
+import {
+  buildDefaultSelectedTeamKeys,
+  buildDefaultTeamOrder,
+  parseStoredTeamKeys,
+  reconcileSelectedTeamKeys,
+  reconcileTeamOrder,
+  reorderVisibleTeamKeys
+} from "@/lib/dashboard/board-preferences";
+import type { DashboardLeague, DashboardPayload, DashboardTeam, TeamKey } from "@/lib/sports/types";
 
 const updatedAtFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -44,18 +54,23 @@ const leagueLabels: Record<DashboardLeague | "ALL", string> = {
   NCAAH: "NCAA Hockey"
 };
 
-const priorityOrder: Record<DashboardTeam["state"], number> = {
-  live: 0,
-  upcoming: 1,
-  "source-error": 2,
-  "season-complete": 3
-};
+const TEAM_SELECTION_STORAGE_KEY = "silly-sports-dash.selected-teams.v1";
+const TEAM_ORDER_STORAGE_KEY = "silly-sports-dash.team-order.v1";
 
 export function DashboardShell({ initialData }: { initialData: DashboardPayload }) {
+  const initialTeamKeys = initialData.teams.map((team) => team.teamKey);
   const [data, setData] = useState(initialData);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [selectedLeague, setSelectedLeague] = useState<DashboardLeague | "ALL">("ALL");
+  const [searchInputValue, setSearchInputValue] = useState("");
+  const [selectedTeamKeys, setSelectedTeamKeys] = useState<TeamKey[]>(() =>
+    buildDefaultSelectedTeamKeys(initialTeamKeys)
+  );
+  const [teamOrder, setTeamOrder] = useState<TeamKey[]>(() => buildDefaultTeamOrder(initialTeamKeys));
+  const [draggedTeamKey, setDraggedTeamKey] = useState<TeamKey | null>(null);
+  const [dropTargetTeamKey, setDropTargetTeamKey] = useState<TeamKey | null>(null);
+  const [hasHydratedPreferences, setHasHydratedPreferences] = useState(false);
 
   const refreshData = useEffectEvent(async (force = false) => {
     try {
@@ -90,10 +105,52 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
     return () => window.clearInterval(intervalId);
   }, [refreshData]);
 
-  const liveTeams = data.teams.filter((team) => team.state === "live");
-  const upcomingTeams = data.teams.filter((team) => team.state === "upcoming");
-  const staleTeams = data.teams.filter((team) => team.sourceStatus === "stale");
-  const attentionTeams = data.teams.filter(
+  useEffect(() => {
+    const availableKeys = data.teams.map((team) => team.teamKey);
+
+    if (!hasHydratedPreferences) {
+      const storedSelectedKeys = parseStoredTeamKeys(
+        window.localStorage.getItem(TEAM_SELECTION_STORAGE_KEY)
+      );
+      const storedTeamOrder = parseStoredTeamKeys(window.localStorage.getItem(TEAM_ORDER_STORAGE_KEY));
+
+      if (storedSelectedKeys) {
+        setSelectedTeamKeys(reconcileSelectedTeamKeys(storedSelectedKeys, availableKeys));
+      }
+
+      if (storedTeamOrder) {
+        setTeamOrder(reconcileTeamOrder(storedTeamOrder, availableKeys));
+      }
+
+      setHasHydratedPreferences(true);
+      return;
+    }
+
+    setSelectedTeamKeys((current) => reconcileSelectedTeamKeys(current, availableKeys));
+    setTeamOrder((current) => reconcileTeamOrder(current, availableKeys));
+  }, [data.teams, hasHydratedPreferences]);
+
+  useEffect(() => {
+    if (!hasHydratedPreferences) {
+      return;
+    }
+
+    window.localStorage.setItem(TEAM_SELECTION_STORAGE_KEY, JSON.stringify(selectedTeamKeys));
+    window.localStorage.setItem(TEAM_ORDER_STORAGE_KEY, JSON.stringify(teamOrder));
+  }, [hasHydratedPreferences, selectedTeamKeys, teamOrder]);
+
+  const availableTeamsByKey = new Map(data.teams.map((team) => [team.teamKey, team]));
+  const availableTeamKeys = data.teams.map((team) => team.teamKey);
+  const selectedTeamKeySet = new Set(selectedTeamKeys);
+  const selectedTeams = teamOrder
+    .filter((teamKey) => selectedTeamKeySet.has(teamKey))
+    .map((teamKey) => availableTeamsByKey.get(teamKey))
+    .filter((team): team is DashboardTeam => Boolean(team));
+
+  const liveTeams = selectedTeams.filter((team) => team.state === "live");
+  const upcomingTeams = selectedTeams.filter((team) => team.state === "upcoming");
+  const staleTeams = selectedTeams.filter((team) => team.sourceStatus === "stale");
+  const attentionTeams = selectedTeams.filter(
     (team) => team.sourceStatus === "stale" || team.state === "source-error"
   );
 
@@ -102,20 +159,22 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
     ...(Array.from(new Set(data.teams.map((team) => team.league))) as DashboardLeague[])
   ];
 
-  const visibleTeams = data.teams
-    .filter((team) => selectedLeague === "ALL" || team.league === selectedLeague)
-    .sort((left, right) => {
-      const stateDelta = priorityOrder[left.state] - priorityOrder[right.state];
+  const visibleTeamKeys = teamOrder.filter((teamKey) => {
+    if (!selectedTeamKeySet.has(teamKey)) {
+      return false;
+    }
 
-      if (stateDelta !== 0) {
-        return stateDelta;
-      }
-
-      return (
-        (trackedTeamMap.get(left.teamKey)?.order ?? Number.MAX_SAFE_INTEGER) -
-        (trackedTeamMap.get(right.teamKey)?.order ?? Number.MAX_SAFE_INTEGER)
-      );
-    });
+    const team = availableTeamsByKey.get(teamKey);
+    return Boolean(team) && (selectedLeague === "ALL" || team.league === selectedLeague);
+  });
+  const visibleTeams = visibleTeamKeys
+    .map((teamKey) => availableTeamsByKey.get(teamKey))
+    .filter((team): team is DashboardTeam => Boolean(team));
+  const addableTeams = teamOrder
+    .filter((teamKey) => !selectedTeamKeySet.has(teamKey))
+    .map((teamKey) => availableTeamsByKey.get(teamKey))
+    .filter((team): team is DashboardTeam => Boolean(team));
+  const defaultSelectedTeamKeys = buildDefaultSelectedTeamKeys(availableTeamKeys);
 
   return (
     <Box component="main" sx={{ px: { xs: 2, md: 3 }, py: { xs: 3, md: 4 } }}>
@@ -123,7 +182,8 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
         <Paper
           sx={{
             borderRadius: 7,
-            overflow: "hidden",
+            isolation: "isolate",
+            overflow: "visible",
             p: { xs: 2.5, md: 3.5 },
             position: "relative"
           }}
@@ -132,6 +192,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             sx={{
               background:
                 "radial-gradient(circle at 20% 0%, rgba(125, 196, 255, 0.22), transparent 42%), radial-gradient(circle at 100% 12%, rgba(255, 180, 84, 0.12), transparent 28%)",
+              borderRadius: "inherit",
               inset: 0,
               pointerEvents: "none",
               position: "absolute"
@@ -232,57 +293,157 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               value={String(upcomingTeams.length)}
             />
             <SummaryPanel
-              detail="Total teams visible on this board."
+              detail={`Showing ${selectedTeams.length} of ${data.teams.length} tracked teams.`}
               icon={<DashboardRoundedIcon />}
-              label="Tracked teams"
-              value={String(data.teams.length)}
+              label="Visible teams"
+              value={String(selectedTeams.length)}
             />
             <SummaryPanel
               detail={attentionTeams.length > 0 ? "Cached or degraded sources need attention." : "Every source is reporting cleanly."}
               icon={attentionTeams.length > 0 ? <WarningAmberRoundedIcon /> : <AutoGraphRoundedIcon />}
               label="Feed health"
-              value={`${data.teams.length - attentionTeams.length}/${data.teams.length}`}
+              value={
+                selectedTeams.length > 0
+                  ? `${selectedTeams.length - attentionTeams.length}/${selectedTeams.length}`
+                  : "0/0"
+              }
             />
           </Box>
         </Paper>
 
         <Paper sx={{ borderRadius: 5, p: 2.25 }}>
-          <Stack
-            direction={{ xs: "column", lg: "row" }}
-            gap={2}
-            justifyContent="space-between"
-          >
-            <Box>
-              <Typography color="text.secondary" variant="overline">
-                Board controls
-              </Typography>
-              <Typography sx={{ mt: 0.4 }} variant="h6">
-                Filter by league without losing priority order
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
-                Live cards stay at the top, upcoming windows stay next, and stale feeds remain visibly flagged like a dashboard alert queue.
-              </Typography>
-            </Box>
+          <Stack gap={2.25}>
+            <Stack direction={{ xs: "column", xl: "row" }} gap={2.5} justifyContent="space-between">
+              <Box sx={{ maxWidth: 660 }}>
+                <Typography color="text.secondary" variant="overline">
+                  Board controls
+                </Typography>
+                <Typography sx={{ mt: 0.4 }} variant="h6">
+                  Search teams, trim the board, and drag cards into your own order
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
+                  Add hidden teams from the search bar, remove any card from the active board, and keep your preferred ranking pinned between refreshes.
+                </Typography>
+              </Box>
 
-            <ToggleButtonGroup
-              exclusive
-              onChange={(_, nextValue: DashboardLeague | "ALL" | null) => {
-                if (nextValue) {
-                  setSelectedLeague(nextValue);
-                }
-              }}
-              sx={{ alignSelf: { lg: "center" }, flexWrap: "wrap", gap: 1 }}
-              value={selectedLeague}
-            >
-              {leagueOptions.map((league) => (
-                <ToggleButton key={league} value={league}>
-                  {leagueLabels[league]}{" "}
-                  {league === "ALL"
-                    ? data.teams.length
-                    : data.teams.filter((team) => team.league === league).length}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
+              <Autocomplete
+                clearOnBlur={false}
+                fullWidth
+                getOptionLabel={(option) => option.displayName}
+                isOptionEqualToValue={(option, value) => option.teamKey === value.teamKey}
+                noOptionsText="Every tracked team is already on the board."
+                onChange={(_, nextTeam) => {
+                  if (!nextTeam) {
+                    return;
+                  }
+
+                  setSelectedTeamKeys((current) =>
+                    current.includes(nextTeam.teamKey) ? current : [...current, nextTeam.teamKey]
+                  );
+                  setSearchInputValue("");
+                }}
+                onInputChange={(_, nextValue) => {
+                  setSearchInputValue(nextValue);
+                }}
+                options={addableTeams}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    helperText={
+                      addableTeams.length > 0
+                        ? "Search by city or team name to add another card."
+                        : "All tracked teams are already visible."
+                    }
+                    label="Add a team"
+                    placeholder="Search Mets, Nets, Islanders..."
+                  />
+                )}
+                renderOption={(props, option) => {
+                  const trackedTeam = trackedTeamMap.get(option.teamKey);
+
+                  return (
+                    <Box component="li" {...props}>
+                      <Box>
+                        <Typography variant="subtitle2">
+                          {trackedTeam?.shortName ?? option.displayName}
+                        </Typography>
+                        <Typography color="text.secondary" variant="body2">
+                          {option.displayName} - {leagueLabels[option.league]}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  );
+                }}
+                sx={{ maxWidth: { xl: 460 }, width: "100%" }}
+                value={null}
+                inputValue={searchInputValue}
+              />
+            </Stack>
+
+            <Stack direction={{ xs: "column", xl: "row" }} gap={2} justifyContent="space-between">
+              <Stack gap={1}>
+                <Typography color="text.secondary" variant="caption">
+                  Active board
+                </Typography>
+                <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+                  {selectedTeams.length > 0 ? (
+                    selectedTeams.map((team) => (
+                      <Chip
+                        key={team.teamKey}
+                        label={trackedTeamMap.get(team.teamKey)?.shortName ?? team.displayName}
+                        onDelete={() => {
+                          setSelectedTeamKeys((current) =>
+                            current.filter((teamKey) => teamKey !== team.teamKey)
+                          );
+                        }}
+                        variant="outlined"
+                      />
+                    ))
+                  ) : (
+                    <Typography color="text.secondary" sx={{ py: 0.25 }} variant="body2">
+                      No teams are currently pinned. Use the search bar above to add cards back in.
+                    </Typography>
+                  )}
+                </Stack>
+              </Stack>
+
+              <Stack gap={1.25} sx={{ alignItems: { xl: "flex-end" } }}>
+                <Button
+                  onClick={() => {
+                    setSelectedLeague("ALL");
+                    setSelectedTeamKeys(defaultSelectedTeamKeys);
+                    setTeamOrder(buildDefaultTeamOrder(availableTeamKeys));
+                  }}
+                  variant="outlined"
+                >
+                  Restore defaults
+                </Button>
+
+                <ToggleButtonGroup
+                  exclusive
+                  onChange={(_, nextValue: DashboardLeague | "ALL" | null) => {
+                    if (nextValue) {
+                      setSelectedLeague(nextValue);
+                    }
+                  }}
+                  sx={{ alignSelf: { xl: "flex-end" }, flexWrap: "wrap", gap: 1 }}
+                  value={selectedLeague}
+                >
+                  {leagueOptions.map((league) => (
+                    <ToggleButton key={league} value={league}>
+                      {leagueLabels[league]}{" "}
+                      {league === "ALL"
+                        ? selectedTeams.length
+                        : selectedTeams.filter((team) => team.league === league).length}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+              </Stack>
+            </Stack>
+
+            <Typography color="text.secondary" variant="body2">
+              Drag any visible card to reprioritize it. Your active teams and card order stay saved in this browser.
+            </Typography>
           </Stack>
         </Paper>
 
@@ -312,9 +473,83 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               }
             }}
           >
-            {visibleTeams.map((team) => (
-              <TeamCard key={team.teamKey} team={team} />
-            ))}
+            {visibleTeams.length > 0 ? (
+              visibleTeams.map((team) => (
+                <Box
+                  draggable={visibleTeams.length > 1}
+                  key={team.teamKey}
+                  onDragEnd={() => {
+                    setDraggedTeamKey(null);
+                    setDropTargetTeamKey(null);
+                  }}
+                  onDragOver={(event) => {
+                    if (!draggedTeamKey || draggedTeamKey === team.teamKey) {
+                      return;
+                    }
+
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+
+                    if (dropTargetTeamKey !== team.teamKey) {
+                      setDropTargetTeamKey(team.teamKey);
+                    }
+                  }}
+                  onDragStart={(event) => {
+                    setDraggedTeamKey(team.teamKey);
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", team.teamKey);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+
+                    const activeTeamKey = (draggedTeamKey ??
+                      event.dataTransfer.getData("text/plain")) as TeamKey;
+
+                    setTeamOrder((current) =>
+                      reorderVisibleTeamKeys(current, visibleTeamKeys, activeTeamKey, team.teamKey)
+                    );
+                    setDraggedTeamKey(null);
+                    setDropTargetTeamKey(null);
+                  }}
+                  sx={{
+                    cursor: visibleTeams.length > 1 ? (draggedTeamKey === team.teamKey ? "grabbing" : "grab") : "default",
+                    opacity: draggedTeamKey === team.teamKey ? 0.72 : 1,
+                    outline: dropTargetTeamKey === team.teamKey ? `1px solid ${alpha("#7dc4ff", 0.5)}` : "none",
+                    outlineOffset: 6,
+                    transform:
+                      draggedTeamKey === team.teamKey
+                        ? "scale(0.985)"
+                        : dropTargetTeamKey === team.teamKey
+                          ? "translateY(-4px)"
+                          : "none",
+                    transition: "transform 160ms ease, opacity 160ms ease, outline-color 160ms ease",
+                    "& > *": {
+                      height: "100%"
+                    }
+                  }}
+                >
+                  <TeamCard team={team} />
+                </Box>
+              ))
+            ) : (
+              <Paper
+                sx={{
+                  borderRadius: 5,
+                  gridColumn: "1 / -1",
+                  p: 3
+                }}
+              >
+                <Typography color="text.secondary" variant="overline">
+                  Empty board
+                </Typography>
+                <Typography sx={{ mt: 0.4 }} variant="h6">
+                  No teams match the current setup
+                </Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.8, lineHeight: 1.8 }} variant="body2">
+                  Add another team from the search bar above or switch the league filter back to All feeds.
+                </Typography>
+              </Paper>
+            )}
           </Box>
 
           <Stack spacing={2.5}>
@@ -436,7 +671,7 @@ function SummaryPanel({
         </Typography>
         <Box sx={{ color: "primary.main", display: "grid", placeItems: "center" }}>{icon}</Box>
       </Stack>
-      <Typography sx={{ fontFamily: "var(--font-mono)", mt: 1.4 }} variant="h3">
+      <Typography sx={{ fontFamily: "var(--font-mono)", lineHeight: 1.08, mt: 1.4 }} variant="h3">
         {value}
       </Typography>
       <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">

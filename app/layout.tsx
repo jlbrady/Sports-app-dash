@@ -18,9 +18,28 @@ const monoFont = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "NY + Michigan Sports Operations Board",
+  metadataBase: new URL("https://sillysportsdash.com"),
+  title: "Silly Sports Dash",
+  applicationName: "Silly Sports Dash",
   description:
-    "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey."
+    "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey.",
+  alternates: {
+    canonical: "/"
+  },
+  openGraph: {
+    title: "Silly Sports Dash",
+    description:
+      "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey.",
+    siteName: "Silly Sports Dash",
+    type: "website",
+    url: "/"
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Silly Sports Dash",
+    description:
+      "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey."
+  }
 };
 
 export default function RootLayout({
