@@ -46,7 +46,10 @@ export async function fetchNhlSnapshot(now = new Date()): Promise<SourceSnapshot
       const data = await fetchJson<NhlScheduleResponse>(url);
       const candidates = (data.games ?? [])
         .map((game) => toNhlCandidate(game, team.leagueAbbreviation ?? "", team.teamKey))
-        .filter((candidate): candidate is SourceCandidate => Boolean(candidate))
+        .filter(
+          (candidate): candidate is NonNullable<ReturnType<typeof toNhlCandidate>> =>
+            Boolean(candidate)
+        )
         .filter((candidate) => {
           if (!candidate.startTime) {
             return candidate.state === "live";

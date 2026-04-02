@@ -30,7 +30,10 @@ export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapsho
       const trackedTeam = trackedTeams.find((team) => team.teamKey === teamKey)!;
       const candidates = collectContestObjects(data)
         .map((contest) => toNcaaCandidate(contest, trackedTeam, teamKey))
-        .filter((candidate): candidate is SourceCandidate => Boolean(candidate));
+        .filter(
+          (candidate): candidate is NonNullable<ReturnType<typeof toNcaaCandidate>> =>
+            Boolean(candidate)
+        );
 
       return [teamKey, chooseLiveOrNext(candidates, now) ?? null] as const;
     })

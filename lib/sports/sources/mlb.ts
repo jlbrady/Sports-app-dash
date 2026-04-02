@@ -56,7 +56,10 @@ export async function fetchMlbSnapshot(now = new Date()): Promise<SourceSnapshot
       const games = (data.dates ?? []).flatMap((date) => date.games ?? []);
       const candidates = games
         .map((game) => toMlbCandidate(game, team.leagueTeamId ?? 0, team.teamKey))
-        .filter((candidate): candidate is SourceCandidate => Boolean(candidate));
+        .filter(
+          (candidate): candidate is NonNullable<ReturnType<typeof toMlbCandidate>> =>
+            Boolean(candidate)
+        );
 
       return [team.teamKey, chooseLiveOrNext(candidates, now) ?? null] as const;
     })
