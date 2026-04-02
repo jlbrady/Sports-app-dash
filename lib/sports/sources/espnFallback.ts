@@ -94,7 +94,11 @@ export async function fetchEspnFallbackSnapshot(now = new Date()): Promise<Sourc
   };
 }
 
-function toEspnCandidate(event: EspnEvent, teamKey: string, team: (typeof trackedTeams)[number]) {
+function toEspnCandidate(
+  event: EspnEvent,
+  teamKey: SourceCandidate["teamKey"],
+  team: (typeof trackedTeams)[number]
+) {
   const competition = event.competitions?.[0];
   const tracked = competition?.competitors?.find((competitor) =>
     matchTeamAlias(

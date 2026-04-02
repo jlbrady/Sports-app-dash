@@ -1,14 +1,10 @@
-import type { BroadcastSource, DashboardLeague, ScheduleSource, ScoreSource } from "@/lib/sports/types";
-
-export type TeamKey =
-  | "yankees"
-  | "michigan-basketball"
-  | "michigan-hockey"
-  | "knicks"
-  | "rangers"
-  | "red-sox"
-  | "celtics"
-  | "bruins";
+import type {
+  BroadcastSource,
+  DashboardLeague,
+  ScheduleSource,
+  ScoreSource,
+  TeamKey
+} from "@/lib/sports/types";
 
 export interface TrackedTeam {
   teamKey: TeamKey;

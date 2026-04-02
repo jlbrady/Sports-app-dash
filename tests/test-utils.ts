@@ -20,12 +20,14 @@ export function makeCandidate(
 
 export function makeSnapshot(
   source: string,
-  candidates: Record<string, SourceCandidate | null | undefined>,
+  candidates: Partial<Record<SourceCandidate["teamKey"], SourceCandidate | null | undefined>>,
   options?: Partial<Pick<SourceSnapshot, "stale" | "error">>
 ): SourceSnapshot {
   const normalizedCandidates: SourceSnapshot["candidates"] = {};
 
-  for (const [teamKey, candidate] of Object.entries(candidates)) {
+  for (const [teamKey, candidate] of Object.entries(candidates) as Array<
+    [SourceCandidate["teamKey"], SourceCandidate | null | undefined]
+  >) {
     if (candidate) {
       normalizedCandidates[teamKey] = candidate;
     }

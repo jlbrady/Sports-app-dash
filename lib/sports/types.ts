@@ -1,3 +1,13 @@
+export type TeamKey =
+  | "yankees"
+  | "michigan-basketball"
+  | "michigan-hockey"
+  | "knicks"
+  | "rangers"
+  | "red-sox"
+  | "celtics"
+  | "bruins";
+
 export type DashboardLeague = "MLB" | "NBA" | "NHL" | "NCAAMB" | "NCAAH";
 export type DashboardState = "live" | "upcoming" | "season-complete" | "source-error";
 export type CandidateState = "live" | "upcoming" | "final";
@@ -20,7 +30,7 @@ export interface ScoreInfo {
 }
 
 export interface SourceCandidate {
-  teamKey: string;
+  teamKey: TeamKey;
   state: CandidateState;
   opponent: string | null;
   homeAway: HomeAway;
@@ -36,12 +46,12 @@ export interface SourceCandidate {
 export interface SourceSnapshot {
   source: string;
   stale: boolean;
-  candidates: Partial<Record<string, SourceCandidate | null>>;
+  candidates: Partial<Record<TeamKey, SourceCandidate | null>>;
   error?: string;
 }
 
 export interface DashboardTeam {
-  teamKey: string;
+  teamKey: TeamKey;
   displayName: string;
   league: DashboardLeague;
   state: DashboardState;
@@ -64,7 +74,7 @@ export interface DashboardPayload {
 }
 
 export interface ManualBroadcastOverride {
-  teamKey: string;
+  teamKey: TeamKey;
   date?: string;
   opponentIncludes?: string;
   broadcasts: BroadcastInfo[];

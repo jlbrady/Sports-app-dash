@@ -67,7 +67,11 @@ export async function fetchNhlSnapshot(now = new Date()): Promise<SourceSnapshot
   };
 }
 
-function toNhlCandidate(game: NhlGame, teamAbbreviation: string, teamKey: string) {
+function toNhlCandidate(
+  game: NhlGame,
+  teamAbbreviation: string,
+  teamKey: SourceCandidate["teamKey"]
+) {
   const awayAbbrev = game.awayTeam?.abbrev;
   const homeAbbrev = game.homeTeam?.abbrev;
 

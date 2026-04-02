@@ -83,7 +83,7 @@ function collectContestObjects(value: JsonLike): Array<Record<string, JsonLike>>
 function toNcaaCandidate(
   contest: Record<string, JsonLike>,
   trackedTeam: (typeof trackedTeams)[number],
-  teamKey: string
+  teamKey: SourceCandidate["teamKey"]
 ) {
   const competitors = getCompetitors(contest);
 

@@ -12,7 +12,8 @@ import type {
   ScheduleSource,
   ScoreSource,
   SourceCandidate,
-  SourceSnapshot
+  SourceSnapshot,
+  TeamKey
 } from "@/lib/sports/types";
 
 const STATE_PRIORITY = {
@@ -58,7 +59,7 @@ export function reconcileDashboard(
   };
 }
 
-function reconcileTeam(teamKey: string, snapshots: SourceSnapshot[]): DashboardTeam {
+function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): DashboardTeam {
   const team = trackedTeamMap.get(teamKey);
 
   if (!team) {
@@ -163,7 +164,7 @@ function pickScheduleCandidate(candidates: SourceCandidate[], baseCandidate?: So
 function pickBroadcasts(
   candidates: SourceCandidate[],
   baseCandidate: SourceCandidate | undefined,
-  teamKey: string
+  teamKey: TeamKey
 ): {
   broadcasts: BroadcastInfo[];
   source: BroadcastSource | undefined;
@@ -193,7 +194,7 @@ function pickBroadcasts(
   };
 }
 
-function findOverride(teamKey: string, baseCandidate: SourceCandidate | undefined) {
+function findOverride(teamKey: TeamKey, baseCandidate: SourceCandidate | undefined) {
   const overrides = manualOverrides.overrides as ManualBroadcastOverride[];
 
   if (!baseCandidate) {
@@ -253,7 +254,7 @@ function matchesEvent(candidate: SourceCandidate, baseCandidate: SourceCandidate
 }
 
 function isTeamStale(
-  teamKey: string,
+  teamKey: TeamKey,
   snapshots: SourceSnapshot[],
   scoreCandidate: SourceCandidate | undefined,
   scheduleCandidate: SourceCandidate | undefined,

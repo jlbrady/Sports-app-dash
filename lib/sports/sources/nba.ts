@@ -71,7 +71,11 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
   };
 }
 
-function toNbaScoreboardCandidate(game: NbaGame, teamId: number, teamKey: string) {
+function toNbaScoreboardCandidate(
+  game: NbaGame,
+  teamId: number,
+  teamKey: SourceCandidate["teamKey"]
+) {
   const isAway = game.awayTeam?.teamId === teamId;
 
   if (!isAway && game.homeTeam?.teamId !== teamId) {
@@ -121,7 +125,7 @@ async function fetchNbaScheduleCandidate(scheduleUrl: string, team: (typeof trac
 
 function parseNbaScheduleEvents(
   html: string,
-  teamKey: string,
+  teamKey: SourceCandidate["teamKey"],
   displayName: string,
   team: (typeof trackedTeams)[number]
 ) {
@@ -177,7 +181,7 @@ function collectSportsEvents(value: JsonValue): Record<string, JsonValue>[] {
 
 function toNbaPageCandidate(
   event: Record<string, JsonValue>,
-  teamKey: string,
+  teamKey: SourceCandidate["teamKey"],
   displayName: string,
   team: (typeof trackedTeams)[number]
 ) {

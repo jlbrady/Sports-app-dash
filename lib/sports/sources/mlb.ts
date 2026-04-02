@@ -69,7 +69,7 @@ export async function fetchMlbSnapshot(now = new Date()): Promise<SourceSnapshot
   };
 }
 
-function toMlbCandidate(game: MlbGame, teamId: number, teamKey: string) {
+function toMlbCandidate(game: MlbGame, teamId: number, teamKey: SourceCandidate["teamKey"]) {
   const away = game.teams?.away;
   const home = game.teams?.home;
 

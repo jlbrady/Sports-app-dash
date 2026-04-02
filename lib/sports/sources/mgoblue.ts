@@ -36,7 +36,11 @@ export async function fetchMgoBlueSnapshot(now = new Date()): Promise<SourceSnap
   };
 }
 
-export function extractMgoBlueCandidates(html: string, teamKey: string, now = new Date()) {
+export function extractMgoBlueCandidates(
+  html: string,
+  teamKey: SourceCandidate["teamKey"],
+  now = new Date()
+) {
   const lines = htmlToLines(html);
   const candidates: SourceCandidate[] = [];
 
