@@ -165,7 +165,12 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
     }
 
     const team = availableTeamsByKey.get(teamKey);
-    return Boolean(team) && (selectedLeague === "ALL" || team.league === selectedLeague);
+
+    if (!team) {
+      return false;
+    }
+
+    return selectedLeague === "ALL" || team.league === selectedLeague;
   });
   const visibleTeams = visibleTeamKeys
     .map((teamKey) => availableTeamsByKey.get(teamKey))
