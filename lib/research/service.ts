@@ -4,6 +4,7 @@ import {
 } from "@/lib/research/client";
 import {
   fixtureHealth,
+  fixtureOpportunityObservations,
   fixtureOpportunities,
   fixturePerformanceSeries,
   fixturePerformanceSummary,
@@ -11,6 +12,8 @@ import {
 } from "@/lib/research/fixtures";
 import type {
   HealthDto,
+  MonitoringDto,
+  ObservationDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
@@ -38,6 +41,44 @@ export interface ResearchResult<T> {
 
 export function getResearchDataSource(): ResearchDataSource {
   return process.env.RESEARCH_API_BASE_URL ? "python-api" : "fixtures";
+}
+
+/**
+ * Operational monitoring is deliberately not fixture-backed: "is the runner alive and how
+ * much budget has it spent" has no honest synthetic equivalent, so when the API is absent or
+ * failing this reports `unavailable` with the reason instead of inventing a healthy system.
+ */
+export async function getMonitoring(): Promise<ResearchResult<MonitoringDto | null>> {
+  const generatedAt = new Date().toISOString();
+  const client = getClient();
+
+  if (!client) {
+    return {
+      data: null,
+      source: "unavailable",
+      error: "Operational monitoring requires the Python API; fixtures carry no operational state.",
+      baseUrl: null,
+      generatedAt
+    };
+  }
+
+  try {
+    return {
+      data: await client.getMonitoring(),
+      source: "python-api",
+      error: null,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  } catch (error) {
+    return {
+      data: null,
+      source: "unavailable",
+      error: `Monitoring: ${error instanceof Error ? error.message : "request failed"}`,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  }
 }
 
 /**
@@ -109,6 +150,20 @@ export async function getOpportunityDetail(opportunityId: string): Promise<Resea
   const fixture = fixtureOpportunities.find((item) => item.opportunity_id === opportunityId) ?? null;
 
   return load("Opportunity detail", fixture, (client) => client.getOpportunity(opportunityId));
+}
+
+export async function getOpportunityObservations(
+  opportunityId: string
+): Promise<ResearchResult<ObservationDto[]>> {
+  const fixture = fixtureOpportunityObservations.filter(
+    (observation) => observation.opportunity_id === opportunityId
+  );
+
+  return load("Observation history", fixture, (client) =>
+    client
+      .getOpportunityObservations(opportunityId, { limit: 200 })
+      .then((envelope) => envelope.items)
+  );
 }
 
 export async function getDemoTrades(): Promise<ResearchResult<DemoTradeDto[]>> {

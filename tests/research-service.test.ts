@@ -2,9 +2,13 @@ import { createServer, type Server } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { buildQuery, createResearchClient, parseListEnvelope, ResearchApiError } from "@/lib/research/client";
-import { fixtureOpportunities } from "@/lib/research/fixtures";
+import {
+  fixtureOpportunities,
+  fixtureOpportunityObservations
+} from "@/lib/research/fixtures";
 import {
   getActiveOpportunities,
+  getOpportunityObservations,
   getPerformanceSeries,
   getResearchDataSource
 } from "@/lib/research/service";
@@ -60,6 +64,18 @@ describe("research service seam", () => {
         return;
       }
 
+      if (/^\/api\/v1\/opportunities\/[^/]+\/observations$/.test(url.pathname)) {
+        response.end(
+          JSON.stringify({
+            items: fixtureOpportunityObservations,
+            total: fixtureOpportunityObservations.length,
+            limit: 200,
+            offset: 0
+          })
+        );
+        return;
+      }
+
       if (url.pathname === "/api/v1/performance/series") {
         response.end(
           JSON.stringify({
@@ -103,10 +119,15 @@ describe("research service seam", () => {
     expect(getResearchDataSource()).toBe("fixtures");
 
     const result = await getActiveOpportunities();
+    const observations = await getOpportunityObservations(
+      fixtureOpportunityObservations[0]?.opportunity_id ?? "missing"
+    );
 
     expect(result.source).toBe("fixtures");
     expect(result.error).toBeNull();
     expect(result.data.every((item) => item.status === "active")).toBe(true);
+    expect(observations.source).toBe("fixtures");
+    expect(observations.data).toHaveLength(3);
   });
 
   it("reads the same getters from a live API when the base URL is set", async () => {
@@ -116,12 +137,17 @@ describe("research service seam", () => {
 
     const opportunities = await getActiveOpportunities();
     const series = await getPerformanceSeries();
+    const observations = await getOpportunityObservations(
+      fixtureOpportunityObservations[0]?.opportunity_id ?? "missing"
+    );
 
     expect(opportunities.source).toBe("python-api");
     expect(opportunities.error).toBeNull();
     expect(opportunities.data).toHaveLength(4);
     expect(series.source).toBe("python-api");
     expect(series.data[0]?.cumulative_realized_net_pnl).toBe(12.5);
+    expect(observations.source).toBe("python-api");
+    expect(observations.data).toHaveLength(3);
   });
 
   it("falls back to fixtures and reports the error when the API is unreachable", async () => {

@@ -90,8 +90,8 @@ export function DataSourcePanel({
 
       <Typography
         sx={{
-          backgroundColor: alpha("#7dc4ff", 0.08),
-          border: `1px solid ${alpha("#7dc4ff", 0.18)}`,
+          backgroundColor: alpha("#6a9ee8", 0.08),
+          border: `1px solid ${alpha("#6a9ee8", 0.18)}`,
           borderRadius: "12px",
           lineHeight: 1.6,
           mt: 1.75,

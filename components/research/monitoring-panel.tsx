@@ -1,0 +1,113 @@
+import {
+  Chip,
+  Divider,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography
+} from "@mui/material";
+
+import type { MonitoringView } from "@/lib/research/types";
+
+/**
+ * Live operational state, straight from the backend `/api/v1/monitoring`. Every value here is
+ * formatted from the API response; nothing is recomputed in React. If the API is unreachable the
+ * page says so rather than showing invented health.
+ */
+export function MonitoringPanel({ view }: { view: MonitoringView }) {
+  const chipColor =
+    view.statusTone === "negative" ? "error" : view.statusTone === "positive" ? "success" : "default";
+
+  return (
+    <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+      <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+        <Typography variant="h6">Research system</Typography>
+        <Chip color={chipColor} label={view.statusLabel} size="small" />
+        {view.stale ? <Chip color="error" label="Stale heartbeat" size="small" variant="outlined" /> : null}
+      </Stack>
+
+      <Stack spacing={0.5} sx={{ mt: 1.25 }}>
+        <Field label="Last success" value={view.lastSuccessLabel} />
+        <Field label="Heartbeat" value={view.heartbeatLabel} />
+        <Field label="Cycles" value={view.cyclesLabel} />
+        <Field label="Reported at" value={view.generatedAtLabel} />
+      </Stack>
+
+      <Divider sx={{ my: 1.75 }} />
+
+      <Typography variant="subtitle2">Budget this window</Typography>
+      <Table size="small" sx={{ mt: 0.5 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Provider</TableCell>
+            <TableCell align="right">Spent</TableCell>
+            <TableCell align="right">Limit</TableCell>
+            <TableCell align="right">Remaining</TableCell>
+            <TableCell align="right">Used</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {view.budgetRows.map((row) => (
+            <TableRow key={row.provider}>
+              <TableCell>{row.provider}</TableCell>
+              <TableCell align="right">{row.spent}</TableCell>
+              <TableCell align="right">{row.limit}</TableCell>
+              <TableCell align="right">{row.remaining}</TableCell>
+              <TableCell align="right">{row.usedPercent}%</TableCell>
+            </TableRow>
+          ))}
+          {view.budgetRows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={5}>No budget lines reported.</TableCell>
+            </TableRow>
+          ) : null}
+        </TableBody>
+      </Table>
+
+      <Divider sx={{ my: 1.75 }} />
+
+      <Typography variant="subtitle2">Prospective paper record</Typography>
+      <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+        {view.paperRows.map((row) => (
+          <Field key={row.label} label={row.label} tone={row.tone} value={row.value} />
+        ))}
+      </Stack>
+
+      <Typography color="text.secondary" sx={{ mt: 1.25, display: "block" }} variant="caption">
+        Paper only. A profitable demo or a short winning sample does not validate an edge, and the
+        prospective ledger starts empty — only newly observed data can fill it.
+      </Typography>
+    </Paper>
+  );
+}
+
+function Field({
+  label,
+  value,
+  tone
+}: {
+  label: string;
+  value: string;
+  tone?: "positive" | "negative" | "neutral";
+}) {
+  return (
+    <Stack direction="row" sx={{ gap: 2, justifyContent: "space-between" }}>
+      <Typography color="text.secondary" variant="body2">
+        {label}
+      </Typography>
+      <Typography
+        sx={{
+          color:
+            tone === "negative" ? "error.main" : tone === "positive" ? "success.main" : undefined
+        }}
+        variant="body2"
+      >
+        {value}
+      </Typography>
+    </Stack>
+  );
+}

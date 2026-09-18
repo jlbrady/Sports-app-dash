@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+
+import { toMonitoringView } from "@/lib/research/adapter";
+import type { MonitoringDto } from "@/lib/research/types";
+
+function dto(overrides: Partial<MonitoringDto["runner"]> = {}, prospective = {}): MonitoringDto {
+  return {
+    runner: {
+      status: "running",
+      stale: true,
+      stale_after_seconds: 600,
+      updated_at: "2026-09-18T12:04:00Z",
+      heartbeat_age_seconds: 725.4,
+      last_success_at: "2026-09-18T12:00:00Z",
+      cycles_completed: 34,
+      cycles_failed: 2,
+      consecutive_failures: 1,
+      stop_requested: false,
+      budget: {
+        limits: { owls: 30, kalshi_rest: 40, websocket: 1 },
+        spent: { owls: 30, kalshi_rest: 3, websocket: 1 },
+        remaining: { owls: 0, kalshi_rest: 37, websocket: 0 }
+      },
+      state_dir: "data/runner/live",
+      ...overrides
+    },
+    prospective: {
+      decisions: 3,
+      rejected: 2,
+      open: 1,
+      settled: 0,
+      unfilled: 0,
+      uncertain_fills: 1,
+      realized_net_pnl: "-1.25",
+      max_drawdown: "2.50",
+      realized_by_strategy_version: {},
+      ...prospective
+    },
+    generated_at: "2026-09-18T12:05:00Z"
+  };
+}
+
+describe("toMonitoringView", () => {
+  it("formats backend values instead of recomputing them", () => {
+    const view = toMonitoringView(dto());
+
+    expect(view.statusLabel).toBe("Running");
+    expect(view.cyclesLabel).toBe("34 completed / 2 failed");
+    expect(view.heartbeatLabel).toBe("725s old");
+    expect(view.budgetRows).toEqual([
+      { provider: "owls", spent: 30, limit: 30, remaining: 0, usedPercent: 100 },
+      { provider: "kalshi_rest", spent: 3, limit: 40, remaining: 37, usedPercent: 7.5 },
+      { provider: "websocket", spent: 1, limit: 1, remaining: 0, usedPercent: 100 }
+    ]);
+    expect(view.paperRows.map((row) => row.label)).toContain("Uncertain fills");
+    expect(view.paperRows.find((row) => row.label === "Max drawdown")?.value).toContain("2.50");
+  });
+
+  it("treats a live claim with an old heartbeat as a problem, not a healthy state", () => {
+    const view = toMonitoringView(dto({ stale: true }));
+    expect(view.stale).toBe(true);
+    expect(view.statusTone).toBe("negative");
+  });
+
+  it("reports an exhausted budget as degraded", () => {
+    const view = toMonitoringView(
+      dto({
+        status: "budget_exhausted",
+        stale: false,
+        consecutive_failures: 0,
+        heartbeat_age_seconds: 12
+      })
+    );
+    expect(view.statusLabel).toBe("Budget exhausted");
+    expect(view.statusTone).toBe("negative");
+  });
+
+  it("says never rather than implying activity when nothing has run", () => {
+    const view = toMonitoringView(
+      dto(
+        {
+          status: "never_started",
+          stale: false,
+          consecutive_failures: 0,
+          heartbeat_age_seconds: null,
+          last_success_at: null,
+          cycles_completed: 0,
+          cycles_failed: 0,
+          budget: {
+            limits: { owls: 30, kalshi_rest: 40, websocket: 1 },
+            spent: { owls: 0, kalshi_rest: 0, websocket: 0 },
+            remaining: { owls: 30, kalshi_rest: 40, websocket: 1 }
+          }
+        },
+        {
+          decisions: 0,
+          rejected: 0,
+          open: 0,
+          settled: 0,
+          uncertain_fills: 0,
+          realized_net_pnl: "0",
+          max_drawdown: "0"
+        }
+      )
+    );
+    expect(view.statusLabel).toBe("Never started");
+    expect(view.lastSuccessLabel).toBe("never");
+    expect(view.heartbeatLabel).toBe("no heartbeat yet");
+    expect(view.statusTone).toBe("neutral");
+  });
+});

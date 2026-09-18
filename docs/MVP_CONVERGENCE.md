@@ -13,11 +13,11 @@ decision or credential only the owner can supply.
 
 | Piece | Status | Evidence |
 | --- | --- | --- |
-| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); tsc clean, 63 tests, build green |
+| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); current tree: tsc clean, 82 tests, build green |
 | Research UI (`/research` + history/trades/performance) | **MVP-ready** | Live; renders the backend's canonical payloads in fixture mode |
 | Contract alignment (names, units, enums) | **done** | DTOs renamed to `status`, `selection_label`, `best_*`, `realized_net_pnl`, `incremental_net_pnl`, … ; backend conformance gate reports 0 drift |
-| Fixtures ↔ API parity | **done** | `lib/research/fixtures/*.json` are the backend's generated `api/examples/*.json` |
-| Local end-to-end (feeds the real API) | **verified** | Seeded store + uvicorn 127.0.0.1:8123; all four routes rendered real rows; interactions passed with zero console errors |
+| Fixtures ↔ API parity | **done** | `lib/research/fixtures/*.json` are the backend's generated `api/examples/*.json`, and `tests/research-fixture-parity.test.ts` fails when they drift (it skips when the sibling checkout is absent) |
+| Local end-to-end (feeds the real API) | **verified** | `scripts/verify-integration.sh --browser`: synthetic seed + uvicorn on 127.0.0.1:8137, all four research routes + board + `/api/dashboard` HTTP 200, proxy returns the three-row synthetic timeline, browser probe reports zero console messages and zero failed requests |
 | API reachable from production | **not done — blocker** | The API only runs locally today |
 | Frontend production env vars | **not done — blocker** | Needs `RESEARCH_API_BASE_URL` (+ optional `RESEARCH_API_ENVIRONMENT`) in Vercel |
 

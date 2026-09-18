@@ -138,7 +138,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           <Box
             sx={{
               background:
-                "radial-gradient(circle at 20% 0%, rgba(125, 196, 255, 0.22), transparent 42%), radial-gradient(circle at 100% 12%, rgba(255, 180, 84, 0.12), transparent 28%)",
+                "radial-gradient(circle at 20% 0%, rgba(106, 158, 232, 0.13), transparent 44%), radial-gradient(circle at 100% 12%, rgba(221, 164, 92, 0.09), transparent 30%)",
               inset: 0,
               pointerEvents: "none",
               position: "absolute"
@@ -199,7 +199,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Paper
                 aria-live="polite"
                 sx={{
-                  backgroundColor: alpha("#07111f", 0.64),
+                  backgroundColor: alpha("#3a4a60", 0.04),
                   borderRadius: "16px",
                   minWidth: { xs: 0, xl: 280 },
                   p: 1.75
@@ -293,7 +293,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 flexWrap: "wrap",
                 gap: 1,
                 "& .MuiToggleButton-root.Mui-focusVisible": {
-                  outline: `2px solid ${alpha("#7dc4ff", 0.85)}`,
+                  outline: `2px solid ${alpha("#6a9ee8", 0.85)}`,
                   outlineOffset: 2
                 }
               }}
@@ -361,7 +361,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             {visibleTeams.length === 0 ? (
               <Paper
                 sx={{
-                  backgroundColor: alpha("#07111f", 0.7),
+                  backgroundColor: alpha("#3a4a60", 0.04),
                   borderRadius: "20px",
                   gridColumn: { md: "1 / -1" },
                   p: 3,
@@ -428,8 +428,8 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                         size="small"
                         sx={{
                           alignSelf: "flex-start",
-                          backgroundColor: alpha(team.state === "source-error" ? "#ff6b7a" : "#ffb454", 0.16),
-                          borderColor: alpha(team.state === "source-error" ? "#ff6b7a" : "#ffb454", 0.3)
+                          backgroundColor: alpha(team.state === "source-error" ? "#d98a94" : "#dda45c", 0.16),
+                          borderColor: alpha(team.state === "source-error" ? "#d98a94" : "#dda45c", 0.3)
                         }}
                         variant="outlined"
                       />
@@ -506,7 +506,7 @@ function SummaryPanel({
   return (
     <Paper
       sx={{
-        backgroundColor: alpha("#07111f", 0.68),
+        backgroundColor: alpha("#3a4a60", 0.04),
         borderRadius: "16px",
         p: 2
       }}
@@ -538,7 +538,7 @@ function SourceRule({
   return (
     <Paper
       sx={{
-        backgroundColor: alpha("#07111f", 0.6),
+        backgroundColor: alpha("#3a4a60", 0.04),
         borderRadius: "16px",
         p: 1.6
       }}

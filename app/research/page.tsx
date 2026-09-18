@@ -1,12 +1,14 @@
-import { Box } from "@mui/material";
+import { Alert, Box } from "@mui/material";
 
 import { DataSourcePanel } from "@/components/research/data-source-panel";
+import { MonitoringPanel } from "@/components/research/monitoring-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
-import { toHealthView, toOpportunityView } from "@/lib/research/adapter";
+import { toHealthView, toMonitoringView, toOpportunityView } from "@/lib/research/adapter";
 import {
   getActiveOpportunities,
   getHealth,
+  getMonitoring,
   getPerformanceSummary
 } from "@/lib/research/service";
 import { formatCurrency, formatSignedPercentFromDecimal } from "@/lib/research/adapter";
@@ -14,10 +16,11 @@ import { formatCurrency, formatSignedPercentFromDecimal } from "@/lib/research/a
 export const dynamic = "force-dynamic";
 
 export default async function ResearchActivePage() {
-  const [opportunities, performance, health] = await Promise.all([
+  const [opportunities, performance, health, monitoring] = await Promise.all([
     getActiveOpportunities(),
     getPerformanceSummary(),
-    getHealth()
+    getHealth(),
+    getMonitoring()
   ]);
 
   const views = opportunities.data.map(toOpportunityView);
@@ -69,6 +72,13 @@ export default async function ResearchActivePage() {
         <OpportunitiesTable mode="active" opportunities={views} />
 
         <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
+          {monitoring.data ? (
+            <MonitoringPanel view={toMonitoringView(monitoring.data)} />
+          ) : (
+            <Alert severity="info" variant="outlined">
+              {monitoring.error ?? "Operational monitoring is unavailable."}
+            </Alert>
+          )}
           <DataSourcePanel
             baseUrl={opportunities.baseUrl}
             error={opportunities.error}

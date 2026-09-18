@@ -12,8 +12,12 @@ import type {
   PerformancePointView,
   PerformanceSummaryDto,
   PerformanceView,
+  ResearchDataSource,
   TradeView,
-  HealthView
+  HealthView,
+  BudgetRowView,
+  MonitoringDto,
+  MonitoringView
 } from "@/lib/research/types";
 
 const etDateTime = new Intl.DateTimeFormat("en-US", {
@@ -139,7 +143,7 @@ export function formatLiquidity(value: number | null | undefined) {
 }
 
 /** Market label from contract fields: type, strike and period. */
-export function formatMarketLabel(market: MarketDto | undefined) {
+export function formatMarketLabel(market: MarketDto | null | undefined) {
   if (!market) {
     return "market not provided";
   }
@@ -190,7 +194,7 @@ export function formatPeriodLabel(period: string | null | undefined) {
     .join(" ");
 }
 
-export function formatSelectionLabel(selection: string, market?: MarketDto) {
+export function formatSelectionLabel(selection: string, market?: MarketDto | null) {
   const normalized = (selection ?? "").toUpperCase();
 
   if (normalized === "YES" || normalized === "NO") {
@@ -370,6 +374,75 @@ export function toHealthView(dto: HealthDto): HealthView {
   };
 }
 
+function describeRunnerStatus(status: string) {
+  const labels: Record<string, string> = {
+    never_started: "Never started",
+    idle: "Idle",
+    running: "Running",
+    stopping: "Stopping",
+    stopped: "Stopped",
+    completed: "Run completed",
+    budget_exhausted: "Budget exhausted"
+  };
+  return labels[status] ?? status;
+}
+
+export function toMonitoringView(dto: MonitoringDto): MonitoringView {
+  const budgetRows: BudgetRowView[] = Object.entries(dto.runner.budget.limits).map(
+    ([provider, limit]) => {
+      const spent = dto.runner.budget.spent[provider] ?? 0;
+      return {
+        provider,
+        spent,
+        limit,
+        remaining: dto.runner.budget.remaining[provider] ?? Math.max(0, limit - spent),
+        usedPercent: limit > 0 ? Math.round((spent / limit) * 1000) / 10 : 0
+      };
+    }
+  );
+
+  const realized = Number(dto.prospective.realized_net_pnl);
+  const drawdown = Number(dto.prospective.max_drawdown);
+  const age = dto.runner.heartbeat_age_seconds;
+  const degraded =
+    dto.runner.stale ||
+    dto.runner.status === "budget_exhausted" ||
+    dto.runner.consecutive_failures > 0;
+
+  return {
+    status: dto.runner.status,
+    statusLabel: describeRunnerStatus(dto.runner.status),
+    statusTone: degraded ? "negative" : dto.runner.status === "running" ? "positive" : "neutral",
+    stale: dto.runner.stale,
+    heartbeatLabel: age === null ? "no heartbeat yet" : `${Math.round(age)}s old`,
+    lastSuccessLabel: dto.runner.last_success_at ? formatEtDateTime(dto.runner.last_success_at) : "never",
+    cyclesLabel: `${dto.runner.cycles_completed} completed / ${dto.runner.cycles_failed} failed`,
+    budgetRows,
+    paperRows: [
+      { label: "Decisions", value: String(dto.prospective.decisions), tone: "neutral" },
+      { label: "Rejected", value: String(dto.prospective.rejected), tone: "neutral" },
+      { label: "Open paper positions", value: String(dto.prospective.open), tone: "neutral" },
+      { label: "Settled", value: String(dto.prospective.settled), tone: "neutral" },
+      {
+        label: "Uncertain fills",
+        value: String(dto.prospective.uncertain_fills),
+        tone: dto.prospective.uncertain_fills > 0 ? "negative" : "neutral"
+      },
+      {
+        label: "Realized paper net P&L",
+        value: formatCurrency(realized, { signed: true }),
+        tone: realized >= 0 ? "positive" : "negative"
+      },
+      {
+        label: "Max drawdown",
+        value: formatCurrency(drawdown),
+        tone: drawdown > 0 ? "negative" : "neutral"
+      }
+    ],
+    generatedAtLabel: formatEtDateTime(dto.generated_at)
+  };
+}
+
 export interface OpportunityFilters {
   league: string | "ALL";
   /** null means "no threshold" — the backend can return cost-negative rows that are still useful. */
@@ -444,4 +517,33 @@ export function sortTrades(views: TradeView[], direction: "asc" | "desc" = "desc
 
     return (leftDate - rightDate) * factor;
   });
+}
+
+/** The backend's `observation_count` is authoritative; this only words it for display. */
+export function formatObservationCount(count: number) {
+  return `${count} observation${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * Copy for an expanded row whose observation history came back empty.
+ *
+ * An empty list is ambiguous on its own: the synthetic fixture payload only carries the
+ * canonical example opportunity's timeline, while the live API returns exactly what is stored.
+ * The proxy envelope reports its `source`, so the UI can name the real reason instead of
+ * claiming the opportunity has no observations.
+ */
+export function describeMissingObservationHistory(input: {
+  observationCount: number;
+  source: ResearchDataSource | null;
+  error?: string | null;
+}) {
+  if (input.error) {
+    return `Observation history is unavailable: ${input.error}.`;
+  }
+
+  if (input.source === "fixtures" && input.observationCount > 0) {
+    return "Synthetic fixture mode carries the timeline only for the canonical example opportunity; the live API's observation-history endpoint serves this record's rows.";
+  }
+
+  return "No observation rows were returned for this record.";
 }

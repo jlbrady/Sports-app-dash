@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   defaultOpportunityFilters,
+  describeMissingObservationHistory,
   filterOpportunities,
   formatCurrency,
   formatEdgePoints,
   formatMarketLabel,
+  formatObservationCount,
   formatPercentFromDecimal,
   formatPeriodLabel,
   formatQuoteAge,
@@ -169,5 +171,32 @@ describe("research filtering and sorting", () => {
     const byDetected = sortOpportunities(views, "detected", "desc");
     const dates = byDetected.map((view) => new Date(view.lastDetectedAtIso).getTime());
     expect([...dates].sort((a, b) => b - a)).toEqual(dates);
+  });
+});
+
+describe("observation history copy", () => {
+  it("words the backend's authoritative observation count", () => {
+    expect(formatObservationCount(0)).toBe("0 observations");
+    expect(formatObservationCount(1)).toBe("1 observation");
+    expect(formatObservationCount(3)).toBe("3 observations");
+  });
+
+  it("names the fixture payload's limit instead of claiming there is no history", () => {
+    const fixtures = describeMissingObservationHistory({ observationCount: 2, source: "fixtures" });
+
+    expect(fixtures).toContain("Synthetic fixture mode");
+    expect(fixtures).not.toContain("No observation rows");
+  });
+
+  it("reports an empty live result, a genuinely empty record and a failure distinctly", () => {
+    expect(describeMissingObservationHistory({ observationCount: 2, source: "python-api" })).toBe(
+      "No observation rows were returned for this record."
+    );
+    expect(describeMissingObservationHistory({ observationCount: 0, source: "fixtures" })).toBe(
+      "No observation rows were returned for this record."
+    );
+    expect(
+      describeMissingObservationHistory({ observationCount: 2, source: "fixtures", error: "boom" })
+    ).toBe("Observation history is unavailable: boom.");
   });
 });

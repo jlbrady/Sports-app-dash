@@ -2,6 +2,8 @@ import type {
   DemoTradeDto,
   HealthDto,
   ListEnvelope,
+  MonitoringDto,
+  ObservationDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto
@@ -83,6 +85,10 @@ export interface ResearchClient {
     offset?: number;
   }): Promise<ListEnvelope<OpportunityDto>>;
   getOpportunity(opportunityId: string, params?: { observation_limit?: number; observation_offset?: number }): Promise<OpportunityDto>;
+  getOpportunityObservations(
+    opportunityId: string,
+    params?: { limit?: number; offset?: number }
+  ): Promise<ListEnvelope<ObservationDto>>;
   getTrades(params?: {
     status?: string;
     sport?: string;
@@ -96,6 +102,7 @@ export interface ResearchClient {
   getPerformanceSummary(params?: { strategy_id?: string; environment?: string }): Promise<PerformanceSummaryDto>;
   getPerformanceSeries(params?: { strategy_id?: string; environment?: string; since?: string; bucket?: "day" | "hour" }): Promise<PerformancePointDto[]>;
   getHealth(): Promise<HealthDto>;
+  getMonitoring(): Promise<MonitoringDto>;
 }
 
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
@@ -144,6 +151,15 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
         params
       );
     },
+    async getOpportunityObservations(opportunityId, params = {}) {
+      return parseListEnvelope<ObservationDto>(
+        await request(
+          `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/observations`,
+          params
+        ),
+        `GET /api/v1/opportunities/${opportunityId}/observations`
+      );
+    },
     async getTrades(params = {}) {
       return parseListEnvelope<DemoTradeDto>(await request("/api/v1/trades", params), "GET /api/v1/trades");
     },
@@ -169,6 +185,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getHealth() {
       return request<HealthDto>("/api/v1/health");
+    },
+    async getMonitoring() {
+      return request<MonitoringDto>("/api/v1/monitoring");
     }
   };
 }

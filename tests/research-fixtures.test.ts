@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  fixtureOpportunities,
   fixturePerformanceSeries,
   fixturePerformanceSummary,
+  fixtureOpportunityObservations,
   fixtureTrades
 } from "@/lib/research/fixtures";
 
@@ -72,5 +74,32 @@ describe("research fixtures are internally consistent", () => {
         expect(trade.closed_at.endsWith("Z")).toBe(true);
       }
     }
+  });
+
+  it("keeps the observation timeline explicitly synthetic", () => {
+    expect(fixtureOpportunityObservations.length).toBeGreaterThan(1);
+
+    for (const observation of fixtureOpportunityObservations) {
+      expect(observation.data_environment).toBe("synthetic");
+      expect(observation.observed_at.endsWith("Z")).toBe(true);
+      expect(observation.opportunity_id).not.toBeNull();
+    }
+  });
+
+  it("documents that the fixture timeline covers exactly the canonical example opportunity", () => {
+    const opportunityIds = new Set(
+      fixtureOpportunityObservations.map((observation) => observation.opportunity_id)
+    );
+
+    // Only one opportunity has history in the fixture payload, which is why the UI must say so
+    // rather than claiming the other rows have no observations at all.
+    expect(opportunityIds.size).toBe(1);
+
+    const [opportunityId] = [...opportunityIds];
+    const target = fixtureOpportunities.find((item) => item.opportunity_id === opportunityId);
+
+    expect(target?.status).toBe("active");
+    expect(target?.observation_count).toBe(fixtureOpportunityObservations.length);
+    expect(target?.data_environment).toBe("synthetic");
   });
 });

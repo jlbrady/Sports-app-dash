@@ -20,7 +20,10 @@ mgoblue.com and the ESPN public site API (see `docs/DATA_SOURCES.md`).
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000 — research section runs on fixtures
+
+# to render the research section from the Python backend instead:
+RESEARCH_API_BASE_URL=http://127.0.0.1:8000 npm run dev
 ```
 
 ## Validate

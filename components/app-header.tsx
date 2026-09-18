@@ -46,8 +46,8 @@ export function AppHeader() {
       component="header"
       sx={{
         backdropFilter: "blur(18px)",
-        backgroundColor: alpha("#050b14", 0.84),
-        borderBottom: `1px solid ${alpha("#d9e4ff", 0.1)}`,
+        backgroundColor: alpha("#ffffff", 0.86),
+        borderBottom: `1px solid ${alpha("#243040", 0.1)}`,
         position: "sticky",
         top: 0,
         zIndex: (theme) => theme.zIndex.appBar
@@ -58,7 +58,7 @@ export function AppHeader() {
         href="#main-content"
         sx={{
           backgroundColor: "background.paper",
-          border: `1px solid ${alpha("#7dc4ff", 0.4)}`,
+          border: `1px solid ${alpha("#6a9ee8", 0.4)}`,
           borderRadius: 999,
           color: "text.primary",
           left: -9999,
@@ -69,7 +69,7 @@ export function AppHeader() {
           zIndex: 1,
           "&:focus-visible": {
             left: 16,
-            outline: `2px solid ${alpha("#7dc4ff", 0.7)}`,
+            outline: `2px solid ${alpha("#6a9ee8", 0.7)}`,
             outlineOffset: 2
           }
         }}
@@ -98,9 +98,9 @@ export function AppHeader() {
           <Box
             aria-hidden
             sx={{
-              background: `linear-gradient(135deg, ${alpha("#7dc4ff", 0.95)}, ${alpha("#3dd68c", 0.75)})`,
+              background: `linear-gradient(135deg, ${alpha("#5b8fe0", 1)}, ${alpha("#4f9f78", 0.92)})`,
               borderRadius: "10px",
-              color: "#06101d",
+              color: "#ffffff",
               display: "grid",
               flexShrink: 0,
               fontFamily: "var(--font-mono)",
@@ -149,10 +149,10 @@ export function AppHeader() {
                 key={item.href}
                 sx={{
                   alignItems: "center",
-                  backgroundColor: active ? alpha("#7dc4ff", 0.16) : "transparent",
-                  border: `1px solid ${active ? alpha("#7dc4ff", 0.44) : alpha("#d9e4ff", 0.12)}`,
+                  backgroundColor: active ? alpha("#6a9ee8", 0.16) : "transparent",
+                  border: `1px solid ${active ? alpha("#6a9ee8", 0.44) : alpha("#243040", 0.12)}`,
                   borderRadius: 999,
-                  color: active ? "#dff0ff" : "text.secondary",
+                  color: active ? "#2f5f8f" : "text.secondary",
                   display: "flex",
                   gap: 0.75,
                   px: { xs: 1.25, sm: 1.6 },
@@ -160,11 +160,11 @@ export function AppHeader() {
                   textDecoration: "none",
                   transition: "background-color 120ms ease, border-color 120ms ease",
                   "&:hover": {
-                    backgroundColor: active ? alpha("#7dc4ff", 0.22) : alpha("#d9e4ff", 0.06),
-                    borderColor: alpha("#7dc4ff", 0.4)
+                    backgroundColor: active ? alpha("#6a9ee8", 0.22) : alpha("#243040", 0.06),
+                    borderColor: alpha("#6a9ee8", 0.4)
                   },
                   "&:focus-visible": {
-                    outline: `2px solid ${alpha("#7dc4ff", 0.7)}`,
+                    outline: `2px solid ${alpha("#6a9ee8", 0.7)}`,
                     outlineOffset: 2
                   }
                 }}

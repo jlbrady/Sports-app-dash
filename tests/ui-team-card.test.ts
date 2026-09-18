@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { TeamCard } from "@/components/team-card";
+import { getTeamInitials, TeamCard } from "@/components/team-card";
 import type { DashboardTeam, SeasonResult } from "@/lib/sports/types";
 
 function makeTeam(overrides: Partial<DashboardTeam> = {}): DashboardTeam {
@@ -36,6 +36,13 @@ const lastResult: SeasonResult = {
 };
 
 describe("TeamCard", () => {
+  it("derives a compact initials fallback for blocked logo CDNs", () => {
+    expect(getTeamInitials("Yankees")).toBe("YA");
+    expect(getTeamInitials("Michigan Football")).toBe("MF");
+    expect(getTeamInitials("Michigan MBB")).toBe("MM");
+    expect(getTeamInitials("   ")).toBe("—");
+  });
+
   it("renders the base card without any season context", () => {
     const markup = render(makeTeam());
 

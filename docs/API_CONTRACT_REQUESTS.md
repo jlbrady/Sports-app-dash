@@ -8,6 +8,11 @@
 > while `selection` stays the canonical token. The frontend has been updated to those names and
 > verified against the running local API (see `docs/INTEGRATION_STATUS.md`). The original requests
 > are retained below as the record of what was asked and why.
+>
+> **Frontend follow-through (2026-09-18):** `PerformanceSummaryDto.since` / `.until` now tolerate
+> `null`; expanded opportunity rows load the R-8 endpoint through a server-side proxy instead of
+> expecting an embedded history; and the backend conformance gate reports 154 fields, 0 drift and
+> 0 nullability risks.
 
 Owner: SillySportsDash (presentation layer).
 Backend contract of record: `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md` (v1)

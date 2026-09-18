@@ -11,10 +11,10 @@ export interface Kpi {
 }
 
 const toneColour: Record<NonNullable<Kpi["tone"]>, string> = {
-  default: "#f4f7ff",
-  positive: "#3dd68c",
-  negative: "#ff6b7a",
-  warning: "#ffb454"
+  default: "#232c38",
+  positive: "#58ab84",
+  negative: "#d98a94",
+  warning: "#dda45c"
 };
 
 export function KpiRow({ items }: { items: Kpi[] }) {
@@ -33,7 +33,7 @@ export function KpiRow({ items }: { items: Kpi[] }) {
       {items.map((item) => (
         <Paper
           key={item.label}
-          sx={{ backgroundColor: alpha("#07111f", 0.68), borderRadius: "16px", p: 2 }}
+          sx={{ backgroundColor: alpha("#3a4a60", 0.04), borderRadius: "16px", p: 2 }}
           variant="outlined"
         >
           <Stack alignItems="center" direction="row" justifyContent="space-between">

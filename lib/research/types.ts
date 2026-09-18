@@ -73,7 +73,7 @@ export interface OpportunityDto {
   market_id?: string;
   selection: string;
   /** Backend-computed display label (participant name or "Over 48.5"). */
-  selection_label?: string;
+  selection_label?: string | null;
   model_id: string;
   model_version: string;
   first_detected_at: string;
@@ -92,7 +92,7 @@ export interface OpportunityDto {
   market?: MarketDto;
   /** Contract request R-2: latest observation on active rows. */
   latest_observation?: ObservationDto | null;
-  /** Only returned by the detail endpoint. */
+  /** Optional UI enrichment; v1 list/detail responses do not embed history. */
   observations?: ObservationDto[];
 }
 
@@ -121,15 +121,15 @@ export interface DemoTradeDto {
   return_fraction: number | null;
   is_simulated: boolean;
   data_environment: DataEnvironment;
-  event?: EventDto;
-  market?: MarketDto;
+  event?: EventDto | null;
+  market?: MarketDto | null;
 }
 
 export interface PerformanceSummaryDto {
   strategy_id?: string | null;
-  environment?: DataEnvironment;
-  since: string;
-  until: string;
+  environment?: "live" | "synthetic" | "all";
+  since: string | null;
+  until: string | null;
   total_trades: number;
   open_trades: number;
   closed_trades: number;
@@ -277,4 +277,65 @@ export interface HealthView {
   lastIngest: Array<{ source: string; atEt: string }>;
 }
 
-export type ResearchDataSource = "fixtures" | "python-api";
+export type ResearchDataSource = "fixtures" | "python-api" | "unavailable";
+
+export interface BudgetStatusDto {
+  limits: Record<string, number>;
+  spent: Record<string, number>;
+  remaining: Record<string, number>;
+}
+
+export interface RunnerHealthDto {
+  status: string;
+  stale: boolean;
+  stale_after_seconds: number;
+  updated_at: string | null;
+  heartbeat_age_seconds: number | null;
+  last_success_at: string | null;
+  cycles_completed: number;
+  cycles_failed: number;
+  consecutive_failures: number;
+  stop_requested: boolean;
+  budget: BudgetStatusDto;
+  state_dir: string;
+}
+
+export interface ProspectiveSummaryDto {
+  decisions: number;
+  rejected: number;
+  open: number;
+  settled: number;
+  unfilled: number;
+  uncertain_fills: number;
+  realized_net_pnl: string;
+  max_drawdown: string;
+  realized_by_strategy_version: Record<string, string>;
+}
+
+export interface MonitoringDto {
+  runner: RunnerHealthDto;
+  prospective: ProspectiveSummaryDto;
+  generated_at: string;
+}
+
+/** View model: formatting only, never a re-derivation of a backend quantity. */
+export interface BudgetRowView {
+  provider: string;
+  spent: number;
+  limit: number;
+  remaining: number;
+  usedPercent: number;
+}
+
+export interface MonitoringView {
+  status: string;
+  statusLabel: string;
+  statusTone: "positive" | "negative" | "neutral";
+  stale: boolean;
+  heartbeatLabel: string;
+  lastSuccessLabel: string;
+  cyclesLabel: string;
+  budgetRows: BudgetRowView[];
+  paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];
+  generatedAtLabel: string;
+}

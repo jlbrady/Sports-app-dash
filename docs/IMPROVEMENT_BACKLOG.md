@@ -27,11 +27,11 @@ its own copy and concurrent requests can each trigger upstream fan-out. A shared
 (Vercel KV/Redis) or request coalescing would cut upstream load and cold-start fan-out. Not urgent
 at current traffic; becomes important if the research section adds polling.
 
-### B-4 — No favicon/icon metadata and no logo fallback
-`/favicon.ico` returns 404, and every team logo is hot-linked from a third-party CDN
-(`cdn.nba.com`, `mlbstatic.com`, `assets.nhle.com`, `mgoblue.com`, `a.espncdn.com`). When a CDN is
-blocked (as `cdn.nba.com` is here) the card shows an empty avatar. Action: add an icon route and an
-initials fallback in `TeamCard` when the image fails to load.
+### B-4 — Resolved: icon metadata and logo fallback
+`app/icon.svg` provides the app icon/favicon metadata, and `TeamCard` now supplies an accessible
+initials fallback that MUI Avatar renders when a third-party logo request fails. The NBA CDN still
+fails from this network, so the fallback is exercised in local browser verification rather than
+hidden behind a retry loop.
 
 ### B-5 — No lint/format/CI gate
 There is no ESLint/Prettier config, no `lint` script and no CI. A change is gated only by
@@ -70,10 +70,11 @@ whether to merge, rebase or drop it before further `DashboardShell` restructurin
 
 ## Future
 
-### B-11 — Wire the research section to the live Python API
-`docs/INTEGRATION_STATUS.md` tracks this. The backend has not shipped its HTTP surface yet; when it
-does, set `RESEARCH_API_BASE_URL` (server-only) and verify the dashboard against it. Pending
-contract answers are listed in `docs/API_CONTRACT_REQUESTS.md` (R-1 … R-8).
+### B-11 — Resolved locally: research section wired to the v1 API
+The backend v1 read surface is implemented; `RESEARCH_API_BASE_URL` selects it, fixtures remain the
+offline fallback, and `scripts/verify-integration.sh --browser` exercises the real local path,
+including monitoring and observation history. Production still needs a hosted API URL and Vercel
+environment configuration.
 
 ### B-12 — Tertiary cross-check source for schedules
 TheSportsDB (public test key) can serve as a cheap third source for next-event confirmation. Low
