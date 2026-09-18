@@ -80,7 +80,8 @@ silently rendering partial data.
 - **Timestamps are UTC ISO-8601 with `Z`.** They are rendered in `America/New_York` with an explicit
   `ET` suffix.
 - **Opportunity status enum** `active | expired | event_started | settled | invalidated` maps to
-  neutral UI copy; a human-readable reason is requested as R-4 and is not invented.
+  neutral UI copy; the backend-authored `status_reason` is rendered beside it and is never
+  invented by the frontend.
 - **Census observations** (`opportunity_id = null`) are not part of an opportunity's timeline; the
   market-scoped view is a future request (R-8).
 

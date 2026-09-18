@@ -29,9 +29,8 @@ export default async function ResearchHistoryPage() {
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.7 }} variant="body2">
             Expired, invalidated, settled and event-started rows keep their observation history.
-            A short human-readable reason is requested from the backend
-            (docs/API_CONTRACT_REQUESTS.md R-4); until it exists the status enum is shown as-is
-            rather than invented.
+            The backend supplies a human-readable `status_reason`; it is shown beside the
+            authoritative status token, and the frontend does not invent a lifecycle explanation.
           </Typography>
         </Paper>
 

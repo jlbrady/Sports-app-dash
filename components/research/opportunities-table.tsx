@@ -299,6 +299,15 @@ export function OpportunitiesTable({
                     </TableCell>
                     <TableCell>
                       <StatusChip label={row.statusLabel} tone={row.statusTone} />
+                      {row.statusReason ? (
+                        <Typography
+                          color="text.secondary"
+                          sx={{ display: "block", maxWidth: 220, mt: 0.5 }}
+                          variant="caption"
+                        >
+                          {row.statusReason}
+                        </Typography>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                   <TableRow>

@@ -215,6 +215,10 @@ check_contains \
   "$APP_BASE/research" \
   "No positive net-EV opportunity is present" \
   "/research explains the cost-negative opportunity state"
+check_contains \
+  "$APP_BASE/research/history" \
+  "latest observation shows no positive raw edge" \
+  "/research/history shows the backend lifecycle reason"
 if curl -s --max-time 20 "$APP_BASE/research" | grep -qF "Operational monitoring is unavailable"; then
   fail "/research reported monitoring unavailable while the API was live"
 else
