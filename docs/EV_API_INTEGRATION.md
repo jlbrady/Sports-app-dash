@@ -56,6 +56,7 @@ components/research/**      client components (tables, filters, KPIs, chart)
 | Historical opportunities | `GET /api/v1/opportunities?status=expired,event_started,settled,invalidated` | Same envelope |
 | Opportunity detail | `GET /api/v1/opportunities/{id}?observation_limit=&observation_offset=` | Detail + observations |
 | Observations | `GET /api/v1/opportunities/{id}/observations` | Timeline, loaded by the frontend's server-side proxy when a row expands |
+| Observation census | `GET /api/v1/observations` | All stored rows, including rejected and unattached census observations |
 | Demo trades | `GET /api/v1/trades?limit=200` | Envelope |
 | Performance summary | `GET /api/v1/performance/summary` | Aggregates |
 | Performance series | `GET /api/v1/performance/series?bucket=day` | Array of points (bare array or `{items}` accepted) |

@@ -9,7 +9,7 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 | Dashboard sections complete | Active opportunities, History, Demo trades and Performance are all implemented and render on fixtures or the v1 API |
 | Current data source | **Fixtures by default** (deterministic, synthetic, clearly labelled); the same pages were verified against the local seeded v1 API on 2026-09-18 |
 | Backend contract version known | **v1** — `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md` (frozen tables/units/enums) |
-| Backend HTTP surface | **Implemented v1** — eleven GET-only paths under `/api/v1`; `api/openapi.json` and nine generated examples are pinned by the backend's contract tests |
+| Backend HTTP surface | **Implemented v1** — twelve GET-only paths under `/api/v1`; `api/openapi.json` and ten generated examples are pinned by the backend's contract tests |
 | API adapter status | Contract-aligned `client.ts` + `adapter.ts` + `service.ts`; the observation timeline is loaded through the server-side proxy route `app/api/research/opportunities/[opportunity_id]/observations`. The fixtures↔API switch is covered by `tests/research-service.test.ts`; an empty result is worded from the proxy's `source`, so fixture-payload gaps are never reported as "no observations exist" |
 | Known backend gaps | None for the v1 read contract. Deployment remains blocked on an API host and server-side frontend environment variables |
 | Pending contract requests | None — `docs/API_CONTRACT_REQUESTS.md` R-1 … R-8 were answered by the backend on 2026-09-18 |
@@ -26,6 +26,7 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 | Site header/navigation | done | `components/app-header.tsx` + `app/layout.tsx` (Board + Research Lab) |
 | `/research` active opportunities | done | KPI row, league/EV/status filters, sortable table, expandable observation timeline, synthetic/live provenance |
 | `/research/history` | done | Historical list, lifecycle explainer, observation timelines |
+| `/research/observations` | done | Observation census with decision/research-state filters, including unattached rows |
 | `/research/trades` | done | Paper trades, settlement, P&L and return columns, simulated-only notice |
 | `/research/performance` | done | Summary KPIs, cumulative P&L SVG chart with table fallback, reporting window |
 | API client / adapter / service | done | DTO → client → adapter → view model → components; components never import fixtures or DTOs |
@@ -66,7 +67,7 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
   positive net-EV rows and explains the cost-negative state instead of presenting every active
   raw-edge row as a qualifying edge.
 
-- `npx tsc --noEmit` clean; `npm test` → 84 passed / 3 skipped (network-gated); `npm run build`
+- `npx tsc --noEmit` clean; `npm test` → 86 passed / 3 skipped (network-gated); `npm run build`
   emits the six user/API routes plus the server-side observation proxy.
 - `scripts/verify-integration.sh [--browser]` runs the whole local pair (synthetic seed → uvicorn →
   build → `next start`) and asserts health, the seeded opportunity, the proxy, monitoring, the

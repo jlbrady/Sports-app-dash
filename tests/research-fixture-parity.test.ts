@@ -20,6 +20,7 @@ const examplesDir =
 const pairs: Array<[string, string]> = [
   ["health.json", "health.json"],
   ["opportunities.json", "opportunities.json"],
+  ["observations.json", "observations.json"],
   ["opportunity-detail.json", "opportunity_detail.json"],
   ["opportunity-observations.json", "opportunity_observations.json"],
   ["performance-series.json", "performance_series.json"],

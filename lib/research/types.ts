@@ -55,15 +55,33 @@ export interface ObservationDto {
   ingested_at: string;
   source: string;
   market_price: number;
+  market_odds_decimal?: number | null;
   market_implied_probability: number;
   fair_price: number | null;
   fair_probability: number | null;
   probability_edge: number | null;
   expected_return: number | null;
+  raw_edge: number | null;
+  net_edge: number | null;
   fee_per_contract: number | null;
+  allowances?: Record<string, unknown>;
+  evaluated_quantity?: number | null;
+  decision: "NO_TRADE" | "TRADE_CANDIDATE" | "DIAGNOSTIC_ONLY" | null;
+  research_decision:
+    | "NO_RESEARCH_CANDIDATE"
+    | "CONDITIONAL_RESEARCH_CANDIDATE"
+    | "NOT_ENABLED"
+    | null;
+  settlement_basis?: string | null;
   quote_age_seconds: number | null;
   book_state: string | null;
   available_liquidity: number | null;
+  data_environment: DataEnvironment;
+}
+
+export interface ObservationListItemDto extends ObservationDto {
+  event: EventDto;
+  market: MarketDto;
 }
 
 export interface OpportunityDto {
@@ -187,6 +205,18 @@ export interface ObservationView {
   quoteAge: string;
   bookStateLabel: string;
   liquidityLabel: string;
+}
+
+export interface ObservationListItemView extends ObservationView {
+  eventName: string;
+  league: string;
+  marketLabel: string;
+  selectionLabel: string;
+  decisionLabel: string;
+  researchDecisionLabel: string;
+  environment: DataEnvironment;
+  scopeLabel: string;
+  rawEdgePoints: string;
 }
 
 export interface OpportunityView {

@@ -4,6 +4,8 @@ import type {
   HealthDto,
   MarketDto,
   ObservationDto,
+  ObservationListItemDto,
+  ObservationListItemView,
   ObservationView,
   OpportunityDto,
   OpportunityStatus,
@@ -241,6 +243,35 @@ export function toObservationView(dto: ObservationDto): ObservationView {
     quoteAge: formatQuoteAge(dto.quote_age_seconds),
     bookStateLabel: dto.book_state ?? "unknown",
     liquidityLabel: formatLiquidity(dto.available_liquidity)
+  };
+}
+
+const observationDecisionCopy: Record<string, string> = {
+  NO_TRADE: "No trade",
+  TRADE_CANDIDATE: "Trade candidate",
+  DIAGNOSTIC_ONLY: "Diagnostic only"
+};
+
+const researchDecisionCopy: Record<string, string> = {
+  NO_RESEARCH_CANDIDATE: "No research candidate",
+  CONDITIONAL_RESEARCH_CANDIDATE: "Conditional research candidate",
+  NOT_ENABLED: "Research disabled"
+};
+
+export function toObservationListItemView(dto: ObservationListItemDto): ObservationListItemView {
+  return {
+    ...toObservationView(dto),
+    eventName: dto.event.display_name,
+    league: dto.event.league,
+    marketLabel: formatMarketLabel(dto.market),
+    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    decisionLabel: dto.decision ? observationDecisionCopy[dto.decision] ?? dto.decision : "not provided",
+    researchDecisionLabel: dto.research_decision
+      ? researchDecisionCopy[dto.research_decision] ?? dto.research_decision
+      : "not provided",
+    environment: dto.data_environment,
+    scopeLabel: dto.opportunity_id ? "Opportunity" : "Census",
+    rawEdgePoints: formatEdgePoints(dto.raw_edge)
   };
 }
 

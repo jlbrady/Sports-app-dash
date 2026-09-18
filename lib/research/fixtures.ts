@@ -1,4 +1,5 @@
 import healthJson from "@/lib/research/fixtures/health.json";
+import observationsJson from "@/lib/research/fixtures/observations.json";
 import opportunityObservationsJson from "@/lib/research/fixtures/opportunity-observations.json";
 import opportunitiesJson from "@/lib/research/fixtures/opportunities.json";
 import opportunityDetailJson from "@/lib/research/fixtures/opportunity-detail.json";
@@ -10,6 +11,7 @@ import type {
   HealthDto,
   ListEnvelope,
   ObservationDto,
+  ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto
@@ -26,14 +28,17 @@ import type {
  * the contract, and the field shapes here are byte-for-byte what the API returns.
  *
  * Refresh with: `cp ../../novig-fair-value-research/api/examples/{health,opportunities,trades,
- * performance_summary,performance_series,opportunity_detail,opportunity_observations}.json
- * lib/research/fixtures/`
+ * performance_summary,performance_series,opportunity_detail,opportunity_observations,
+ * observations}.json lib/research/fixtures/`
  */
 
 export const FIXTURE_GENERATED_AT = "2026-09-18T06:00:00Z";
 
 export const fixtureOpportunityEnvelope = opportunitiesJson as ListEnvelope<OpportunityDto>;
 export const fixtureOpportunities: OpportunityDto[] = fixtureOpportunityEnvelope.items;
+
+export const fixtureObservationEnvelope = observationsJson as ListEnvelope<ObservationListItemDto>;
+export const fixtureObservationItems: ObservationListItemDto[] = fixtureObservationEnvelope.items;
 
 export const fixtureOpportunityObservationsEnvelope =
   opportunityObservationsJson as ListEnvelope<ObservationDto>;

@@ -16,10 +16,12 @@ import {
   formatSignedPercentFromDecimal,
   sortOpportunities,
   toOpportunityView,
+  toObservationListItemView,
   toPerformanceView,
   toTradeView
 } from "@/lib/research/adapter";
 import {
+  fixtureObservationItems,
   fixtureOpportunities,
   fixturePerformanceSeries,
   fixturePerformanceSummary,
@@ -78,6 +80,16 @@ describe("research formatting (contract units → display)", () => {
 });
 
 describe("research view models", () => {
+  it("maps an observation census row with backend decision provenance", () => {
+    const view = toObservationListItemView(fixtureObservationItems[1]);
+
+    expect(view.scopeLabel).toBe("Census");
+    expect(view.decisionLabel).toBe("Diagnostic only");
+    expect(view.researchDecisionLabel).toBe("No research candidate");
+    expect(view.eventName).toContain("Demo");
+    expect(view.rawEdgePoints).toContain("pts");
+  });
+
   it("maps a canonical opportunity DTO without re-deriving quantitative values", () => {
     const dto = fixtureOpportunities[0];
     const view = toOpportunityView(dto);

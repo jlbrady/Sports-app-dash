@@ -4,6 +4,7 @@ import type {
   ListEnvelope,
   MonitoringDto,
   ObservationDto,
+  ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto
@@ -89,6 +90,20 @@ export interface ResearchClient {
     opportunityId: string,
     params?: { limit?: number; offset?: number }
   ): Promise<ListEnvelope<ObservationDto>>;
+  getObservations(params?: {
+    scope?: "all" | "attached" | "census";
+    decision?: string;
+    research_decision?: string;
+    source?: string;
+    selection?: string;
+    sport?: string;
+    league?: string;
+    observed_after?: string;
+    observed_before?: string;
+    environment?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<ListEnvelope<ObservationListItemDto>>;
   getTrades(params?: {
     status?: string;
     sport?: string;
@@ -158,6 +173,12 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
           params
         ),
         `GET /api/v1/opportunities/${opportunityId}/observations`
+      );
+    },
+    async getObservations(params = {}) {
+      return parseListEnvelope<ObservationListItemDto>(
+        await request("/api/v1/observations", params),
+        "GET /api/v1/observations"
       );
     },
     async getTrades(params = {}) {

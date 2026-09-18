@@ -33,7 +33,14 @@ const holdMs = Number(process.env.PROBE_HOLD_MS ?? 3500);
 const mobile = process.env.PROBE_MOBILE === "1";
 const viewportTag = `${width}x${height}${mobile ? "-mobile" : ""}`;
 
-const ROUTES = ["/", "/research", "/research/history", "/research/trades", "/research/performance"];
+const ROUTES = [
+  "/",
+  "/research",
+  "/research/history",
+  "/research/observations",
+  "/research/trades",
+  "/research/performance"
+];
 
 const scenarios = {
   full: ROUTES.map((route) => ({

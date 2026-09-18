@@ -201,7 +201,7 @@ wait_for_http "$APP_BASE/" "next start" || { tail -30 "$WORK_DIR/next.log"; exit
 echo "== frontend assertions"
 check_status "$APP_BASE/" "board route"
 check_status "$APP_BASE/api/dashboard" "dashboard API"
-for route in /research /research/history /research/trades /research/performance; do
+for route in /research /research/history /research/observations /research/trades /research/performance; do
   check_status "$APP_BASE$route" "$route"
 done
 check_contains "$APP_BASE/research" "Python API" "/research is reading the Python API"
@@ -219,6 +219,10 @@ check_contains \
   "$APP_BASE/research/history" \
   "latest observation shows no positive raw edge" \
   "/research/history shows the backend lifecycle reason"
+check_contains "$APP_BASE/research/observations" "Observation census" \
+  "/research/observations renders the evidence census"
+check_contains "$APP_BASE/research/observations" "Unattached census" \
+  "/research/observations explains unattached evidence"
 if curl -s --max-time 20 "$APP_BASE/research" | grep -qF "Operational monitoring is unavailable"; then
   fail "/research reported monitoring unavailable while the API was live"
 else

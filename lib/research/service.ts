@@ -4,6 +4,7 @@ import {
 } from "@/lib/research/client";
 import {
   fixtureHealth,
+  fixtureObservationItems,
   fixtureOpportunityObservations,
   fixtureOpportunities,
   fixturePerformanceSeries,
@@ -14,6 +15,7 @@ import type {
   HealthDto,
   MonitoringDto,
   ObservationDto,
+  ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
@@ -162,6 +164,14 @@ export async function getOpportunityObservations(
   return load("Observation history", fixture, (client) =>
     client
       .getOpportunityObservations(opportunityId, { limit: 200 })
+      .then((envelope) => envelope.items)
+  );
+}
+
+export async function getObservations(): Promise<ResearchResult<ObservationListItemDto[]>> {
+  return load("Observations", fixtureObservationItems, (client) =>
+    client
+      .getObservations({ environment: getResearchEnvironment(), limit: 200 })
       .then((envelope) => envelope.items)
   );
 }
