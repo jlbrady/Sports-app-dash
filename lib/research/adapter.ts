@@ -413,6 +413,7 @@ function describeRunnerStatus(status: string) {
     stopping: "Stopping",
     stopped: "Stopped",
     completed: "Run completed",
+    waiting_budget: "Waiting for next budget window",
     budget_exhausted: "Budget exhausted"
   };
   return labels[status] ?? status;

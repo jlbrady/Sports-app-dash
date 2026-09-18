@@ -87,6 +87,19 @@ describe("toMonitoringView", () => {
     expect(view.statusTone).toBe("negative");
   });
 
+  it("describes a supervised wait for the next budget window", () => {
+    const view = toMonitoringView(
+      dto({
+        status: "waiting_budget",
+        stale: false,
+        consecutive_failures: 0,
+        heartbeat_age_seconds: 12
+      })
+    );
+    expect(view.statusLabel).toBe("Waiting for next budget window");
+    expect(view.statusTone).toBe("neutral");
+  });
+
   it("says never rather than implying activity when nothing has run", () => {
     const view = toMonitoringView(
       dto(

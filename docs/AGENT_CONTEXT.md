@@ -13,7 +13,7 @@ Tag **`v0.2.0`** (alias `good-baseline`, 2026-09-18) marks the verified working 
   repaired ESPN/MGoBlue/NBA data paths, provider health and the DST-correct time parser;
 - `/research` with active opportunities, history, demo trades and performance, aligned to the
   Python API contract (v1) and verified end to end against the running local backend;
-- `npx tsc --noEmit` clean, `npm test` 86 passed / 3 network-gated skips, `npm run build` emits all
+- `npx tsc --noEmit` clean, `npm test` 87 passed / 3 network-gated skips, `npm run build` emits all
   six user/API routes plus the observation proxy, and the deployed site matches this commit.
 
 If a later change breaks the product, diff against this tag first.
@@ -301,7 +301,7 @@ Verified 2026-09-18 on Node 24.15.0 / npm 11.12.1:
 | Command | Status | Notes |
 | --- | --- | --- |
 | `npx tsc --noEmit` | ✅ clean | `tests/` is excluded from `tsconfig.json` |
-| `npm test` (`vitest run`) | ✅ 86 passed, 3 skipped | 14 files; the 3 skipped are network-dependent (opt in with `ESPN_LIVE=1`); the fixture-parity suite skips unless the sibling Python checkout is present |
+| `npm test` (`vitest run`) | ✅ 87 passed, 3 skipped | 14 files; the 3 skipped are network-dependent (opt in with `ESPN_LIVE=1`); the fixture-parity suite skips unless the sibling Python checkout is present |
 | `npm run build` | ✅ | `/`, `/api/dashboard`, `/research`, `/research/history`, `/research/trades`, `/research/performance`, observation proxy |
 | `npm run start` + browser | ✅ | Board + all research routes render; no console errors; no horizontal overflow at 420px |
 | lint | ❌ not available | No ESLint config or `lint` script (backlog B-5) |

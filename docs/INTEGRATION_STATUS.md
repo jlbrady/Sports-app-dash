@@ -67,7 +67,7 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
   positive net-EV rows and explains the cost-negative state instead of presenting every active
   raw-edge row as a qualifying edge.
 
-- `npx tsc --noEmit` clean; `npm test` → 86 passed / 3 skipped (network-gated); `npm run build`
+- `npx tsc --noEmit` clean; `npm test` → 87 passed / 3 skipped (network-gated); `npm run build`
   emits the six user/API routes plus the server-side observation proxy.
 - `scripts/verify-integration.sh [--browser]` runs the whole local pair (synthetic seed → uvicorn →
   build → `next start`) and asserts health, the seeded opportunity, the proxy, monitoring, the
