@@ -68,8 +68,9 @@ export interface ObservationDto {
 
 export interface OpportunityDto {
   opportunity_id: string;
-  event_id: string;
-  market_id: string;
+  /** Not returned on opportunity rows; the ids live on the nested event/market summaries. */
+  event_id?: string;
+  market_id?: string;
   selection: string;
   /** Backend-computed display label (participant name or "Over 48.5"). */
   selection_label?: string;

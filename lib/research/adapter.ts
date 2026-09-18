@@ -253,7 +253,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
 
   return {
     id: dto.opportunity_id,
-    eventName: dto.event?.display_name ?? `Event ${dto.event_id}`,
+    eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
     startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
@@ -289,7 +289,7 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
   return {
     id: dto.demo_trade_id,
     strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
-    eventName: dto.event?.display_name ?? `Event ${dto.event_id}`,
+    eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     marketLabel: formatMarketLabel(dto.market),
     selectionLabel: formatSelectionLabel(dto.selection, dto.market),
     status: dto.status,

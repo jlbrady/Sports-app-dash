@@ -7,6 +7,7 @@ import {
   formatEdgePoints,
   formatMarketLabel,
   formatPercentFromDecimal,
+  formatPeriodLabel,
   formatQuoteAge,
   formatSelectionLabel,
   formatSignedPercentFromDecimal,
@@ -16,26 +17,37 @@ import {
   toTradeView
 } from "@/lib/research/adapter";
 import {
-  fixtureMarkets,
   fixtureOpportunities,
   fixturePerformanceSeries,
   fixturePerformanceSummary,
   fixtureTrades
 } from "@/lib/research/fixtures";
+import type { MarketDto } from "@/lib/research/types";
+
+const totalMarket: MarketDto = {
+  market_id: "mkt_test_total",
+  market_type: "TOTAL",
+  period: "FULL_GAME",
+  strike: "8.5",
+  is_live: false,
+  venue: "kalshi",
+  venue_ticker: "KXTEST",
+  yes_side: null
+};
 
 describe("research formatting (contract units → display)", () => {
   it("renders probabilities and edges as percentage points, never raw decimals", () => {
     expect(formatPercentFromDecimal(0.034)).toBe("3.4%");
     expect(formatSignedPercentFromDecimal(0.0412)).toBe("+4.1%");
-    expect(formatSignedPercentFromDecimal(-0.0246)).toBe("-2.5%");
+    expect(formatSignedPercentFromDecimal(-0.035)).toBe("-3.5%");
     expect(formatEdgePoints(0.0495)).toBe("+5.0 pts");
     expect(formatPercentFromDecimal(null)).toBe("not provided");
   });
 
   it("formats money with an explicit sign when asked", () => {
-    expect(formatCurrency(453.6759, { signed: true })).toBe("+$453.68");
-    expect(formatCurrency(-203.8182, { signed: true })).toBe("-$203.82");
-    expect(formatCurrency(1170)).toBe("$1,170.00");
+    expect(formatCurrency(172.22222222, { signed: true })).toBe("+$172.22");
+    expect(formatCurrency(-102.85714286, { signed: true })).toBe("-$102.86");
+    expect(formatCurrency(400)).toBe("$400.00");
     expect(formatCurrency(null)).toBe("not provided");
   });
 
@@ -45,73 +57,108 @@ describe("research formatting (contract units → display)", () => {
     expect(formatQuoteAge(null)).toBe("age unknown");
   });
 
-  it("builds market and selection labels from contract fields", () => {
-    expect(formatMarketLabel(fixtureMarkets[4])).toBe("Total 8.5");
-    expect(formatMarketLabel(fixtureMarkets[3])).toBe("Spread -1.5");
+  it("builds market labels from contract fields and hides the full-game default", () => {
+    expect(formatMarketLabel(totalMarket)).toBe("Total 8.5");
+    expect(formatMarketLabel({ ...totalMarket, period: "FIRST_HALF" })).toBe("Total 8.5 · 1st half");
+    expect(formatMarketLabel(fixtureOpportunities[0].market)).toBe("Moneyline");
     expect(formatMarketLabel(undefined)).toBe("market not provided");
-    expect(formatSelectionLabel("OVER", fixtureMarkets[4])).toBe("Over 8.5");
-    expect(formatSelectionLabel("YES", fixtureMarkets[0])).toBe("YES");
+    expect(formatPeriodLabel("FULL_GAME")).toBe("");
+    expect(formatPeriodLabel("SECOND_QUARTER")).toBe("2nd quarter");
+  });
+
+  it("prefers the backend's selection_label and falls back to a local heuristic", () => {
+    expect(formatSelectionLabel("OVER", totalMarket)).toBe("Over 8.5");
+
+    const view = toOpportunityView(fixtureOpportunities[0]);
+    expect(view.selectionLabel).toBe(fixtureOpportunities[0].selection_label);
   });
 });
 
 describe("research view models", () => {
-  it("maps an opportunity DTO without re-deriving quantitative values", () => {
-    const view = toOpportunityView(fixtureOpportunities[0]);
+  it("maps a canonical opportunity DTO without re-deriving quantitative values", () => {
+    const dto = fixtureOpportunities[0];
+    const view = toOpportunityView(dto);
+    const latest = dto.latest_observation!;
 
     expect(view).toMatchObject({
-      id: "opp_0001_active_football",
-      eventName: "UTEP Miners at Michigan Wolverines",
-      league: "NCAAF",
-      selectionLabel: "YES",
-      marketLabel: "Moneyline",
-      marketPricePercent: "42.0%",
-      fairProbabilityPercent: "46.9%",
-      edgePoints: "+5.0 pts",
-      expectedReturnPercent: "+4.2%",
+      id: dto.opportunity_id,
+      eventName: dto.event!.display_name,
+      league: dto.event!.league,
       statusLabel: "Active",
       statusTone: "live",
-      observationCount: 3
+      marketLabel: "Moneyline",
+      marketPricePercent: `${(latest.market_price * 100).toFixed(1)}%`,
+      fairProbabilityPercent: `${(latest.fair_probability! * 100).toFixed(1)}%`,
+      edgePoints: `+${(latest.probability_edge! * 100).toFixed(1)} pts`,
+      expectedReturnPercent: `-${Math.abs(latest.expected_return! * 100).toFixed(1)}%`,
+      observationCount: dto.observation_count,
+      tradeCount: dto.trade_count,
+      statusReason: dto.status_reason
     });
-    // The raw decimal is kept for sorting/filtering and still matches the DTO exactly.
-    expect(view.expectedReturn).toBe(fixtureOpportunities[0].latest_observation?.expected_return);
+    expect(view.expectedReturn).toBe(latest.expected_return);
+    expect(view.bestExpectedReturnPercent).toBe(
+      formatSignedPercentFromDecimal(dto.best_expected_return ?? null)
+    );
   });
 
   it("maps trades using backend-computed P&L", () => {
-    const view = toTradeView(fixtureTrades[1]);
+    const won = fixtureTrades.find((trade) => trade.status === "won")!;
+    const view = toTradeView(won);
 
     expect(view).toMatchObject({
-      id: "trd_0002_won_knicks",
+      id: won.demo_trade_id,
       statusLabel: "Won",
-      netPnlLabel: "+$478.42",
-      returnPercentLabel: "+159.5%",
       settlementLabel: "settled 1 (won)",
+      netPnlLabel: formatCurrency(won.net_pnl, { signed: true }),
+      returnPercentLabel: formatSignedPercentFromDecimal(won.return_fraction),
       isSimulated: true
     });
+    expect(view.netPnlValue).toBe(won.net_pnl);
   });
 
-  it("builds a performance view from summary and series", () => {
+  it("builds a performance view from the canonical summary and series", () => {
     const view = toPerformanceView(fixturePerformanceSummary, fixturePerformanceSeries);
 
-    expect(view.totalNetPnlValue).toBe(453.6759);
+    expect(view.totalNetPnlValue).toBe(fixturePerformanceSummary.realized_net_pnl);
     expect(view.settledTrades).toBe(fixturePerformanceSummary.closed_trades);
-    expect(view.series).toHaveLength(5);
-    expect(view.series.at(-1)?.cumulativeValue).toBe(453.6759);
+    expect(view.won).toBe(fixturePerformanceSummary.wins);
+    expect(view.lost).toBe(fixturePerformanceSummary.losses);
+    expect(view.series).toHaveLength(fixturePerformanceSeries.length);
+    expect(view.series.at(-1)?.cumulativeValue).toBe(
+      fixturePerformanceSeries.at(-1)?.cumulative_realized_net_pnl
+    );
   });
 });
 
 describe("research filtering and sorting", () => {
   const views = fixtureOpportunities.map(toOpportunityView);
 
-  it("filters by league, status and minimum expected return", () => {
-    const ncaa = filterOpportunities(views, { ...defaultOpportunityFilters, league: "NCAAF" });
-    expect(ncaa.map((view) => view.id)).toEqual(["opp_0001_active_football"]);
+  it("keeps cost-negative rows by default and filters when a threshold is set", () => {
+    const unfiltered = filterOpportunities(views, defaultOpportunityFilters);
+    expect(unfiltered).toHaveLength(views.length);
 
-    const activeOnly = filterOpportunities(views, { ...defaultOpportunityFilters, status: "active" });
+    const positiveOnly = filterOpportunities(views, {
+      ...defaultOpportunityFilters,
+      minExpectedReturn: 0
+    });
+
+    expect(positiveOnly.every((view) => (view.expectedReturn ?? -1) >= 0)).toBe(true);
+    expect(positiveOnly.length).toBeLessThan(views.length);
+  });
+
+  it("filters by league and status", () => {
+    const mlb = filterOpportunities(views, { ...defaultOpportunityFilters, league: "MLB" });
+    expect(mlb).toHaveLength(views.length);
+
+    const activeOnly = filterOpportunities(views, {
+      ...defaultOpportunityFilters,
+      status: "active"
+    });
+
     expect(activeOnly.every((view) => view.status === "active")).toBe(true);
-
-    const strong = filterOpportunities(views, { ...defaultOpportunityFilters, minExpectedReturn: 0.04 });
-    expect(strong.every((view) => (view.expectedReturn ?? -1) >= 0.04)).toBe(true);
-    expect(strong.some((view) => view.expectedReturn === null)).toBe(false);
+    expect(activeOnly).toHaveLength(
+      fixtureOpportunities.filter((opportunity) => opportunity.status === "active").length
+    );
   });
 
   it("sorts by expected return, edge and detection time", () => {
