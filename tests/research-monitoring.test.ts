@@ -38,6 +38,7 @@ function dto(overrides: Partial<MonitoringDto["runner"]> = {}, prospective = {})
       realized_net_pnl: "-1.25",
       max_drawdown: "2.50",
       realized_by_strategy_version: {},
+      recent_decisions: [],
       ...prospective
     },
     generated_at: "2026-09-18T12:05:00Z"
@@ -78,6 +79,32 @@ describe("toMonitoringView", () => {
 
     expect(view.lastFailure).toBe("RuntimeError: provider backup failed");
     expect(view.lastFailureAtLabel).toContain("ET");
+  });
+
+  it("surfaces recent prospective decisions instead of only counts", () => {
+    const view = toMonitoringView(
+      dto(
+        {},
+        {
+          recent_decisions: [
+            {
+              decision_key: "key-1",
+              decided_at: "2026-09-18T12:00:00Z",
+              decision: "rejected",
+              reason: "net edge did not clear the threshold",
+              expected_value_per_contract: "-0.012",
+              assumed_execution: "taker"
+            }
+          ]
+        }
+      )
+    );
+
+    expect(view.prospectiveDecisions[0]).toMatchObject({
+      decisionLabel: "Rejected",
+      executionLabel: "taker",
+      expectedValueLabel: "-1.2%"
+    });
   });
 
   it("reports an exhausted budget as degraded", () => {

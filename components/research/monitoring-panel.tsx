@@ -1,4 +1,5 @@
 import {
+  Box,
   Chip,
   Divider,
   Paper,
@@ -87,6 +88,31 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
           <Field key={row.label} label={row.label} tone={row.tone} value={row.value} />
         ))}
       </Stack>
+
+      <Typography sx={{ mt: 1.5 }} variant="subtitle2">
+        Recent prospective decisions
+      </Typography>
+      {view.prospectiveDecisions.length === 0 ? (
+        <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+          No prospective decisions have been recorded yet.
+        </Typography>
+      ) : (
+        <Stack spacing={1} sx={{ mt: 0.75 }}>
+          {view.prospectiveDecisions.map((decision) => (
+            <Box key={decision.id}>
+              <Stack direction="row" sx={{ gap: 1, justifyContent: "space-between" }}>
+                <Typography variant="body2">{decision.decisionLabel}</Typography>
+                <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="body2">
+                  {decision.expectedValueLabel}
+                </Typography>
+              </Stack>
+              <Typography color="text.secondary" variant="caption">
+                {decision.decidedAtLabel} · {decision.executionLabel} · {decision.reason}
+              </Typography>
+            </Box>
+          ))}
+        </Stack>
+      )}
 
       <Typography color="text.secondary" sx={{ mt: 1.25, display: "block" }} variant="caption">
         Paper only. A profitable demo or a short winning sample does not validate an edge, and the

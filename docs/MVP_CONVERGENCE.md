@@ -13,7 +13,7 @@ decision or credential only the owner can supply.
 
 | Piece | Status | Evidence |
 | --- | --- | --- |
-| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); current tree: tsc clean, 87 tests, build green |
+| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); current tree: tsc clean, 88 tests, build green |
 | Research UI (`/research` + history/trades/performance) | **MVP-ready** | Live; renders the backend's canonical payloads in fixture mode |
 | Contract alignment (names, units, enums) | **done** | DTOs renamed to `status`, `selection_label`, `best_*`, `realized_net_pnl`, `incremental_net_pnl`, … ; backend conformance gate reports 0 drift |
 | Fixtures ↔ API parity | **done** | `lib/research/fixtures/*.json` are the backend's generated `api/examples/*.json`, and `tests/research-fixture-parity.test.ts` fails when they drift (it skips when the sibling checkout is absent) |

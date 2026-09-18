@@ -346,6 +346,16 @@ export interface ProspectiveSummaryDto {
   realized_net_pnl: string;
   max_drawdown: string;
   realized_by_strategy_version: Record<string, string>;
+  recent_decisions: ProspectiveDecisionDto[];
+}
+
+export interface ProspectiveDecisionDto {
+  decision_key: string;
+  decided_at: string;
+  decision: string;
+  reason: string;
+  expected_value_per_contract: string;
+  assumed_execution: string;
 }
 
 export interface MonitoringDto {
@@ -377,5 +387,15 @@ export interface MonitoringView {
   budgetWindowLabel: string;
   budgetRolloversLabel: string;
   paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];
+  prospectiveDecisions: ProspectiveDecisionView[];
   generatedAtLabel: string;
+}
+
+export interface ProspectiveDecisionView {
+  id: string;
+  decidedAtLabel: string;
+  decisionLabel: string;
+  reason: string;
+  expectedValueLabel: string;
+  executionLabel: string;
 }

@@ -19,7 +19,9 @@ import type {
   HealthView,
   BudgetRowView,
   MonitoringDto,
-  MonitoringView
+  MonitoringView,
+  ProspectiveDecisionDto,
+  ProspectiveDecisionView
 } from "@/lib/research/types";
 
 const etDateTime = new Intl.DateTimeFormat("en-US", {
@@ -458,6 +460,7 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
       ? `Resets ${formatEtDateTime(dto.runner.budget.next_window_at)}`
       : "Reset time not reported",
     budgetRolloversLabel: String(dto.runner.budget.rollovers ?? 0),
+    prospectiveDecisions: dto.prospective.recent_decisions.map(toProspectiveDecisionView),
     paperRows: [
       { label: "Decisions", value: String(dto.prospective.decisions), tone: "neutral" },
       { label: "Rejected", value: String(dto.prospective.rejected), tone: "neutral" },
@@ -480,6 +483,17 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
       }
     ],
     generatedAtLabel: formatEtDateTime(dto.generated_at)
+  };
+}
+
+export function toProspectiveDecisionView(dto: ProspectiveDecisionDto): ProspectiveDecisionView {
+  return {
+    id: dto.decision_key,
+    decidedAtLabel: formatEtDateTime(dto.decided_at),
+    decisionLabel: dto.decision === "qualified" ? "Qualified" : "Rejected",
+    reason: dto.reason,
+    expectedValueLabel: formatSignedPercentFromDecimal(Number(dto.expected_value_per_contract)),
+    executionLabel: dto.assumed_execution
   };
 }
 
