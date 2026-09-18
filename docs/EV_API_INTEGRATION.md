@@ -60,6 +60,7 @@ components/research/**      client components (tables, filters, KPIs, chart)
 | Performance summary | `GET /api/v1/performance/summary` | Aggregates |
 | Performance series | `GET /api/v1/performance/series?bucket=day` | Array of points (bare array or `{items}` accepted) |
 | Health | `GET /api/v1/health` | Shown in the data-source panel |
+| Monitoring | `GET /api/v1/monitoring` | Runner health, persistent budget and prospective paper-record summary |
 
 List responses are `{ "items": [...], "total": n, "limit": l, "offset": o }` (default limit 50,
 max 200). `applyListEnvelope` in `client.ts` rejects any response missing those fields rather than
