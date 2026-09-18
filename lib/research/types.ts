@@ -292,6 +292,8 @@ export interface RunnerHealthDto {
   updated_at: string | null;
   heartbeat_age_seconds: number | null;
   last_success_at: string | null;
+  last_failure_at?: string | null;
+  last_failure?: string | null;
   cycles_completed: number;
   cycles_failed: number;
   consecutive_failures: number;
@@ -334,6 +336,8 @@ export interface MonitoringView {
   stale: boolean;
   heartbeatLabel: string;
   lastSuccessLabel: string;
+  lastFailureAtLabel: string | null;
+  lastFailure: string | null;
   cyclesLabel: string;
   budgetRows: BudgetRowView[];
   paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];

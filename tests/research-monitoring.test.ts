@@ -62,6 +62,18 @@ describe("toMonitoringView", () => {
     expect(view.statusTone).toBe("negative");
   });
 
+  it("surfaces the last persisted worker failure and its time", () => {
+    const view = toMonitoringView(
+      dto({
+        last_failure_at: "2026-09-18T12:03:00Z",
+        last_failure: "RuntimeError: provider backup failed"
+      })
+    );
+
+    expect(view.lastFailure).toBe("RuntimeError: provider backup failed");
+    expect(view.lastFailureAtLabel).toContain("ET");
+  });
+
   it("reports an exhausted budget as degraded", () => {
     const view = toMonitoringView(
       dto({

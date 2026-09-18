@@ -32,6 +32,13 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
 
       <Stack spacing={0.5} sx={{ mt: 1.25 }}>
         <Field label="Last success" value={view.lastSuccessLabel} />
+        {view.lastFailure ? (
+          <Field
+            label="Last failure"
+            tone="negative"
+            value={`${view.lastFailureAtLabel ?? "time unknown"} · ${view.lastFailure}`}
+          />
+        ) : null}
         <Field label="Heartbeat" value={view.heartbeatLabel} />
         <Field label="Cycles" value={view.cyclesLabel} />
         <Field label="Reported at" value={view.generatedAtLabel} />

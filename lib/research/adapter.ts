@@ -416,6 +416,10 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
     stale: dto.runner.stale,
     heartbeatLabel: age === null ? "no heartbeat yet" : `${Math.round(age)}s old`,
     lastSuccessLabel: dto.runner.last_success_at ? formatEtDateTime(dto.runner.last_success_at) : "never",
+    lastFailureAtLabel: dto.runner.last_failure_at
+      ? formatEtDateTime(dto.runner.last_failure_at)
+      : null,
+    lastFailure: dto.runner.last_failure ?? null,
     cyclesLabel: `${dto.runner.cycles_completed} completed / ${dto.runner.cycles_failed} failed`,
     budgetRows,
     paperRows: [
