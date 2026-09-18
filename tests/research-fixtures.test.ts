@@ -35,18 +35,18 @@ describe("research fixtures are internally consistent", () => {
     const totalNet = settled.reduce((total, trade) => total + (trade.net_pnl ?? 0), 0);
     const totalStake = settled.reduce((total, trade) => total + trade.stake, 0);
 
-    expect(Math.abs(totalNet - fixturePerformanceSummary.total_net_pnl)).toBeLessThan(0.01);
-    expect(Math.abs(totalStake - fixturePerformanceSummary.total_stake)).toBeLessThan(0.01);
+    expect(Math.abs(totalNet - fixturePerformanceSummary.realized_net_pnl)).toBeLessThan(0.01);
+    expect(Math.abs(totalStake - fixturePerformanceSummary.total_staked)).toBeLessThan(0.01);
     expect(
-      Math.abs(fixturePerformanceSummary.total_net_pnl / fixturePerformanceSummary.total_stake - fixturePerformanceSummary.return_fraction)
+      Math.abs(fixturePerformanceSummary.realized_net_pnl / fixturePerformanceSummary.total_staked - fixturePerformanceSummary.realized_return_fraction)
     ).toBeLessThan(EPSILON);
     expect(fixturePerformanceSummary.open_trades).toBe(
       fixtureTrades.filter((trade) => trade.status === "open").length
     );
-    expect(fixturePerformanceSummary.won).toBe(
+    expect(fixturePerformanceSummary.wins).toBe(
       fixtureTrades.filter((trade) => trade.status === "won").length
     );
-    expect(fixturePerformanceSummary.lost).toBe(
+    expect(fixturePerformanceSummary.losses).toBe(
       fixtureTrades.filter((trade) => trade.status === "lost").length
     );
   });
@@ -55,12 +55,12 @@ describe("research fixtures are internally consistent", () => {
     let running = 0;
 
     for (const point of fixturePerformanceSeries) {
-      running += point.net_pnl;
-      expect(Math.abs(running - point.cumulative_net_pnl)).toBeLessThan(0.01);
+      running += point.incremental_net_pnl;
+      expect(Math.abs(running - point.cumulative_realized_net_pnl)).toBeLessThan(0.01);
     }
 
     expect(
-      Math.abs(running - fixturePerformanceSummary.total_net_pnl)
+      Math.abs(running - fixturePerformanceSummary.realized_net_pnl)
     ).toBeLessThan(0.01);
   });
 

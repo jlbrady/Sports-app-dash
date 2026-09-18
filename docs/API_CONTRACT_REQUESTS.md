@@ -1,5 +1,14 @@
 # Frontend contract requests → Python research backend
 
+> **Status 2026-09-18: all eight requests answered by the backend.** R-1, R-2, R-4, R-5, R-8 were
+> accepted; R-3 was accepted with a flat representation (`best_probability_edge`,
+> `best_expected_return`, `best_observed_at`); R-6 was accepted for the window/buckets with the
+> canonical names `realized_net_pnl` / `total_staked` / `realized_return_fraction` plus
+> `bucket_end` and `incremental_net_pnl`; R-7 was replaced by a backend-computed `selection_label`
+> while `selection` stays the canonical token. The frontend has been updated to those names and
+> verified against the running local API (see `docs/INTEGRATION_STATUS.md`). The original requests
+> are retained below as the record of what was asked and why.
+
 Owner: SillySportsDash (presentation layer).
 Backend contract of record: `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md` (v1)
 and the in-progress `src/nfr/api` FastAPI surface (OpenAPI to be exported to `api/openapi.json`).

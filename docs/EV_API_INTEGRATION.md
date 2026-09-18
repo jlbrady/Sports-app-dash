@@ -105,20 +105,40 @@ adapter, and the data-source panel states when the section is on fixtures.
 ## How to connect the real backend
 
 ```bash
-# in the frontend repo
-RESEARCH_API_BASE_URL=http://127.0.0.1:8000 npm run dev
+# 1. in the backend repo: seed + serve
+cd ../novig-fair-value-research
+.venv/bin/python scripts/seed_demo_data.py --reset
+.venv/bin/python -m uvicorn nfr.api.app:app --host 127.0.0.1 --port 8123
+
+# 2. in this repo: point the dashboard at it
+RESEARCH_API_BASE_URL=http://127.0.0.1:8123 npm run dev
 ```
 
-1. Start the backend API (their `src/nfr/api`, once merged) with its deterministic seed data.
-2. Set `RESEARCH_API_BASE_URL` (server-only; do not commit it).
-3. Open `/research`. The data-source panel switches from "Synthetic fixtures" to "Python API" and
-   shows health/ingest timestamps.
-4. If a call fails, the panel reports the failing call and continues on fixtures — check
-   `docs/INTEGRATION_STATUS.md` for how to record the result.
+`RESEARCH_API_ENVIRONMENT` (optional, default `all`) selects which rows the API returns:
+`live`, `synthetic` or `all`. The API's own default is `live`, which hides seeded/paper rows — the
+dashboard deliberately asks for everything and labels each row's environment instead.
+
+1. Open `/research`. The data-source panel switches from "Synthetic fixtures" to "Python API" and
+   shows the host, health status, schema version and last-ingest timestamps.
+2. If a call fails, the panel reports the failing call and continues on fixtures — record the
+   result in `docs/INTEGRATION_STATUS.md`.
+3. For production, set both variables in the Vercel project (server-side, never `NEXT_PUBLIC_`).
 
 The seam is covered by `tests/research-service.test.ts`, which starts a local HTTP server that
 implements the endpoints above and asserts that the same service getters return `source:
 "python-api"` with no component changes.
+
+## Verified integration (2026-09-18)
+
+Against their seeded API on `127.0.0.1:8123`: opportunities/trades/performance all render real
+rows; the browser probe exercised expand-row, filters and tab navigation with zero console errors
+and zero failed requests. Canonical field names in use: opportunity `status`, `status_reason`,
+`selection_label`, `observation_count`, `trade_count`, `best_expected_return`,
+`best_probability_edge`, `best_observed_at`, `latest_observation`, `event`, `market`; trade
+`stake`, `quantity`, `entry_*`, `settlement_price`, `payout`, `gross_pnl`, `net_pnl`,
+`return_fraction`; summary `realized_net_pnl`, `total_staked`, `realized_return_fraction`,
+`wins/losses/pushes/voids`, `closed_trades`, `since`, `until`; series `bucket_start`, `bucket_end`,
+`incremental_net_pnl`, `cumulative_realized_net_pnl`, `trades_closed`.
 
 ## Explicit non-goals
 

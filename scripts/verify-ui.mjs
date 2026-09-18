@@ -277,41 +277,55 @@ async function runStep(step, index) {
       await sleep(step.ms ?? 600);
       break;
     case "expandFirstRow": {
-      ok = Boolean(
-        await evaluate(`(() => {
-          const button = Array.from(document.querySelectorAll("tbody button[aria-label^='Expand']"))[0];
-          if (!button) return false;
-          button.scrollIntoView({ block: "center" });
-          button.click();
-          return true;
-        })()`)
-      );
+      const rect = await evaluate(`(() => {
+        const button = Array.from(document.querySelectorAll("tbody button[aria-label^='Expand']"))[0];
+        if (!button) return null;
+        button.scrollIntoView({ block: "center" });
+        const box = button.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      })()`);
+      if (rect) {
+        await send("Input.dispatchMouseEvent", { type: "mousePressed", x: rect.x, y: rect.y, button: "left", clickCount: 1 });
+        await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: rect.x, y: rect.y, button: "left", clickCount: 1 });
+      }
+      ok = Boolean(rect);
       await sleep(step.ms ?? 700);
       break;
     }
     case "selectOption": {
-      ok = Boolean(
-        await evaluate(`(() => {
-          const fields = Array.from(document.querySelectorAll(".MuiInputBase-root"));
-          const field = fields[${step.fieldIndex ?? 0}];
-          if (!field) return false;
-          const control = field.querySelector("[role='combobox'], .MuiSelect-select, input");
-          if (!control) return false;
-          control.scrollIntoView({ block: "center" });
-          control.click();
-          return true;
-        })()`)
-      );
-      await sleep(400);
-      const picked = await evaluate(`(() => {
-        const option = Array.from(document.querySelectorAll("[role='option']"))
-          .find((node) => (node.textContent || "").includes(${JSON.stringify(step.optionText ?? "")}));
-        if (!option) return false;
-        option.click();
-        return true;
+      const fieldRect = await evaluate(`(() => {
+        const fields = Array.from(document.querySelectorAll(".MuiInputBase-root"));
+        const field = fields[${step.fieldIndex ?? 0}];
+        if (!field) return null;
+        const control = field.querySelector("[role='combobox'], .MuiSelect-select") ?? field;
+        control.scrollIntoView({ block: "center" });
+        const box = control.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       })()`);
+
+      if (fieldRect) {
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: fieldRect.x, y: fieldRect.y });
+        await send("Input.dispatchMouseEvent", { type: "mousePressed", x: fieldRect.x, y: fieldRect.y, button: "left", clickCount: 1 });
+        await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: fieldRect.x, y: fieldRect.y, button: "left", clickCount: 1 });
+      }
+
+      await sleep(600);
+      const optionRect = await evaluate(`(() => {
+        const option = Array.from(document.querySelectorAll("[role='option'], .MuiMenuItem-root"))
+          .find((node) => (node.textContent || "").includes(${JSON.stringify(step.optionText ?? "")}));
+        if (!option) return null;
+        const box = option.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      })()`);
+
+      if (optionRect) {
+        await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: optionRect.x, y: optionRect.y });
+        await send("Input.dispatchMouseEvent", { type: "mousePressed", x: optionRect.x, y: optionRect.y, button: "left", clickCount: 1 });
+        await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: optionRect.x, y: optionRect.y, button: "left", clickCount: 1 });
+      }
+
+      ok = Boolean(fieldRect) && Boolean(optionRect);
       await sleep(step.ms ?? 700);
-      ok = ok && Boolean(picked);
       break;
     }
     case "scroll":

@@ -146,9 +146,48 @@ export function formatMarketLabel(market: MarketDto | undefined) {
 
   const base = market.market_type === "MONEY" ? "Moneyline" : market.market_type === "SPREAD" ? "Spread" : "Total";
   const strike = market.strike ? ` ${market.strike}` : "";
-  const period = market.period && market.period !== "full" ? ` · ${market.period}` : "";
+  const periodLabel = formatPeriodLabel(market.period);
+  const period = periodLabel ? ` · ${periodLabel}` : "";
 
   return `${base}${strike}${period}`;
+}
+
+const periodTokens: Record<string, string> = {
+  FIRST_HALF: "1st half",
+  SECOND_HALF: "2nd half",
+  FIRST_QUARTER: "1st quarter",
+  SECOND_QUARTER: "2nd quarter",
+  THIRD_QUARTER: "3rd quarter",
+  FOURTH_QUARTER: "4th quarter",
+  FIRST_PERIOD: "1st period",
+  SECOND_PERIOD: "2nd period",
+  THIRD_PERIOD: "3rd period",
+  FIRST_SET: "1st set",
+  SECOND_SET: "2nd set"
+};
+
+/** Backend period tokens are enums (FULL_GAME); render them as readable copy. */
+export function formatPeriodLabel(period: string | null | undefined) {
+  if (!period) {
+    return "";
+  }
+
+  const token = period.toUpperCase();
+
+  // "full game" is the default and adds noise to every row.
+  if (token === "FULL" || token === "FULL_GAME" || token === "GAME") {
+    return "";
+  }
+
+  if (periodTokens[token]) {
+    return periodTokens[token];
+  }
+
+  return token
+    .toLowerCase()
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 export function formatSelectionLabel(selection: string, market?: MarketDto) {
@@ -204,10 +243,13 @@ export function toObservationView(dto: ObservationDto): ObservationView {
 export function toOpportunityView(dto: OpportunityDto): OpportunityView {
   const latest = dto.latest_observation ?? null;
   const observations = (dto.observations ?? []).map(toObservationView);
-  const status = opportunityStatusCopy[dto.current_status] ?? {
-    label: dto.current_status,
+  const status = opportunityStatusCopy[dto.status] ?? {
+    label: dto.status,
     tone: "idle" as const
   };
+  // The backend serves a display-ready selection_label; the heuristic is only a fallback
+  // for fixtures or older payloads.
+  const selectionLabel = dto.selection_label ?? formatSelectionLabel(dto.selection, dto.market);
 
   return {
     id: dto.opportunity_id,
@@ -216,21 +258,26 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     league: dto.event?.league ?? "unknown",
     startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
     marketLabel: formatMarketLabel(dto.market),
-    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    selectionLabel,
     marketPricePercent: formatPercentFromDecimal(latest?.market_price),
     fairProbabilityPercent: formatPercentFromDecimal(latest?.fair_probability),
     edgePoints: formatEdgePoints(latest?.probability_edge),
     expectedReturnPercent: formatSignedPercentFromDecimal(latest?.expected_return),
     expectedReturn: latest?.expected_return ?? null,
     edgeDecimal: latest?.probability_edge ?? null,
+    bestExpectedReturnPercent: formatSignedPercentFromDecimal(dto.best_expected_return ?? null),
+    bestEdgePoints: formatEdgePoints(dto.best_probability_edge ?? null),
+    bestObservedAtEt: formatEtDateTime(dto.best_observed_at ?? null),
     detectedAtEt: formatEtDateTime(dto.last_detected_at),
     lastDetectedAtIso: dto.last_detected_at,
-    status: dto.current_status,
+    status: dto.status,
     statusLabel: status.label,
     statusTone: status.tone,
     modelLabel: `${dto.model_id} v${dto.model_version}`,
     quoteAge: formatQuoteAge(latest?.quote_age_seconds),
-    observationCount: dto.observations?.length ?? (latest ? 1 : 0),
+    observationCount: dto.observation_count ?? dto.observations?.length ?? (latest ? 1 : 0),
+    tradeCount: dto.trade_count ?? 0,
+    statusReason: dto.status_reason ?? null,
     observations,
     environment: dto.data_environment
   };
@@ -275,18 +322,18 @@ export function toPerformanceView(
   summary: PerformanceSummaryDto,
   series: PerformancePointDto[]
 ): PerformanceView {
-  const settledTrades = summary.won + summary.lost + summary.push + summary.void;
+  const settledTrades = summary.closed_trades;
 
   return {
-    totalNetPnlLabel: formatCurrency(summary.total_net_pnl, { signed: true }),
-    totalNetPnlValue: summary.total_net_pnl,
-    totalStakeLabel: formatCurrency(summary.total_stake),
-    returnPercentLabel: formatSignedPercentFromDecimal(summary.return_fraction),
+    totalNetPnlLabel: formatCurrency(summary.realized_net_pnl, { signed: true }),
+    totalNetPnlValue: summary.realized_net_pnl,
+    totalStakeLabel: formatCurrency(summary.total_staked),
+    returnPercentLabel: formatSignedPercentFromDecimal(summary.realized_return_fraction),
     openTrades: summary.open_trades,
-    won: summary.won,
-    lost: summary.lost,
-    push: summary.push,
-    void: summary.void,
+    won: summary.wins,
+    lost: summary.losses,
+    push: summary.pushes,
+    void: summary.voids,
     settledTrades,
     windowLabel: `${formatEtDateLong(summary.since)} → ${formatEtDateLong(summary.until)}`,
     series: series.map(toPerformancePointView)
@@ -297,19 +344,26 @@ export function toPerformancePointView(dto: PerformancePointDto): PerformancePoi
   return {
     label: formatEtDate(dto.bucket_start),
     bucketStartEt: formatEtDate(dto.bucket_start),
-    netPnlValue: dto.net_pnl,
-    cumulativeValue: dto.cumulative_net_pnl,
-    cumulativeLabel: formatCurrency(dto.cumulative_net_pnl, { signed: true }),
+    netPnlValue: dto.incremental_net_pnl,
+    cumulativeValue: dto.cumulative_realized_net_pnl,
+    cumulativeLabel: formatCurrency(dto.cumulative_realized_net_pnl, { signed: true }),
     tradesClosed: dto.trades_closed
   };
 }
 
 export function toHealthView(dto: HealthDto): HealthView {
+  const environmentLabel: Record<string, string> = {
+    live: "Live data",
+    synthetic: "Synthetic seed data",
+    mixed: "Mixed live + synthetic data",
+    none: "No data ingested yet"
+  };
+
   return {
     statusLabel: dto.status,
     schemaVersion: dto.schema_version,
     environment: dto.data_environment,
-    environmentLabel: dto.data_environment === "synthetic" ? "Synthetic seed data" : "Live data",
+    environmentLabel: environmentLabel[dto.data_environment] ?? dto.data_environment,
     lastIngest: Object.entries(dto.last_ingest_at ?? {})
       .map(([source, at]) => ({ source, atEt: formatEtDateTime(at) }))
       .sort((left, right) => left.source.localeCompare(right.source))
@@ -318,13 +372,14 @@ export function toHealthView(dto: HealthDto): HealthView {
 
 export interface OpportunityFilters {
   league: string | "ALL";
-  minExpectedReturn: number;
+  /** null means "no threshold" — the backend can return cost-negative rows that are still useful. */
+  minExpectedReturn: number | null;
   status: OpportunityStatus | "ALL";
 }
 
 export const defaultOpportunityFilters: OpportunityFilters = {
   league: "ALL",
-  minExpectedReturn: 0,
+  minExpectedReturn: null,
   status: "ALL"
 };
 
@@ -338,8 +393,12 @@ export function filterOpportunities(views: OpportunityView[], filters: Opportuni
       return false;
     }
 
+    if (filters.minExpectedReturn === null) {
+      return true;
+    }
+
     if (view.expectedReturn === null) {
-      return filters.minExpectedReturn <= 0;
+      return false;
     }
 
     return view.expectedReturn >= filters.minExpectedReturn;

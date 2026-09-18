@@ -52,7 +52,7 @@ export default async function ResearchPerformancePage() {
         sx={{
           display: "grid",
           gap: 3,
-          gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
+          gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
         }}
       >
         <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>

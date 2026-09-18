@@ -14,8 +14,8 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 | Known backend gaps | No running API, no `api/openapi.json`, no `docs/API_CONTRACT.md`, no deterministic seed script yet (their checklist items 2–4) |
 | Pending contract requests | `docs/API_CONTRACT_REQUESTS.md` (R-1 … R-8) — none received/answered yet |
 | Fixture-only assumptions | Event/market summaries embedded on rows (R-1), latest observation embedded on active rows (R-2), peak-edge field (R-3), lifecycle reason text (R-4), health payload shape (R-5), summary counts shape (R-6), selection display token (R-7). Each is marked in the UI/fixtures as a contract request rather than backend truth. |
-| Current integration milestone | **3/6** — contract understood and recorded (1), frontend DTOs/adapter aligned to contract field names and units (2), fixtures are API-shaped and the live switch is proven against a stub server (3). Real-backend wiring (5) and browser verification against it (6) remain blocked on the backend HTTP surface. |
-| Last successful dashboard smoke test | 2026-09-18, production `next start` + headless Chromium: `/research`, `/research/history`, `/research/trades` and `/research/performance` all HTTP 200, no console errors, no failed requests, no horizontal overflow at 1440px or 420px. Data source reported `Synthetic fixtures` with `RESEARCH_API_BASE_URL not set`. |
+| Current integration milestone | **6/6 (local)** — contract recorded (1), DTOs/adapter aligned to the real field names (2), fixtures API-shaped (3), components view-model only (4), frontend consumes the running local Python API (5), browser-verified against it (6). Production still runs fixtures because no API is deployed yet. |
+| Last successful dashboard smoke test | 2026-09-18, **live Python API**: seeded their store (`.venv/bin/python scripts/seed_demo_data.py --reset`), ran `uvicorn nfr.api.app:app` on 127.0.0.1:8123, started this app with `RESEARCH_API_BASE_URL=http://127.0.0.1:8123`, then drove Chromium over CDP. `/research` + `/research/history` + `/research/trades` + `/research/performance` all HTTP 200 with real API rows (Python API badge, host, `Synthetic seed data` from health); expand-row, status filter, min-EV filter, trade-status filter and tab navigation all succeeded; zero console errors, zero failed requests, no horizontal overflow at 1440px or 420px. |
 
 ## Section status
 
@@ -27,7 +27,7 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 | `/research/trades` | done (fixtures) | Paper trades, settlement, P&L and return columns, simulated-only notice |
 | `/research/performance` | done (fixtures) | Summary KPIs, cumulative P&L SVG chart with table fallback, reporting window |
 | API client / adapter / service | done | DTO → client → adapter → view model → components; components never import fixtures or DTOs |
-| Live API wiring | not started | Blocked externally: no running backend API to call; the seam is covered by a stub-server test |
+| Live API wiring | **done (local)** | Verified against the real seeded API on 127.0.0.1:8123; production needs `RESEARCH_API_BASE_URL` set in Vercel when the API is hosted |
 
 ## Convergence checklist (frontend side)
 
@@ -37,12 +37,26 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 3. Fixtures are API-shaped (same envelope/fields the live API will return) — **done**
    (`lib/research/fixtures.ts`, guarded by `tests/research-fixtures.test.ts`).
 4. Components consume view models only (no fixture/DTO imports in React) — **done**.
-5. Point the adapter at a live local API — **blocked** on the backend HTTP surface. The same code
-   path is exercised by `tests/research-service.test.ts` (stub server implementing
-   `/api/v1/opportunities` and `/api/v1/performance/series`).
-6. Browser verification against the live API — **not started** (requires 5).
+5. Point the adapter at a live local API — **done** (`RESEARCH_API_BASE_URL=http://127.0.0.1:8123`
+   against their seeded uvicorn app).
+6. Browser verification against the live API — **done** (see the smoke-test row above).
 
 ## Frontend completion evidence (2026-09-18)
+
+### Live-API findings that changed the frontend
+
+- The API's list endpoints default to `environment=live`; seeded/paper rows are invisible unless
+  `environment=all|synthetic` is passed. The service now sends
+  `RESEARCH_API_ENVIRONMENT` (default `all`) and the UI labels each row's environment.
+- Contract names replaced the provisional fixture names: `status` (+ `status_reason`),
+  `selection_label`, `best_expected_return` / `best_probability_edge` / `best_observed_at`,
+  `realized_net_pnl` / `total_staked` / `realized_return_fraction`, `wins/losses/pushes/voids`,
+  and series points with `incremental_net_pnl` / `cumulative_realized_net_pnl` / `bucket_end`.
+- The default "Any expected return" filter was silently hiding cost-negative rows (the backend
+  returns real rows whose raw edge is positive but whose expected return is negative after fees).
+  The default is now an explicit no-threshold, with the semantics explained in the table header.
+- Period tokens are backend enums (`FULL_GAME`); the adapter renders readable copy and omits the
+  full-game default.
 
 - `npx tsc --noEmit` clean; `npm test` → 61 passed / 3 skipped (network-gated); `npm run build`
   emits all six routes.

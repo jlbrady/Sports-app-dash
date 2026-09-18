@@ -40,6 +40,15 @@ export function getResearchDataSource(): ResearchDataSource {
   return process.env.RESEARCH_API_BASE_URL ? "python-api" : "fixtures";
 }
 
+/**
+ * The API's list endpoints default to `environment=live`, which hides seeded/lab rows.
+ * The dashboard shows everything by default (each row carries its own `data_environment`)
+ * and the filter can be pinned with RESEARCH_API_ENVIRONMENT=live|synthetic|all.
+ */
+export function getResearchEnvironment() {
+  return process.env.RESEARCH_API_ENVIRONMENT ?? "all";
+}
+
 function getClient(): ResearchClient | null {
   const baseUrl = process.env.RESEARCH_API_BASE_URL;
 
@@ -74,18 +83,24 @@ async function load<T>(label: string, fixture: T, fetcher: (client: ResearchClie
 }
 
 export async function getActiveOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
-  return load("Active opportunities", fixtureOpportunities.filter((item) => item.current_status === "active"), (client) =>
-    client.getOpportunities({ status: "active", limit: 200 }).then((envelope) => envelope.items)
+  return load("Active opportunities", fixtureOpportunities.filter((item) => item.status === "active"), (client) =>
+    client
+      .getOpportunities({ status: "active", environment: getResearchEnvironment(), limit: 200 })
+      .then((envelope) => envelope.items)
   );
 }
 
 export async function getHistoricalOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
   return load(
     "Historical opportunities",
-    fixtureOpportunities.filter((item) => item.current_status !== "active"),
+    fixtureOpportunities.filter((item) => item.status !== "active"),
     (client) =>
       client
-        .getOpportunities({ status: "expired,event_started,settled,invalidated", limit: 200 })
+        .getOpportunities({
+          status: "expired,event_started,settled,invalidated",
+          environment: getResearchEnvironment(),
+          limit: 200
+        })
         .then((envelope) => envelope.items)
   );
 }
@@ -98,19 +113,19 @@ export async function getOpportunityDetail(opportunityId: string): Promise<Resea
 
 export async function getDemoTrades(): Promise<ResearchResult<DemoTradeDto[]>> {
   return load("Demo trades", fixtureTrades, (client) =>
-    client.getTrades({ limit: 200 }).then((envelope) => envelope.items)
+    client.getTrades({ environment: getResearchEnvironment(), limit: 200 }).then((envelope) => envelope.items)
   );
 }
 
 export async function getPerformanceSummary(): Promise<ResearchResult<PerformanceSummaryDto>> {
   return load("Performance summary", fixturePerformanceSummary, (client) =>
-    client.getPerformanceSummary()
+    client.getPerformanceSummary({ environment: getResearchEnvironment() })
   );
 }
 
 export async function getPerformanceSeries(): Promise<ResearchResult<PerformancePointDto[]>> {
   return load("Performance series", fixturePerformanceSeries, (client) =>
-    client.getPerformanceSeries({ bucket: "day" })
+    client.getPerformanceSeries({ bucket: "day", environment: getResearchEnvironment() })
   );
 }
 

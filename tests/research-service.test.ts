@@ -51,7 +51,7 @@ describe("research service seam", () => {
       if (url.pathname === "/api/v1/opportunities") {
         response.end(
           JSON.stringify({
-            items: fixtureOpportunities.filter((item) => item.current_status === "active"),
+            items: fixtureOpportunities.filter((item) => item.status === "active"),
             total: 4,
             limit: 50,
             offset: 0
@@ -66,8 +66,8 @@ describe("research service seam", () => {
             items: [
               {
                 bucket_start: "2026-09-18T00:00:00Z",
-                net_pnl: 12.5,
-                cumulative_net_pnl: 12.5,
+                realized_net_pnl: 12.5, incremental_net_pnl: 12.5,
+                cumulative_realized_net_pnl: 12.5,
                 trades_closed: 1
               }
             ]
@@ -106,7 +106,7 @@ describe("research service seam", () => {
 
     expect(result.source).toBe("fixtures");
     expect(result.error).toBeNull();
-    expect(result.data.every((item) => item.current_status === "active")).toBe(true);
+    expect(result.data.every((item) => item.status === "active")).toBe(true);
   });
 
   it("reads the same getters from a live API when the base URL is set", async () => {
@@ -121,7 +121,7 @@ describe("research service seam", () => {
     expect(opportunities.error).toBeNull();
     expect(opportunities.data).toHaveLength(4);
     expect(series.source).toBe("python-api");
-    expect(series.data[0]?.cumulative_net_pnl).toBe(12.5);
+    expect(series.data[0]?.cumulative_realized_net_pnl).toBe(12.5);
   });
 
   it("falls back to fixtures and reports the error when the API is unreachable", async () => {

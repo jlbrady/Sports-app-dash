@@ -202,6 +202,8 @@ Python read API (contract v1)                     deterministic fixtures (defaul
 ```
 
 - `RESEARCH_API_BASE_URL` (server-only) selects the live API; unset → fixtures.
+- `RESEARCH_API_ENVIRONMENT` (server-only, default `all`) selects which API rows are requested
+  (`live` | `synthetic` | `all`); the API's own default is `live`, which hides seeded rows.
 - If the API is configured but unreachable, the service falls back to fixtures **and** surfaces the
   error in the data-source panel rather than pretending data is live.
 - Components import view models only; they never import fixtures or DTOs.
@@ -250,8 +252,9 @@ Python read API (contract v1)                     deterministic fixtures (defaul
 ## Environment and configuration
 
 - **Board: no environment variables.** All board sources are keyless.
-- **Research: `RESEARCH_API_BASE_URL`** (server-only, optional). When set, the research section
-  reads the Python API; when unset it runs on fixtures. Never prefix it with `NEXT_PUBLIC_`.
+- **Research: `RESEARCH_API_BASE_URL`** and **`RESEARCH_API_ENVIRONMENT`** (both server-only,
+  optional). When the base URL is set the research section reads the Python API; when unset it runs
+  on fixtures. Never prefix them with `NEXT_PUBLIC_`.
 - No `.env`, `.env.local` or `.env.example` is committed. No `vercel.json`.
 - Code-level configuration: `config/tracked-teams.ts`, `data/manual-overrides.json`,
   60s TTL in `lib/sports/service.ts`, timeouts in `lib/sports/fetch-utils.ts` and

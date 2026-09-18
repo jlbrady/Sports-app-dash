@@ -34,11 +34,13 @@ import type { OpportunityView } from "@/lib/research/types";
 import { StatusChip } from "@/components/research/status-chip";
 
 const minReturnOptions = [
-  { value: 0, label: "Any expected return" },
-  { value: 0.01, label: "≥ 1% EV" },
-  { value: 0.02, label: "≥ 2% EV" },
-  { value: 0.03, label: "≥ 3% EV" },
-  { value: 0.04, label: "≥ 4% EV" }
+  { value: "any", label: "Any expected return" },
+  { value: "-1", label: "Cost-negative included only" },
+  { value: "0", label: "≥ 0% EV" },
+  { value: "0.01", label: "≥ 1% EV" },
+  { value: "0.02", label: "≥ 2% EV" },
+  { value: "0.03", label: "≥ 3% EV" },
+  { value: "0.04", label: "≥ 4% EV" }
 ];
 
 export function OpportunitiesTable({
@@ -94,7 +96,9 @@ export function OpportunitiesTable({
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
             Expected return is the backend&apos;s net-per-$1-payout estimate after fees and
-            allowances. The frontend only formats and sorts it.
+            allowances. A row can show a positive raw edge and still carry a negative expected
+            return once fees, rounding and allowances are applied — that is the backend&apos;s
+            semantics, not a display error, so cost-negative rows are shown by default.
           </Typography>
         </Box>
 
@@ -120,12 +124,26 @@ export function OpportunitiesTable({
           <TextField
             label="Minimum EV"
             onChange={(event) =>
-              setFilters((current) => ({ ...current, minExpectedReturn: Number(event.target.value) }))
+              setFilters((current) => ({
+                ...current,
+                minExpectedReturn:
+                  event.target.value === "any"
+                    ? null
+                    : event.target.value === "-1"
+                      ? Number.NEGATIVE_INFINITY
+                      : Number(event.target.value)
+              }))
             }
             select
             size="small"
             sx={{ minWidth: 180 }}
-            value={filters.minExpectedReturn}
+            value={
+              filters.minExpectedReturn === null
+                ? "any"
+                : filters.minExpectedReturn === Number.NEGATIVE_INFINITY
+                  ? "-1"
+                  : String(filters.minExpectedReturn)
+            }
           >
             {minReturnOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>

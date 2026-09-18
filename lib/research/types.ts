@@ -11,7 +11,7 @@
  * - `gross_pnl` / `net_pnl` / `payout` / `return_fraction` are backend-computed.
  */
 
-export type DataEnvironment = "live" | "synthetic";
+export type DataEnvironment = "live" | "synthetic" | "mixed" | "none";
 export type OpportunityStatus = "active" | "expired" | "event_started" | "settled" | "invalidated";
 export type MarketType = "MONEY" | "SPREAD" | "TOTAL";
 export type DemoTradeStatus = "open" | "won" | "lost" | "push" | "void" | "closed";
@@ -71,12 +71,20 @@ export interface OpportunityDto {
   event_id: string;
   market_id: string;
   selection: string;
+  /** Backend-computed display label (participant name or "Over 48.5"). */
+  selection_label?: string;
   model_id: string;
   model_version: string;
   first_detected_at: string;
   last_detected_at: string;
   last_qualifying_at: string | null;
-  current_status: OpportunityStatus;
+  status: OpportunityStatus;
+  status_reason?: string | null;
+  observation_count?: number;
+  trade_count?: number;
+  best_probability_edge?: number | null;
+  best_expected_return?: number | null;
+  best_observed_at?: string | null;
   data_environment: DataEnvironment;
   /** Contract request R-1: compact event/market summary on list rows. */
   event?: EventDto;
@@ -117,30 +125,49 @@ export interface DemoTradeDto {
 }
 
 export interface PerformanceSummaryDto {
-  total_net_pnl: number;
-  total_stake: number;
-  return_fraction: number;
-  open_trades: number;
-  won: number;
-  lost: number;
-  push: number;
-  void: number;
+  strategy_id?: string | null;
+  environment?: DataEnvironment;
   since: string;
   until: string;
+  total_trades: number;
+  open_trades: number;
+  closed_trades: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  voids: number;
+  realized_gross_pnl: number;
+  realized_net_pnl: number;
+  realized_return_fraction: number;
+  total_staked: number;
+  total_payout: number;
+  average_entry_expected_return?: number | null;
+  average_entry_probability_edge?: number | null;
+  first_opened_at?: string | null;
+  last_closed_at?: string | null;
 }
 
 export interface PerformancePointDto {
   bucket_start: string;
-  net_pnl: number;
-  cumulative_net_pnl: number;
+  bucket_end?: string;
+  realized_net_pnl: number;
+  incremental_net_pnl: number;
+  cumulative_realized_net_pnl: number;
+  cumulative_return_fraction?: number;
   trades_closed: number;
 }
 
 export interface HealthDto {
   status: string;
+  service?: string;
+  version?: string;
+  database?: string;
   schema_version: string;
   data_environment: DataEnvironment;
   last_ingest_at?: Record<string, string>;
+  opportunities?: number;
+  observations?: number;
+  trades?: number;
 }
 
 /* --------------------------------------------------------------------------------------------
@@ -176,6 +203,9 @@ export interface OpportunityView {
   /** Raw decimal expected return, used for sorting and filtering. */
   expectedReturn: number | null;
   edgeDecimal: number | null;
+  bestExpectedReturnPercent: string;
+  bestEdgePoints: string;
+  bestObservedAtEt: string;
   detectedAtEt: string;
   lastDetectedAtIso: string;
   status: OpportunityStatus;
@@ -184,6 +214,8 @@ export interface OpportunityView {
   modelLabel: string;
   quoteAge: string;
   observationCount: number;
+  tradeCount: number;
+  statusReason: string | null;
   observations: ObservationView[];
   environment: DataEnvironment;
 }

@@ -93,7 +93,7 @@ describe("research view models", () => {
     const view = toPerformanceView(fixturePerformanceSummary, fixturePerformanceSeries);
 
     expect(view.totalNetPnlValue).toBe(453.6759);
-    expect(view.settledTrades).toBe(fixturePerformanceSummary.won + fixturePerformanceSummary.lost + fixturePerformanceSummary.push + fixturePerformanceSummary.void);
+    expect(view.settledTrades).toBe(fixturePerformanceSummary.closed_trades);
     expect(view.series).toHaveLength(5);
     expect(view.series.at(-1)?.cumulativeValue).toBe(453.6759);
   });

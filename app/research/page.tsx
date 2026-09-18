@@ -47,9 +47,9 @@ export default async function ResearchActivePage() {
           },
           {
             label: "Simulated net P&L",
-            value: formatCurrency(summary.total_net_pnl, { signed: true }),
-            detail: `Across ${summary.won + summary.lost + summary.push + summary.void} settled paper trades.`,
-            tone: summary.total_net_pnl >= 0 ? "positive" : "negative"
+            value: formatCurrency(summary.realized_net_pnl, { signed: true }),
+            detail: `Across ${summary.closed_trades} settled paper trades.`,
+            tone: summary.realized_net_pnl >= 0 ? "positive" : "negative"
           },
           {
             label: "Open paper trades",
