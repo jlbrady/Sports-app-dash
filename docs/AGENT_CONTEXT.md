@@ -5,6 +5,19 @@ improvement pass** (site header + navigation, Michigan football, ESPN/MGoBlue pi
 per-source health, `/research` section, contract docs). Architecture sections below describe the
 current state; `docs/IMPROVEMENT_BACKLOG.md` lists what is still open.
 
+## Known-good baseline
+
+Tag **`v0.2.0`** (alias `good-baseline`, 2026-09-18) marks the verified working combination:
+
+- board with header/nav, nine tracked teams including Michigan football with season context,
+  repaired ESPN/MGoBlue/NBA data paths, provider health and the DST-correct time parser;
+- `/research` with active opportunities, history, demo trades and performance, aligned to the
+  Python API contract (v1) and verified end to end against the running local backend;
+- `npx tsc --noEmit` clean, `npm test` 61 passed / 3 network-gated skips, `npm run build` emits all
+  six routes, and the deployed site matches this commit.
+
+If a later change breaks the product, diff against this tag first.
+
 ---
 
 ## Application summary
