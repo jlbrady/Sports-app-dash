@@ -11,7 +11,7 @@
 >
 > **Frontend follow-through (2026-09-18):** `PerformanceSummaryDto.since` / `.until` now tolerate
 > `null`; expanded opportunity rows load the R-8 endpoint through a server-side proxy instead of
-> expecting an embedded history; and the backend conformance gate reports 193 fields, 0 drift and
+> expecting an embedded history; and the backend conformance gate reports 197 fields, 0 drift and
 > 0 nullability risks.
 
 Owner: SillySportsDash (presentation layer).

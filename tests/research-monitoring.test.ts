@@ -19,7 +19,11 @@ function dto(overrides: Partial<MonitoringDto["runner"]> = {}, prospective = {})
       budget: {
         limits: { owls: 30, kalshi_rest: 40, websocket: 1 },
         spent: { owls: 30, kalshi_rest: 3, websocket: 1 },
-        remaining: { owls: 0, kalshi_rest: 37, websocket: 0 }
+        remaining: { owls: 0, kalshi_rest: 37, websocket: 0 },
+        window_started_at: "2026-09-18T06:00:00Z",
+        window_seconds: 21600,
+        next_window_at: "2026-09-18T12:00:00Z",
+        rollovers: 2
       },
       state_dir: "data/runner/live",
       ...overrides
@@ -52,6 +56,8 @@ describe("toMonitoringView", () => {
       { provider: "kalshi_rest", spent: 3, limit: 40, remaining: 37, usedPercent: 7.5 },
       { provider: "websocket", spent: 1, limit: 1, remaining: 0, usedPercent: 100 }
     ]);
+    expect(view.budgetWindowLabel).toContain("Resets");
+    expect(view.budgetRolloversLabel).toBe("2");
     expect(view.paperRows.map((row) => row.label)).toContain("Uncertain fills");
     expect(view.paperRows.find((row) => row.label === "Max drawdown")?.value).toContain("2.50");
   });

@@ -313,6 +313,10 @@ export interface BudgetStatusDto {
   limits: Record<string, number>;
   spent: Record<string, number>;
   remaining: Record<string, number>;
+  window_started_at?: string | null;
+  window_seconds?: number | null;
+  next_window_at?: string | null;
+  rollovers?: number;
 }
 
 export interface RunnerHealthDto {
@@ -370,6 +374,8 @@ export interface MonitoringView {
   lastFailure: string | null;
   cyclesLabel: string;
   budgetRows: BudgetRowView[];
+  budgetWindowLabel: string;
+  budgetRolloversLabel: string;
   paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];
   generatedAtLabel: string;
 }

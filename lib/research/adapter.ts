@@ -454,6 +454,10 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
     lastFailure: dto.runner.last_failure ?? null,
     cyclesLabel: `${dto.runner.cycles_completed} completed / ${dto.runner.cycles_failed} failed`,
     budgetRows,
+    budgetWindowLabel: dto.runner.budget.next_window_at
+      ? `Resets ${formatEtDateTime(dto.runner.budget.next_window_at)}`
+      : "Reset time not reported",
+    budgetRolloversLabel: String(dto.runner.budget.rollovers ?? 0),
     paperRows: [
       { label: "Decisions", value: String(dto.prospective.decisions), tone: "neutral" },
       { label: "Rejected", value: String(dto.prospective.rejected), tone: "neutral" },

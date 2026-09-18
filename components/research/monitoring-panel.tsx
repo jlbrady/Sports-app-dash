@@ -74,6 +74,10 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
           ) : null}
         </TableBody>
       </Table>
+      <Stack spacing={0.5} sx={{ mt: 1 }}>
+        <Field label="Window resets" value={view.budgetWindowLabel} />
+        <Field label="Windows rolled" value={view.budgetRolloversLabel} />
+      </Stack>
 
       <Divider sx={{ my: 1.75 }} />
 

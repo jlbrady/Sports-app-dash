@@ -209,6 +209,8 @@ check_contains "$APP_BASE/research" "synthetic" "/research labels the synthetic 
 # The monitoring panel must render the backend's operational state, not a placeholder.
 check_contains "$APP_BASE/research" "Research system" "/research renders the monitoring panel"
 check_contains "$APP_BASE/research" "Budget this window" "/research shows backend budget consumption"
+check_contains "$APP_BASE/research" "Window resets" "/research shows the next budget window"
+check_contains "$APP_BASE/research" "Windows rolled" "/research shows budget rollovers"
 check_contains "$APP_BASE/research" "Prospective paper record" "/research shows the prospective paper record"
 check_contains "$APP_BASE/research" "Positive net EV" "/research separates raw edge from net EV"
 check_contains \
