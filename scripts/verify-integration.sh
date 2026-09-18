@@ -5,8 +5,9 @@
 # Seeds the sibling backend's deterministic **synthetic** dataset into a throwaway SQLite file
 # under /tmp, serves its read-only v1 API, builds and starts this app against it with
 # RESEARCH_API_BASE_URL, and asserts that the research routes and the observation-history proxy
-# serve the labelled synthetic rows. Nothing outside /tmp and the frontend build directory is
-# written, and no live data, credentials or provider quota are used.
+# serve the labelled synthetic rows. With --browser it also checks desktop interactions and a
+# 420px mobile layout. Nothing outside /tmp and the frontend build directory is written, and no
+# live data, credentials or provider quota are used.
 #
 # Usage:
 #   scripts/verify-integration.sh [--skip-build] [--browser] [--api-port N] [--app-port N] [--keep]
@@ -22,8 +23,10 @@ set -u -o pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="${RESEARCH_BACKEND_DIR:-$ROOT_DIR/../../novig-fair-value-research}"
-API_PORT=8137
-APP_PORT=3100
+# Per-invocation high ports avoid accidentally testing a stale server from an earlier run.
+API_PORT=$((18000 + $$ % 1000))
+APP_PORT=$((19000 + $$ % 1000))
+PROBE_PORT=$((20000 + $$ % 1000))
 SKIP_BUILD=0
 RUN_BROWSER=0
 KEEP_TMP=0
@@ -56,7 +59,15 @@ CHROME_PID=""
 
 cleanup() {
   for pid in "$CHROME_PID" "$APP_PID" "$API_PID"; do
-    [ -n "$pid" ] && kill "$pid" 2>/dev/null
+    if [ -n "$pid" ]; then
+      kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+    fi
+  done
+  sleep 0.2
+  for pid in "$CHROME_PID" "$APP_PID" "$API_PID"; do
+    if [ -n "$pid" ]; then
+      kill -KILL -- "-$pid" 2>/dev/null || true
+    fi
   done
   wait 2>/dev/null
   if [ "$KEEP_TMP" = "1" ]; then
@@ -90,7 +101,7 @@ wait_for_http() {
   local url="$1" name="$2" tries="${3:-60}"
   local i=0
   while [ "$i" -lt "$tries" ]; do
-    if curl -fsS -o /dev/null --max-time 3 "$url"; then return 0; fi
+    if curl -fsS -o /dev/null --max-time 3 "$url" 2>/dev/null; then return 0; fi
     i=$((i + 1))
     sleep 1
   done
@@ -123,7 +134,7 @@ fi
 echo "== backend: start the read-only v1 API on $API_PORT"
 (
   cd "$BACKEND_DIR" &&
-    API_DEFAULT_ENVIRONMENT=all "$UVICORN" nfr.api.app:create_app \
+    API_DEFAULT_ENVIRONMENT=all exec setsid "$UVICORN" nfr.api.app:create_app \
       --factory --host 127.0.0.1 --port "$API_PORT" --log-level warning
 ) >"$WORK_DIR/uvicorn.log" 2>&1 &
 API_PID=$!
@@ -183,7 +194,7 @@ else
   fail "npm run build"; tail -30 "$WORK_DIR/build.log"; exit 1
 fi
 
-npx next start -p "$APP_PORT" >"$WORK_DIR/next.log" 2>&1 &
+setsid npx next start -p "$APP_PORT" >"$WORK_DIR/next.log" 2>&1 &
 APP_PID=$!
 wait_for_http "$APP_BASE/" "next start" || { tail -30 "$WORK_DIR/next.log"; exit 1; }
 
@@ -199,6 +210,11 @@ check_contains "$APP_BASE/research" "synthetic" "/research labels the synthetic 
 check_contains "$APP_BASE/research" "Research system" "/research renders the monitoring panel"
 check_contains "$APP_BASE/research" "Budget this window" "/research shows backend budget consumption"
 check_contains "$APP_BASE/research" "Prospective paper record" "/research shows the prospective paper record"
+check_contains "$APP_BASE/research" "Positive net EV" "/research separates raw edge from net EV"
+check_contains \
+  "$APP_BASE/research" \
+  "No positive net-EV opportunity is present" \
+  "/research explains the cost-negative opportunity state"
 if curl -s --max-time 20 "$APP_BASE/research" | grep -qF "Operational monitoring is unavailable"; then
   fail "/research reported monitoring unavailable while the API was live"
 else
@@ -221,22 +237,24 @@ fi
 
 if [ "$RUN_BROWSER" = "1" ]; then
   echo "== browser probe (headless Chromium over CDP)"
-  PROBE_PORT=9222
-  "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu --remote-debugging-port="$PROBE_PORT" \
+  setsid "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu --remote-debugging-port="$PROBE_PORT" \
     --user-data-dir="$WORK_DIR/chrome" about:blank >"$WORK_DIR/chromium.log" 2>&1 &
   CHROME_PID=$!
   if wait_for_http "http://127.0.0.1:$PROBE_PORT/json/version" "chromium" 30; then
-    if PROBE_BASE="$APP_BASE" PROBE_OUT_DIR="$WORK_DIR/ui-verify" node scripts/verify-ui.mjs full; then
+    if PROBE_ENDPOINT="http://127.0.0.1:$PROBE_PORT" PROBE_BASE="$APP_BASE" \
+      PROBE_OUT_DIR="$WORK_DIR/ui-verify" node scripts/verify-ui.mjs full; then
       pass "verify-ui full"
     else
       fail "verify-ui full"
     fi
-    if PROBE_BASE="$APP_BASE" PROBE_OUT_DIR="$WORK_DIR/ui-verify" node scripts/verify-ui.mjs interactions; then
+    if PROBE_ENDPOINT="http://127.0.0.1:$PROBE_PORT" PROBE_BASE="$APP_BASE" \
+      PROBE_OUT_DIR="$WORK_DIR/ui-verify" node scripts/verify-ui.mjs interactions; then
       pass "verify-ui interactions"
     else
       fail "verify-ui interactions"
     fi
-    if PROBE_BASE="$APP_BASE" PROBE_OUT_DIR="$WORK_DIR/ui-verify" PROBE_MOBILE=1 \
+    if PROBE_ENDPOINT="http://127.0.0.1:$PROBE_PORT" PROBE_BASE="$APP_BASE" \
+      PROBE_OUT_DIR="$WORK_DIR/ui-verify" PROBE_MOBILE=1 \
       PROBE_WIDTH=420 PROBE_HEIGHT=900 node scripts/verify-ui.mjs full; then
       pass "verify-ui mobile full"
     else

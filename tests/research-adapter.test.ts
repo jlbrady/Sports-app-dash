@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  countPositiveExpectedReturns,
   defaultOpportunityFilters,
   describeMissingObservationHistory,
   filterOpportunities,
@@ -146,6 +147,12 @@ describe("research filtering and sorting", () => {
 
     expect(positiveOnly.every((view) => (view.expectedReturn ?? -1) >= 0)).toBe(true);
     expect(positiveOnly.length).toBeLessThan(views.length);
+  });
+
+  it("counts only positive net-EV opportunities for the active-page summary", () => {
+    expect(countPositiveExpectedReturns(views)).toBe(
+      views.filter((view) => view.expectedReturn !== null && view.expectedReturn > 0).length
+    );
   });
 
   it("filters by league and status", () => {

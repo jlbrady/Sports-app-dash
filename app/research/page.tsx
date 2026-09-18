@@ -4,7 +4,12 @@ import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { MonitoringPanel } from "@/components/research/monitoring-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
-import { toHealthView, toMonitoringView, toOpportunityView } from "@/lib/research/adapter";
+import {
+  countPositiveExpectedReturns,
+  toHealthView,
+  toMonitoringView,
+  toOpportunityView
+} from "@/lib/research/adapter";
 import {
   getActiveOpportunities,
   getHealth,
@@ -31,6 +36,8 @@ export default async function ResearchActivePage() {
     expectedReturns.length > 0
       ? expectedReturns.reduce((total, value) => total + value, 0) / expectedReturns.length
       : null;
+  const positiveNetEvCount = countPositiveExpectedReturns(views);
+  const noPositiveNetEv = views.length > 0 && positiveNetEvCount === 0;
   const summary = performance.data;
 
   return (
@@ -38,9 +45,19 @@ export default async function ResearchActivePage() {
       <KpiRow
         items={[
           {
-            label: "Open opportunities",
+            label: "Active raw-edge rows",
             value: String(views.length),
-            detail: "Currently qualifying +EV observations in the research store."
+            detail:
+              "Rows the backend still marks active; raw edge can remain positive while net EV is negative after costs."
+          },
+          {
+            label: "Positive net EV",
+            value: String(positiveNetEvCount),
+            detail:
+              positiveNetEvCount > 0
+                ? "Rows with positive expected return after fees and allowances."
+                : "No active row clears costs with positive expected value.",
+            tone: positiveNetEvCount > 0 ? "positive" : "warning"
           },
           {
             label: "Average expected return",
@@ -61,6 +78,14 @@ export default async function ResearchActivePage() {
           }
         ]}
       />
+
+      {noPositiveNetEv ? (
+        <Alert severity="info" variant="outlined">
+          No positive net-EV opportunity is present. {views.length} active raw-edge row
+          {views.length === 1 ? "" : "s"} remain visible so the cost-negative result is explicit
+          rather than looking like an empty or broken page.
+        </Alert>
+      ) : null}
 
       <Box
         sx={{

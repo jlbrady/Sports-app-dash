@@ -478,6 +478,10 @@ export function filterOpportunities(views: OpportunityView[], filters: Opportuni
   });
 }
 
+export function countPositiveExpectedReturns(views: OpportunityView[]) {
+  return views.filter((view) => view.expectedReturn !== null && view.expectedReturn > 0).length;
+}
+
 export type OpportunitySortKey = "expectedReturn" | "edge" | "detected" | "event";
 
 export function sortOpportunities(

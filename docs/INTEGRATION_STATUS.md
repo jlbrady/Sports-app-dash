@@ -62,12 +62,17 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 - Observation history is no longer fixture-only: expanded rows call the frontend's server-side
   proxy, which reads `GET /api/v1/opportunities/{id}/observations` and returns view models to the
   browser. The proxy keeps the Python API and credentials on the server.
+- The active page separates backend raw-edge activity from profitability: it reports the number of
+  positive net-EV rows and explains the cost-negative state instead of presenting every active
+  raw-edge row as a qualifying edge.
 
-- `npx tsc --noEmit` clean; `npm test` → 82 passed / 3 skipped (network-gated); `npm run build`
+- `npx tsc --noEmit` clean; `npm test` → 83 passed / 3 skipped (network-gated); `npm run build`
   emits the six user/API routes plus the server-side observation proxy.
 - `scripts/verify-integration.sh [--browser]` runs the whole local pair (synthetic seed → uvicorn →
-  build → `next start`) and asserts health, the seeded opportunity, the proxy and every research
-  route; it exits non-zero on any failure and cleans up its own processes and database.
+  build → `next start`) and asserts health, the seeded opportunity, the proxy, monitoring, the
+  no-positive-net-EV state and every research route; `--browser` covers desktop interactions and a
+  420px mobile layout. It exits non-zero on any failure and cleans up its own process groups and
+  database.
 - `tests/research-adapter.test.ts` — contract units → display formatting, view-model mapping,
   filtering/sorting.
 - `tests/research-fixtures.test.ts` — fixtures satisfy the contract's trade maths, performance

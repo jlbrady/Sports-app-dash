@@ -26,7 +26,7 @@ export function KpiRow({ items }: { items: Kpi[] }) {
         gridTemplateColumns: {
           xs: "1fr",
           sm: "repeat(2, minmax(0, 1fr))",
-          xl: "repeat(4, minmax(0, 1fr))"
+          xl: "repeat(auto-fit, minmax(210px, 1fr))"
         }
       }}
     >
