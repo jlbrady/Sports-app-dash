@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  fixturePerformanceSeries,
+  fixturePerformanceSummary,
+  fixtureTrades
+} from "@/lib/research/fixtures";
+
+const EPSILON = 0.001;
+
+describe("research fixtures are internally consistent", () => {
+  it("satisfies the contract's trade maths for every settled trade", () => {
+    for (const trade of fixtureTrades) {
+      const quantity = trade.stake / trade.entry_price;
+      expect(Math.abs(quantity - trade.quantity)).toBeLessThan(0.01);
+
+      if (trade.settlement_price === null) {
+        expect(trade.net_pnl).toBeNull();
+        continue;
+      }
+
+      const payout = quantity * trade.settlement_price;
+      const gross = payout - trade.stake;
+      const net = gross - (trade.entry_fee_per_contract ?? 0) * quantity;
+
+      expect(Math.abs(payout - (trade.payout ?? 0))).toBeLessThan(0.01);
+      expect(Math.abs(gross - (trade.gross_pnl ?? 0))).toBeLessThan(0.01);
+      expect(Math.abs(net - (trade.net_pnl ?? 0))).toBeLessThan(0.01);
+      expect(Math.abs(net / trade.stake - (trade.return_fraction ?? 0))).toBeLessThan(EPSILON);
+    }
+  });
+
+  it("aggregates the performance summary from the same trades", () => {
+    const settled = fixtureTrades.filter((trade) => trade.net_pnl !== null);
+    const totalNet = settled.reduce((total, trade) => total + (trade.net_pnl ?? 0), 0);
+    const totalStake = settled.reduce((total, trade) => total + trade.stake, 0);
+
+    expect(Math.abs(totalNet - fixturePerformanceSummary.total_net_pnl)).toBeLessThan(0.01);
+    expect(Math.abs(totalStake - fixturePerformanceSummary.total_stake)).toBeLessThan(0.01);
+    expect(
+      Math.abs(fixturePerformanceSummary.total_net_pnl / fixturePerformanceSummary.total_stake - fixturePerformanceSummary.return_fraction)
+    ).toBeLessThan(EPSILON);
+    expect(fixturePerformanceSummary.open_trades).toBe(
+      fixtureTrades.filter((trade) => trade.status === "open").length
+    );
+    expect(fixturePerformanceSummary.won).toBe(
+      fixtureTrades.filter((trade) => trade.status === "won").length
+    );
+    expect(fixturePerformanceSummary.lost).toBe(
+      fixtureTrades.filter((trade) => trade.status === "lost").length
+    );
+  });
+
+  it("builds the series as a running cumulative of its buckets", () => {
+    let running = 0;
+
+    for (const point of fixturePerformanceSeries) {
+      running += point.net_pnl;
+      expect(Math.abs(running - point.cumulative_net_pnl)).toBeLessThan(0.01);
+    }
+
+    expect(
+      Math.abs(running - fixturePerformanceSummary.total_net_pnl)
+    ).toBeLessThan(0.01);
+  });
+
+  it("uses UTC ISO timestamps everywhere", () => {
+    for (const trade of fixtureTrades) {
+      expect(trade.opened_at.endsWith("Z")).toBe(true);
+
+      if (trade.closed_at) {
+        expect(trade.closed_at.endsWith("Z")).toBe(true);
+      }
+    }
+  });
+});

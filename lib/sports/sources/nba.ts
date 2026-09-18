@@ -33,9 +33,20 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 
 export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot> {
   const nbaTeams = trackedTeams.filter((team) => team.league === "NBA");
-  const scoreboardData = await fetchJson<NbaScoreboardResponse>(
-    "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
-  );
+  let parsedCount = 0;
+
+  // cdn.nba.com is blocked from some networks (Akamai 403). The schedule pages below are
+  // an independent path, so a scoreboard failure must not take the whole source down.
+  let scoreboardData: NbaScoreboardResponse = {};
+  let scoreboardError: unknown = null;
+
+  try {
+    scoreboardData = await fetchJson<NbaScoreboardResponse>(
+      "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
+    );
+  } catch (error) {
+    scoreboardError = error;
+  }
 
   const scoreboardCandidates = new Map<string, SourceCandidate[]>();
   for (const team of nbaTeams) {
@@ -48,13 +59,27 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
 
       if (candidate) {
         scoreboardCandidates.get(team.teamKey)?.push(candidate);
+        parsedCount += 1;
       }
     }
   }
 
   const pageEntries = await Promise.all(
     nbaTeams.map(async (team) => {
-      const pageCandidate = team.scheduleUrl ? await fetchNbaScheduleCandidate(team.scheduleUrl, team, now) : null;
+      let pageCandidate: SourceCandidate | null = null;
+
+      if (team.scheduleUrl) {
+        try {
+          pageCandidate = await fetchNbaScheduleCandidate(team.scheduleUrl, team, now);
+        } catch {
+          pageCandidate = null;
+        }
+      }
+
+      if (pageCandidate) {
+        parsedCount += 1;
+      }
+
       const combined = [
         ...(scoreboardCandidates.get(team.teamKey) ?? []),
         ...(pageCandidate ? [pageCandidate] : [])
@@ -64,9 +89,17 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
     })
   );
 
+  if (parsedCount === 0 && scoreboardError) {
+    throw scoreboardError;
+  }
+
   return {
     source: "nba",
     stale: false,
+    parsedCount,
+    ...(scoreboardError
+      ? { error: scoreboardError instanceof Error ? scoreboardError.message : "NBA scoreboard unavailable" }
+      : {}),
     candidates: Object.fromEntries(pageEntries)
   };
 }

@@ -1,0 +1,119 @@
+import {
+  createResearchClient,
+  type ResearchClient
+} from "@/lib/research/client";
+import {
+  fixtureHealth,
+  fixtureOpportunities,
+  fixturePerformanceSeries,
+  fixturePerformanceSummary,
+  fixtureTrades
+} from "@/lib/research/fixtures";
+import type {
+  HealthDto,
+  OpportunityDto,
+  PerformancePointDto,
+  PerformanceSummaryDto,
+  ResearchDataSource,
+  DemoTradeDto
+} from "@/lib/research/types";
+
+/**
+ * Single data-access boundary for the research section.
+ *
+ * With `RESEARCH_API_BASE_URL` set (server-only) the section is driven by the Python API;
+ * otherwise it is driven by deterministic fixtures. Pages and components never know which.
+ * If the API is configured but unreachable, the section falls back to fixtures **and** reports
+ * the failure so the UI can say so instead of pretending the data is live.
+ */
+
+export interface ResearchResult<T> {
+  data: T;
+  source: ResearchDataSource;
+  /** Present when the live API was configured but failed; data then comes from fixtures. */
+  error: string | null;
+  baseUrl: string | null;
+  generatedAt: string;
+}
+
+export function getResearchDataSource(): ResearchDataSource {
+  return process.env.RESEARCH_API_BASE_URL ? "python-api" : "fixtures";
+}
+
+function getClient(): ResearchClient | null {
+  const baseUrl = process.env.RESEARCH_API_BASE_URL;
+
+  return baseUrl ? createResearchClient(baseUrl) : null;
+}
+
+async function load<T>(label: string, fixture: T, fetcher: (client: ResearchClient) => Promise<T>): Promise<ResearchResult<T>> {
+  const generatedAt = new Date().toISOString();
+  const client = getClient();
+
+  if (!client) {
+    return { data: fixture, source: "fixtures", error: null, baseUrl: null, generatedAt };
+  }
+
+  try {
+    return {
+      data: await fetcher(client),
+      source: "python-api",
+      error: null,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  } catch (error) {
+    return {
+      data: fixture,
+      source: "fixtures",
+      error: `${label}: ${error instanceof Error ? error.message : "request failed"}`,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  }
+}
+
+export async function getActiveOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
+  return load("Active opportunities", fixtureOpportunities.filter((item) => item.current_status === "active"), (client) =>
+    client.getOpportunities({ status: "active", limit: 200 }).then((envelope) => envelope.items)
+  );
+}
+
+export async function getHistoricalOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
+  return load(
+    "Historical opportunities",
+    fixtureOpportunities.filter((item) => item.current_status !== "active"),
+    (client) =>
+      client
+        .getOpportunities({ status: "expired,event_started,settled,invalidated", limit: 200 })
+        .then((envelope) => envelope.items)
+  );
+}
+
+export async function getOpportunityDetail(opportunityId: string): Promise<ResearchResult<OpportunityDto | null>> {
+  const fixture = fixtureOpportunities.find((item) => item.opportunity_id === opportunityId) ?? null;
+
+  return load("Opportunity detail", fixture, (client) => client.getOpportunity(opportunityId));
+}
+
+export async function getDemoTrades(): Promise<ResearchResult<DemoTradeDto[]>> {
+  return load("Demo trades", fixtureTrades, (client) =>
+    client.getTrades({ limit: 200 }).then((envelope) => envelope.items)
+  );
+}
+
+export async function getPerformanceSummary(): Promise<ResearchResult<PerformanceSummaryDto>> {
+  return load("Performance summary", fixturePerformanceSummary, (client) =>
+    client.getPerformanceSummary()
+  );
+}
+
+export async function getPerformanceSeries(): Promise<ResearchResult<PerformancePointDto[]>> {
+  return load("Performance series", fixturePerformanceSeries, (client) =>
+    client.getPerformanceSeries({ bucket: "day" })
+  );
+}
+
+export async function getHealth(): Promise<ResearchResult<HealthDto>> {
+  return load("Health", fixtureHealth, (client) => client.getHealth());
+}

@@ -8,7 +8,7 @@ import { alpha } from "@mui/material/styles";
 import type { ReactNode } from "react";
 
 import { trackedTeamMap } from "@/config/tracked-teams";
-import type { DashboardTeam } from "@/lib/sports/types";
+import type { DashboardTeam, SeasonResult, TeamSeasonContext } from "@/lib/sports/types";
 
 const gameTimeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -19,10 +19,17 @@ const gameTimeFormatter = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit"
 });
 
+const resultDateFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric"
+});
+
 const leagueLabels = {
   MLB: "MLB",
   NBA: "NBA",
   NHL: "NHL",
+  NCAAF: "NCAA Football",
   NCAAMB: "NCAA Basketball",
   NCAAH: "NCAA Hockey"
 } as const;
@@ -49,6 +56,14 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
   const broadcastLabels = team.broadcasts.map((broadcast) =>
     broadcast.kind === "streaming" ? `${broadcast.name} Stream` : broadcast.name
   );
+  // "Cached feed" is only honest when some data is actually being shown; a team whose
+  // provider failed with nothing to serve is a feed issue, not a cached snapshot.
+  const feedLabel =
+    team.sourceStatus === "fresh"
+      ? "Fresh feed"
+      : team.state === "source-error" && !team.opponent
+        ? "Feed issue"
+        : "Cached feed";
 
   return (
     <Paper
@@ -92,7 +107,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
             <Typography color="text.secondary" variant="overline">
               {leagueLabels[team.league]}
             </Typography>
-            <Typography sx={{ lineHeight: 1.1 }} variant="h6">
+            <Typography component="h3" sx={{ lineHeight: 1.1 }} variant="h6">
               {teamConfig.shortName}
             </Typography>
             <Typography color="text.secondary" sx={{ fontSize: "0.82rem" }}>
@@ -114,7 +129,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
           />
           <Chip
             icon={team.sourceStatus === "fresh" ? <SensorsRoundedIcon /> : <WarningAmberRoundedIcon />}
-            label={team.sourceStatus === "fresh" ? "Fresh feed" : "Cached feed"}
+            label={feedLabel}
             size="small"
             sx={{
               color: "text.secondary",
@@ -209,6 +224,10 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
         </Paper>
       </Box>
 
+      {team.seasonContext ? (
+        <SeasonContextPanel context={team.seasonContext} accentColor={teamConfig.accentColor} />
+      ) : null}
+
       <Divider />
 
       <Stack spacing={1.25}>
@@ -239,6 +258,8 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
           </Typography>
         </Stack>
         <LinearProgress
+          aria-label="Signal confidence"
+          aria-valuetext={`${signalValue} percent`}
           sx={{
             "& .MuiLinearProgress-bar": {
               backgroundImage: `linear-gradient(90deg, ${alpha(stateTone.main, 0.82)}, ${stateTone.main})`
@@ -284,6 +305,95 @@ function TelemetryRow({
       </Box>
     </Stack>
   );
+}
+
+/**
+ * Season-level context (record, ranking, standing, last result) is optional and partial:
+ * every field is rendered only when the source actually supplied it, and the whole panel
+ * disappears when nothing is known. Nothing here is derived or guessed locally.
+ */
+function SeasonContextPanel({
+  accentColor,
+  context
+}: {
+  accentColor: string;
+  context: TeamSeasonContext;
+}) {
+  const rankingLabel = context.ranking
+    ? `${context.ranking}${context.rankingSource ? ` ${context.rankingSource}` : ""}`
+    : null;
+  const conferenceLabel = context.conferenceRecord
+    ? `${context.conferenceRecord} ${context.conference ?? "conference"}`
+    : null;
+  const chips = [rankingLabel, context.record, conferenceLabel].filter(
+    (label): label is string => Boolean(label)
+  );
+  const lastResult = context.lastResult;
+  const resultDate = lastResult ? formatResultDate(lastResult.date) : null;
+
+  if (chips.length === 0 && !context.standing && !lastResult) {
+    return null;
+  }
+
+  return (
+    <Paper sx={{ backgroundColor: alpha("#07111f", 0.7), borderRadius: 4, p: 2 }} variant="outlined">
+      <Typography color="text.secondary" variant="overline">
+        Season context
+      </Typography>
+
+      {chips.length > 0 || context.standing ? (
+        <Stack alignItems="center" direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mt: 1 }}>
+          {chips.map((label, index) => (
+            <Chip
+              key={`${index}-${label}`}
+              label={label}
+              size="small"
+              sx={{
+                borderColor: alpha(accentColor, 0.34),
+                color: index === 0 ? accentColor : "text.primary",
+                fontFamily: "var(--font-mono)"
+              }}
+              variant="outlined"
+            />
+          ))}
+          {context.standing ? (
+            <Typography color="text.secondary" variant="caption">
+              {context.standing}
+            </Typography>
+          ) : null}
+        </Stack>
+      ) : null}
+
+      {lastResult ? (
+        <Typography sx={{ lineHeight: 1.6, mt: 1.25 }} variant="body2">
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            Last result:{" "}
+          </Box>
+          <Box component="span" sx={{ fontFamily: "var(--font-mono)" }}>
+            {formatResult(lastResult)}
+          </Box>
+          {resultDate ? (
+            <Box component="span" sx={{ color: "text.secondary" }}>
+              {" "}
+              · {resultDate}
+            </Box>
+          ) : null}
+        </Typography>
+      ) : null}
+    </Paper>
+  );
+}
+
+function formatResult(result: SeasonResult) {
+  const prefix = result.homeAway === "away" ? "at" : "vs";
+
+  return `${result.outcome} ${result.teamScore}-${result.opponentScore} ${prefix} ${result.opponent}`;
+}
+
+function formatResultDate(date: string) {
+  const parsed = new Date(date);
+
+  return Number.isNaN(parsed.getTime()) ? null : resultDateFormatter.format(parsed);
 }
 
 function getStateTone(team: DashboardTeam) {
@@ -336,7 +446,7 @@ function getOpponentLabel(team: DashboardTeam) {
   }
 
   if (team.state === "season-complete") {
-    return "No game in the next seven days";
+    return "No upcoming game";
   }
 
   if (!team.opponent) {
@@ -357,7 +467,7 @@ function getDetailLabel(team: DashboardTeam) {
   }
 
   if (team.state === "season-complete") {
-    return "Nothing is scheduled inside the current seven-day watch window.";
+    return "Nothing is scheduled inside the next seven days. That is expected in the offseason or on a bye week, and this card fills in as soon as the next game is published.";
   }
 
   return "One or more upstream providers missed the latest snapshot. Cached data stays visible until the next healthy refresh.";

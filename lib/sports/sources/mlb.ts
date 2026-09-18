@@ -43,6 +43,7 @@ interface MlbGame {
 
 export async function fetchMlbSnapshot(now = new Date()): Promise<SourceSnapshot> {
   const mlbTeams = trackedTeams.filter((team) => team.league === "MLB");
+  let parsedCount = 0;
 
   const responses = await Promise.all(
     mlbTeams.map(async (team) => {
@@ -60,6 +61,7 @@ export async function fetchMlbSnapshot(now = new Date()): Promise<SourceSnapshot
           (candidate): candidate is NonNullable<ReturnType<typeof toMlbCandidate>> =>
             Boolean(candidate)
         );
+      parsedCount += candidates.length;
 
       return [team.teamKey, chooseLiveOrNext(candidates, now) ?? null] as const;
     })
@@ -68,6 +70,7 @@ export async function fetchMlbSnapshot(now = new Date()): Promise<SourceSnapshot
   return {
     source: "mlb",
     stale: false,
+    parsedCount,
     candidates: Object.fromEntries(responses)
   };
 }

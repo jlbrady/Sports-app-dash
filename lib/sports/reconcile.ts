@@ -10,6 +10,7 @@ import type {
   DashboardTeam,
   ManualBroadcastOverride,
   ScheduleSource,
+  SourceHealth,
   ScoreSource,
   SourceCandidate,
   SourceSnapshot,
@@ -55,8 +56,33 @@ export function reconcileDashboard(
 
   return {
     generatedAt,
-    teams
+    teams,
+    sourceHealth: buildSourceHealth(snapshots)
   };
+}
+
+function buildSourceHealth(snapshots: SourceSnapshot[]): SourceHealth[] {
+  return snapshots
+    .map((snapshot) => {
+      const candidateCount = Object.values(snapshot.candidates).filter(Boolean).length;
+      const parsedCount = snapshot.parsedCount ?? candidateCount;
+      const status =
+        snapshot.stale && candidateCount === 0
+          ? "error"
+          : snapshot.stale || snapshot.error || parsedCount === 0
+            ? "degraded"
+            : "ok";
+
+      return {
+        source: snapshot.source,
+        status,
+        stale: snapshot.stale,
+        parsedCount,
+        candidateCount,
+        ...(snapshot.error ? { error: snapshot.error } : {})
+      } satisfies SourceHealth;
+    })
+    .sort((left, right) => left.source.localeCompare(right.source));
 }
 
 function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): DashboardTeam {
@@ -74,6 +100,7 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
   const scoreCandidate = pickScoreCandidate(candidates, baseCandidate);
   const scheduleCandidate = pickScheduleCandidate(candidates, baseCandidate);
   const broadcastChoice = pickBroadcasts(candidates, baseCandidate, teamKey);
+  const seasonContext = pickSeasonContext(candidates, baseCandidate);
   const stale = isTeamStale(teamKey, snapshots, scoreCandidate, scheduleCandidate, broadcastChoice.source);
 
   if (!baseCandidate) {
@@ -89,6 +116,7 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
       startTime: null,
       score: null,
       broadcasts: [],
+      seasonContext,
       sources: team.defaultSources,
       sourceStatus: stale ? "stale" : "fresh"
     };
@@ -106,6 +134,7 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
     startTime: scheduleCandidate?.startTime ?? baseCandidate.startTime,
     score: state === "live" ? scoreCandidate?.score ?? baseCandidate.score : baseCandidate.score,
     broadcasts: broadcastChoice.broadcasts,
+    seasonContext,
     sources: {
       score: scoreCandidate?.scoreSource ?? team.defaultSources.score,
       schedule: scheduleCandidate?.scheduleSource ?? team.defaultSources.schedule,
@@ -113,6 +142,26 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
     },
     sourceStatus: stale ? "stale" : "fresh"
   };
+}
+
+/**
+ * Season context (record, ranking, recent results) is additive metadata: prefer the
+ * candidate that describes the same event as the card, then fall back to any candidate
+ * that carries context so an off-season team still shows its record.
+ */
+function pickSeasonContext(
+  candidates: SourceCandidate[],
+  baseCandidate: SourceCandidate | undefined
+) {
+  const withContext = candidates.filter((candidate) => candidate.context);
+
+  if (withContext.length === 0) {
+    return null;
+  }
+
+  const matching = withContext.find((candidate) => matchesEvent(candidate, baseCandidate));
+
+  return (matching ?? withContext[0]).context ?? null;
 }
 
 function pickBaseCandidate(candidates: SourceCandidate[]) {
@@ -260,7 +309,22 @@ function isTeamStale(
   scheduleCandidate: SourceCandidate | undefined,
   broadcastSource: BroadcastSource | undefined
 ) {
-  return snapshots.some((snapshot) => {
+  const team = trackedTeamMap.get(teamKey);
+
+  if (!team) {
+    return false;
+  }
+
+  const relevantSources = getRelevantSources(team.league);
+  const relevant = snapshots.filter((snapshot) => relevantSources.includes(snapshot.source));
+  // A degraded source only makes a team stale when no other relevant source is still
+  // reporting fresh data for it; otherwise one flaky provider would mislabel a card that
+  // is being served correctly by the rest of the ladder.
+  const hasFreshCoverage = relevant.some(
+    (snapshot) => !snapshot.stale && Boolean(snapshot.candidates[teamKey])
+  );
+
+  return relevant.some((snapshot) => {
     if (!snapshot.stale) {
       return false;
     }
@@ -268,7 +332,7 @@ function isTeamStale(
     const candidate = snapshot.candidates[teamKey];
 
     if (!candidate) {
-      return hasRelevantFailure(trackedTeamMap.get(teamKey)!.league, [snapshot]);
+      return !hasFreshCoverage && hasRelevantFailure(team.league, [snapshot]);
     }
 
     return (
@@ -282,7 +346,9 @@ function isTeamStale(
 function hasRelevantFailure(league: DashboardTeam["league"], snapshots: SourceSnapshot[]) {
   const relevantSources = getRelevantSources(league);
 
-  return snapshots.some((snapshot) => snapshot.error && relevantSources.includes(snapshot.source));
+  return snapshots.some(
+    (snapshot) => snapshot.stale && snapshot.error && relevantSources.includes(snapshot.source)
+  );
 }
 
 function getRelevantSources(league: DashboardTeam["league"]) {
@@ -293,6 +359,8 @@ function getRelevantSources(league: DashboardTeam["league"]) {
       return ["nba", "espn"];
     case "NHL":
       return ["nhl"];
+    case "NCAAF":
+      return ["espn", "mgoblue"];
     default:
       return ["ncaa", "mgoblue", "espn"];
   }

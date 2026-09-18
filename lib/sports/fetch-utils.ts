@@ -78,20 +78,97 @@ export function toIsoFromLocalText(value: string, fallbackTimeZone = "ET") {
   const zone = /(?:ET|CT|MT|PT)$/.exec(cleaned)?.[0] ?? fallbackTimeZone;
   const normalized = cleaned.replace(/\s+(ET|CT|MT|PT)$/, "");
 
-  const parsed = new Date(`${normalized} ${mapTimeZone(zone)}`);
+  if (!LOCAL_DATE_TIME_PATTERN.test(normalized)) {
+    return null;
+  }
+
+  // Read the wall-clock fields back with an explicit UTC offset so they come out exactly
+  // as written, independent of the time zone the server happens to run in.
+  const wallClock = new Date(`${normalized} GMT+0000`);
+
+  if (Number.isNaN(wallClock.getTime())) {
+    return null;
+  }
+
+  const wallClockMs = Date.UTC(
+    wallClock.getUTCFullYear(),
+    wallClock.getUTCMonth(),
+    wallClock.getUTCDate(),
+    wallClock.getUTCHours(),
+    wallClock.getUTCMinutes(),
+    wallClock.getUTCSeconds(),
+    wallClock.getUTCMilliseconds()
+  );
+
+  const parsed = new Date(wallClockToUtcMs(wallClockMs, resolveTimeZone(zone)));
 
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-function mapTimeZone(zone: string) {
-  switch (zone) {
-    case "CT":
-      return "GMT-0500";
-    case "MT":
-      return "GMT-0600";
-    case "PT":
-      return "GMT-0700";
-    default:
-      return "GMT-0400";
+/**
+ * `<Month> <day>, <year> <h>:<mm>[ <AM|PM>]` — the shapes the schedule parsers build.
+ * Anything else is rejected up front, because `new Date` happily turns junk into a year
+ * 400 timestamp instead of reporting a parse failure.
+ */
+const LOCAL_DATE_TIME_PATTERN =
+  /^[A-Za-z]{3,9}\.?\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]\.?M\.?)?$/i;
+
+const TIME_ZONE_BY_ABBREVIATION: Record<string, string> = {
+  ET: "America/New_York",
+  CT: "America/Chicago",
+  MT: "America/Denver",
+  PT: "America/Los_Angeles"
+};
+
+const DEFAULT_TIME_ZONE_ABBREVIATION = "ET";
+
+function resolveTimeZone(zone: string) {
+  return (
+    TIME_ZONE_BY_ABBREVIATION[zone] ?? TIME_ZONE_BY_ABBREVIATION[DEFAULT_TIME_ZONE_ABBREVIATION]
+  );
+}
+
+function wallClockToUtcMs(wallClockMs: number, timeZone: string) {
+  // First guess: treat the wall clock as if it were UTC. The guess is then re-checked
+  // against the offset actually in force at the candidate instant, which matters on DST
+  // transition days — there the offset at the guessed instant is not the offset that
+  // applies to the requested wall clock, and a single pass lands an hour off.
+  let instantMs = wallClockMs - getTimeZoneOffsetMs(timeZone, new Date(wallClockMs));
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const correctedMs = wallClockMs - getTimeZoneOffsetMs(timeZone, new Date(instantMs));
+
+    if (correctedMs === instantMs) {
+      break;
+    }
+
+    instantMs = correctedMs;
   }
+
+  return instantMs;
+}
+
+/**
+ * Milliseconds to add to a UTC instant to get the wall clock in `timeZone`, resolved for
+ * the specific date — so `America/New_York` is -5h in January (EST) and -4h in July (EDT).
+ * Hardcoding one offset per abbreviation is what made winter schedules an hour early.
+ */
+function getTimeZoneOffsetMs(timeZone: string, date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+
+  const read = (type: "year" | "month" | "day" | "hour" | "minute" | "second") =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  const epochMs = date.getTime() - date.getUTCMilliseconds();
+
+  return Date.UTC(read("year"), read("month") - 1, read("day"), read("hour"), read("minute"), read("second")) - epochMs;
 }

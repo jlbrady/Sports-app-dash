@@ -1,0 +1,127 @@
+# EV / research API integration reference
+
+What the SillySportsDash research section needs from the Python sports-market backend, and how the
+frontend consumes it.
+
+**Contract of record**: `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md` (v1) plus the
+FastAPI surface under construction (`src/nfr/api`, OpenAPI to be exported to `api/openapi.json`,
+human contract in their `docs/API_CONTRACT.md`). The backend owns quantitative semantics; this
+document records what the UI reads, not what the backend must become.
+
+Frontend-owned companion docs: `docs/API_CONTRACT_REQUESTS.md` (requests back to the backend) and
+`docs/INTEGRATION_STATUS.md` (convergence status).
+
+---
+
+## Where the section lives
+
+| Route | Purpose |
+| --- | --- |
+| `/research` | Active +EV opportunities with KPI row, filters, sortable table and observation detail |
+| `/research/history` | Historical opportunities, their lifecycle state and observation timelines |
+| `/research/trades` | Demo/paper trades with settlement and simulated P&L |
+| `/research/performance` | Simulated performance summary and cumulative P&L series |
+
+Navigation is provided by `components/app-header.tsx` ("Research Lab").
+
+## Architecture (do not bypass these layers)
+
+```text
+Python read API (contract v1)
+        ↓
+lib/research/client.ts      server-side HTTP client (envelope parsing, timeouts, query building)
+        ↓
+lib/research/adapter.ts     pure DTO → view-model mapping (percentages, ET, labels, sort/filter)
+        ↓
+lib/research/service.ts     fixtures ⇄ live API selection (single entry point for pages)
+        ↓
+app/research/**             async server components
+        ↓
+components/research/**      client components (tables, filters, KPIs, chart)
+```
+
+- `lib/research/types.ts` holds both `*Dto` (contract-shaped) and `*View` (UI-shaped) types.
+- Components import **only** view models; they never touch fixtures or DTOs.
+- The Python API is never called from the browser. `RESEARCH_API_BASE_URL` is server-only and must
+  not be prefixed `NEXT_PUBLIC_`.
+- With the env var unset the section runs on deterministic fixtures (`lib/research/fixtures.ts`).
+  With it set, the same pages read the API. If the API is configured but unreachable, the section
+  falls back to fixtures **and** shows the failure in the data-source panel.
+
+## Endpoints the frontend uses
+
+| Frontend call | Endpoint | Notes |
+| --- | --- | --- |
+| Active opportunities | `GET /api/v1/opportunities?status=active&limit=200` | Returns the list envelope |
+| Historical opportunities | `GET /api/v1/opportunities?status=expired,event_started,settled,invalidated` | Same envelope |
+| Opportunity detail | `GET /api/v1/opportunities/{id}?observation_limit=&observation_offset=` | Detail + observations |
+| Observations | `GET /api/v1/opportunities/{id}/observations` | Timeline (contract guarantee requested, R-8) |
+| Demo trades | `GET /api/v1/trades?limit=200` | Envelope |
+| Performance summary | `GET /api/v1/performance/summary` | Aggregates |
+| Performance series | `GET /api/v1/performance/series?bucket=day` | Array of points (bare array or `{items}` accepted) |
+| Health | `GET /api/v1/health` | Shown in the data-source panel |
+
+List responses are `{ "items": [...], "total": n, "limit": l, "offset": o }` (default limit 50,
+max 200). `applyListEnvelope` in `client.ts` rejects any response missing those fields rather than
+silently rendering partial data.
+
+## Semantics the frontend relies on
+
+- **Probabilities are decimals in [0,1].** `probability_edge: 0.034` is 3.4 percentage points.
+  The adapter multiplies by 100 for display only; it never rescales data it sends back.
+- **`expected_return` is the EV the UI labels "EV"** — expected net profit per $1 of payout after
+  fees, rounding and allowances. The frontend does not recompute it.
+- **`market_price` is a dollar contract price in (0,1)** and equals `market_implied_probability`
+  for Kalshi binaries.
+- **Money is backend-computed.** `gross_pnl`, `net_pnl`, `payout` and `return_fraction` are rendered
+  as received. The frontend has no P&L formula anywhere (verified by `tests/research-fixtures.test.ts`,
+  which checks that the fixtures themselves satisfy the contract formulas rather than re-deriving
+  them in UI code).
+- **Timestamps are UTC ISO-8601 with `Z`.** They are rendered in `America/New_York` with an explicit
+  `ET` suffix.
+- **Opportunity status enum** `active | expired | event_started | settled | invalidated` maps to
+  neutral UI copy; a human-readable reason is requested as R-4 and is not invented.
+- **Census observations** (`opportunity_id = null`) are not part of an opportunity's timeline; the
+  market-scoped view is a future request (R-8).
+
+## What the UI needs that the contract does not yet pin down
+
+Tracked in `docs/API_CONTRACT_REQUESTS.md`:
+
+| Ref | Need | Fallback used today |
+| --- | --- | --- |
+| R-1 | Embedded event + market summary on opportunity/trade rows | Fixture rows embed them; live mode would need N+1 reads |
+| R-2 | Latest observation attached to active opportunities | Fixtures embed `latest_observation` |
+| R-3 | Peak edge over an opportunity's lifetime | Frontend derives the max from observation history for a single opportunity |
+| R-4 | Human-readable lifecycle reason | Enum mapped to neutral copy |
+| R-5 | Health fields: schema version, environment, last ingest per source | Fixture health object |
+| R-6 | Performance summary completeness (counts, window, return) | Fixture summary |
+| R-7 | Whether `selection` is display-ready for non-binary markets | Adapter formats `YES/NO/OVER` heuristically |
+| R-8 | Guarantee that opportunity-scoped observations exclude census rows | Fixture histories are opportunity-scoped |
+
+None of these are silently invented: each is either supplied by the contract or derived by the
+adapter, and the data-source panel states when the section is on fixtures.
+
+## How to connect the real backend
+
+```bash
+# in the frontend repo
+RESEARCH_API_BASE_URL=http://127.0.0.1:8000 npm run dev
+```
+
+1. Start the backend API (their `src/nfr/api`, once merged) with its deterministic seed data.
+2. Set `RESEARCH_API_BASE_URL` (server-only; do not commit it).
+3. Open `/research`. The data-source panel switches from "Synthetic fixtures" to "Python API" and
+   shows health/ingest timestamps.
+4. If a call fails, the panel reports the failing call and continues on fixtures — check
+   `docs/INTEGRATION_STATUS.md` for how to record the result.
+
+The seam is covered by `tests/research-service.test.ts`, which starts a local HTTP server that
+implements the endpoints above and asserts that the same service getters return `source:
+"python-api"` with no component changes.
+
+## Explicit non-goals
+
+- No quantitative logic in JavaScript (fair probability, edge, EV, classification, trade maths).
+- No fake production endpoints, no seeded database in this repo, no wagering or venue APIs.
+- No direct browser → Python calls (CORS, credentials and caching all stay server-side).

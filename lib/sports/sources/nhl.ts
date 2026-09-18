@@ -39,18 +39,20 @@ interface NhlGame {
 export async function fetchNhlSnapshot(now = new Date()): Promise<SourceSnapshot> {
   const nhlTeams = trackedTeams.filter((team) => team.league === "NHL");
   const season = getNhlSeason(now);
+  let parsedCount = 0;
 
   const entries = await Promise.all(
     nhlTeams.map(async (team) => {
       const url = `https://api-web.nhle.com/v1/club-schedule-season/${team.leagueAbbreviation}/${season}`;
       const data = await fetchJson<NhlScheduleResponse>(url);
-      const candidates = (data.games ?? [])
+      const mapped = (data.games ?? [])
         .map((game) => toNhlCandidate(game, team.leagueAbbreviation ?? "", team.teamKey))
         .filter(
           (candidate): candidate is NonNullable<ReturnType<typeof toNhlCandidate>> =>
             Boolean(candidate)
-        )
-        .filter((candidate) => {
+        );
+      parsedCount += mapped.length;
+      const candidates = mapped.filter((candidate) => {
           if (!candidate.startTime) {
             return candidate.state === "live";
           }
@@ -66,6 +68,7 @@ export async function fetchNhlSnapshot(now = new Date()): Promise<SourceSnapshot
   return {
     source: "nhl",
     stale: false,
+    parsedCount,
     candidates: Object.fromEntries(entries)
   };
 }

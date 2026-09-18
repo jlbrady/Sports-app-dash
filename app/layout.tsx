@@ -4,6 +4,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { AppThemeProvider } from "@/components/app-theme-provider";
+import { AppHeader } from "@/components/app-header";
 import "./globals.css";
 
 const bodyFont = IBM_Plex_Sans({
@@ -32,7 +33,10 @@ export default function RootLayout({
     <html lang="en" className={`${bodyFont.variable} ${monoFont.variable}`}>
       <body>
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
-          <AppThemeProvider>{children}</AppThemeProvider>
+          <AppThemeProvider>
+            <AppHeader />
+            {children}
+          </AppThemeProvider>
         </AppRouterCacheProvider>
       </body>
     </html>

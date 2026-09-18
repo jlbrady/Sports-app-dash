@@ -1,0 +1,361 @@
+"use client";
+
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import {
+  Box,
+  Chip,
+  Collapse,
+  IconButton,
+  MenuItem,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TableSortLabel,
+  TextField,
+  Typography
+} from "@mui/material";
+import { alpha } from "@mui/material/styles";
+import { Fragment, useMemo, useState } from "react";
+
+import {
+  defaultOpportunityFilters,
+  filterOpportunities,
+  sortOpportunities,
+  type OpportunityFilters,
+  type OpportunitySortKey
+} from "@/lib/research/adapter";
+import type { OpportunityView } from "@/lib/research/types";
+
+import { StatusChip } from "@/components/research/status-chip";
+
+const minReturnOptions = [
+  { value: 0, label: "Any expected return" },
+  { value: 0.01, label: "≥ 1% EV" },
+  { value: 0.02, label: "≥ 2% EV" },
+  { value: 0.03, label: "≥ 3% EV" },
+  { value: 0.04, label: "≥ 4% EV" }
+];
+
+export function OpportunitiesTable({
+  opportunities,
+  mode
+}: {
+  opportunities: OpportunityView[];
+  mode: "active" | "history";
+}) {
+  const [sortKey, setSortKey] = useState<OpportunitySortKey>(
+    mode === "active" ? "expectedReturn" : "detected"
+  );
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
+  const [filters, setFilters] = useState<OpportunityFilters>(defaultOpportunityFilters);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const leagues = useMemo(
+    () => Array.from(new Set(opportunities.map((item) => item.league))).sort(),
+    [opportunities]
+  );
+
+  const rows = useMemo(() => {
+    const scoped = mode === "active" ? opportunities : opportunities;
+    const filtered = filterOpportunities(scoped, filters);
+
+    return sortOpportunities(filtered, sortKey, sortDirection);
+  }, [opportunities, filters, sortKey, sortDirection, mode]);
+
+  const handleSort = (key: OpportunitySortKey) => {
+    if (key === sortKey) {
+      setSortDirection((current) => (current === "desc" ? "asc" : "desc"));
+      return;
+    }
+
+    setSortKey(key);
+    setSortDirection("desc");
+  };
+
+  return (
+    <Paper sx={{ borderRadius: 5, overflow: "hidden" }}>
+      <Stack
+        direction={{ xs: "column", lg: "row" }}
+        gap={2}
+        justifyContent="space-between"
+        sx={{ p: 2.25 }}
+      >
+        <Box>
+          <Typography color="text.secondary" variant="overline">
+            {mode === "active" ? "Active opportunities" : "Historical opportunities"}
+          </Typography>
+          <Typography sx={{ mt: 0.4 }} variant="h6">
+            {rows.length} of {opportunities.length} shown
+          </Typography>
+          <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
+            Expected return is the backend&apos;s net-per-$1-payout estimate after fees and
+            allowances. The frontend only formats and sorts it.
+          </Typography>
+        </Box>
+
+        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+          <TextField
+            label="League"
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, league: event.target.value }))
+            }
+            select
+            size="small"
+            sx={{ minWidth: 150 }}
+            value={filters.league}
+          >
+            <MenuItem value="ALL">All leagues</MenuItem>
+            {leagues.map((league) => (
+              <MenuItem key={league} value={league}>
+                {league}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            label="Minimum EV"
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, minExpectedReturn: Number(event.target.value) }))
+            }
+            select
+            size="small"
+            sx={{ minWidth: 180 }}
+            value={filters.minExpectedReturn}
+          >
+            {minReturnOptions.map((option) => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            label="Status"
+            onChange={(event) =>
+              setFilters((current) => ({
+                ...current,
+                status: event.target.value as OpportunityFilters["status"]
+              }))
+            }
+            select
+            size="small"
+            sx={{ minWidth: 150 }}
+            value={filters.status}
+          >
+            <MenuItem value="ALL">All statuses</MenuItem>
+            <MenuItem value="active">Active</MenuItem>
+            <MenuItem value="expired">Expired</MenuItem>
+            <MenuItem value="event_started">Event started</MenuItem>
+            <MenuItem value="settled">Settled</MenuItem>
+            <MenuItem value="invalidated">Invalidated</MenuItem>
+          </TextField>
+        </Stack>
+      </Stack>
+
+      <TableContainer sx={{ maxHeight: 720 }}>
+        <Table size="small" stickyHeader>
+          <TableHead>
+            <TableRow>
+              <TableCell />
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === "event"}
+                  direction={sortKey === "event" ? sortDirection : "asc"}
+                  onClick={() => handleSort("event")}
+                >
+                  Event
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>Market</TableCell>
+              <TableCell>Selection</TableCell>
+              <TableCell align="right">Market price</TableCell>
+              <TableCell align="right">Fair prob.</TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === "edge"}
+                  direction={sortKey === "edge" ? sortDirection : "asc"}
+                  onClick={() => handleSort("edge")}
+                >
+                  Edge
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === "expectedReturn"}
+                  direction={sortKey === "expectedReturn" ? sortDirection : "asc"}
+                  onClick={() => handleSort("expectedReturn")}
+                >
+                  Expected return
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === "detected"}
+                  direction={sortKey === "detected" ? sortDirection : "asc"}
+                  onClick={() => handleSort("detected")}
+                >
+                  Last detected
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>Status</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={10} sx={{ py: 4, textAlign: "center" }}>
+                  <Typography color="text.secondary" variant="body2">
+                    No opportunities match these filters.
+                  </Typography>
+                </TableCell>
+              </TableRow>
+            ) : null}
+
+            {rows.map((row) => {
+              const expanded = expandedId === row.id;
+
+              return (
+                <Fragment key={row.id}>
+                  <TableRow hover sx={{ "& > *": { borderBottom: "unset" } }}>
+                    <TableCell padding="checkbox">
+                      <IconButton
+                        aria-label={expanded ? `Collapse ${row.eventName}` : `Expand ${row.eventName}`}
+                        onClick={() => setExpandedId(expanded ? null : row.id)}
+                        size="small"
+                        sx={{
+                          transform: expanded ? "rotate(180deg)" : "none",
+                          transition: "transform 150ms ease"
+                        }}
+                      >
+                        <ExpandMoreRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                    <TableCell sx={{ minWidth: 220 }}>
+                      <Typography variant="body2">{row.eventName}</Typography>
+                      <Typography color="text.secondary" variant="caption">
+                        {row.league} · {row.startsAtEt}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{row.marketLabel}</Typography>
+                      <Typography color="text.secondary" variant="caption">
+                        {row.modelLabel}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>{row.selectionLabel}</TableCell>
+                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                      {row.marketPricePercent}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                      {row.fairProbabilityPercent}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                      {row.edgePoints}
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      sx={{
+                        color:
+                          (row.expectedReturn ?? 0) > 0
+                            ? "success.main"
+                            : (row.expectedReturn ?? 0) < 0
+                              ? "error.main"
+                              : "text.primary",
+                        fontFamily: "var(--font-mono)"
+                      }}
+                    >
+                      {row.expectedReturnPercent}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{row.detectedAtEt}</Typography>
+                      <Typography color="text.secondary" variant="caption">
+                        {row.quoteAge}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <StatusChip label={row.statusLabel} tone={row.statusTone} />
+                    </TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell colSpan={10} sx={{ p: 0 }}>
+                      <Collapse in={expanded} timeout="auto" unmountOnExit>
+                        <ObservationTimeline row={row} />
+                      </Collapse>
+                    </TableCell>
+                  </TableRow>
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Paper>
+  );
+}
+
+function ObservationTimeline({ row }: { row: OpportunityView }) {
+  return (
+    <Box
+      sx={{
+        backgroundColor: alpha("#07111f", 0.6),
+        borderTop: `1px solid ${alpha("#d9e4ff", 0.08)}`,
+        p: 2
+      }}
+    >
+      <Stack alignItems="center" direction="row" gap={1} sx={{ flexWrap: "wrap" }}>
+        <Typography variant="subtitle2">Observation history</Typography>
+        <Chip label={`${row.observationCount} observations`} size="small" variant="outlined" />
+        <Chip label={row.environment} size="small" variant="outlined" />
+      </Stack>
+
+      {row.observations.length === 0 ? (
+        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+          Observation history is requested from
+          {" "}
+          <code>GET /api/v1/opportunities/{"{id}"}/observations</code> and is not present on this
+          record (contract request R-8).
+        </Typography>
+      ) : (
+        <Table size="small" sx={{ mt: 1 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Observed</TableCell>
+              <TableCell>Source</TableCell>
+              <TableCell align="right">Market price</TableCell>
+              <TableCell align="right">Fair prob.</TableCell>
+              <TableCell align="right">Edge</TableCell>
+              <TableCell align="right">Expected return</TableCell>
+              <TableCell>Quote age</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {row.observations.map((observation) => (
+              <TableRow key={observation.id}>
+                <TableCell>{observation.observedAtEt}</TableCell>
+                <TableCell>{observation.source}</TableCell>
+                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  {observation.marketPricePercent}
+                </TableCell>
+                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  {observation.fairProbabilityPercent}
+                </TableCell>
+                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  {observation.edgePoints}
+                </TableCell>
+                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  {observation.expectedReturnPercent}
+                </TableCell>
+                <TableCell>{observation.quoteAge}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Box>
+  );
+}

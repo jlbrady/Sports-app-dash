@@ -1,5 +1,6 @@
 export type TeamKey =
   | "yankees"
+  | "michigan-football"
   | "michigan-basketball"
   | "michigan-hockey"
   | "knicks"
@@ -8,7 +9,7 @@ export type TeamKey =
   | "celtics"
   | "bruins";
 
-export type DashboardLeague = "MLB" | "NBA" | "NHL" | "NCAAMB" | "NCAAH";
+export type DashboardLeague = "MLB" | "NBA" | "NHL" | "NCAAF" | "NCAAMB" | "NCAAH";
 export type DashboardState = "live" | "upcoming" | "season-complete" | "source-error";
 export type CandidateState = "live" | "upcoming" | "final";
 export type HomeAway = "home" | "away" | "neutral" | null;
@@ -29,6 +30,37 @@ export interface ScoreInfo {
   opponent: number;
 }
 
+export type GameOutcome = "W" | "L" | "T";
+
+/**
+ * A completed game, used for season context (record support, recent form).
+ * Scores are always from the tracked team's perspective.
+ */
+export interface SeasonResult {
+  opponent: string;
+  homeAway: HomeAway;
+  teamScore: number;
+  opponentScore: number;
+  outcome: GameOutcome;
+  date: string;
+  neutralSite?: boolean;
+}
+
+/**
+ * Optional season-level context that some sources provide (currently college football).
+ * Every field is independently optional so a partial provider response still renders.
+ */
+export interface TeamSeasonContext {
+  record: string | null;
+  conferenceRecord?: string | null;
+  ranking: string | null;
+  rankingSource?: string | null;
+  conference?: string | null;
+  standing?: string | null;
+  lastResult: SeasonResult | null;
+  recentResults?: SeasonResult[];
+}
+
 export interface SourceCandidate {
   teamKey: TeamKey;
   state: CandidateState;
@@ -37,6 +69,7 @@ export interface SourceCandidate {
   startTime: string | null;
   score: ScoreInfo | null;
   broadcasts: BroadcastInfo[];
+  context?: TeamSeasonContext | null;
   scoreSource?: ScoreSource;
   scheduleSource?: ScheduleSource;
   broadcastSource?: BroadcastSource;
@@ -47,6 +80,23 @@ export interface SourceSnapshot {
   source: string;
   stale: boolean;
   candidates: Partial<Record<TeamKey, SourceCandidate | null>>;
+  error?: string;
+  /**
+   * Number of upstream records the adapter successfully parsed, independent of the
+   * seven-day watch window. Lets feed health distinguish "source is broken" (0 parsed)
+   * from "nothing scheduled right now".
+   */
+  parsedCount?: number;
+}
+
+export type SourceHealthStatus = "ok" | "degraded" | "error";
+
+export interface SourceHealth {
+  source: string;
+  status: SourceHealthStatus;
+  stale: boolean;
+  parsedCount: number;
+  candidateCount: number;
   error?: string;
 }
 
@@ -60,6 +110,7 @@ export interface DashboardTeam {
   startTime: string | null;
   score: ScoreInfo | null;
   broadcasts: BroadcastInfo[];
+  seasonContext?: TeamSeasonContext | null;
   sources: {
     score: ScoreSource;
     schedule: ScheduleSource;
@@ -71,6 +122,7 @@ export interface DashboardTeam {
 export interface DashboardPayload {
   generatedAt: string;
   teams: DashboardTeam[];
+  sourceHealth: SourceHealth[];
 }
 
 export interface ManualBroadcastOverride {

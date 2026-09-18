@@ -1,0 +1,417 @@
+# SillySportsDash — Repository Context
+
+Originally captured 2026-09-17 against `main` (`4d6fb20`); **revised after the 2026-09-18
+improvement pass** (site header + navigation, Michigan football, ESPN/MGoBlue pipeline repairs,
+per-source health, `/research` section, contract docs). Architecture sections below describe the
+current state; `docs/IMPROVEMENT_BACKLOG.md` lists what is still open.
+
+---
+
+## Application summary
+
+SillySportsDash.com is a "sports control room" web app with two sections:
+
+**Board (`/`)** — nine tracked teams: New York Yankees, Michigan Football, Michigan Basketball,
+Michigan Hockey, New York Knicks, New York Rangers, Boston Red Sox, Boston Celtics, Boston Bruins.
+Per team it shows:
+
+- current game state (`live` / `upcoming` / `season-complete` / `source-error`),
+- opponent, home/away, live score, kickoff time and TV/streaming assignments,
+- which upstream source supplied each field (score / schedule / broadcast),
+- season context where available (record, standing, AP ranking, last result),
+- whether the data is fresh or served from a cached/degraded snapshot.
+
+Around the cards: KPI panels (live games, next windows, tracked teams, feed health), a league
+filter, an attention queue, a source-ladder explainer and a **provider health** panel that reports
+each upstream's status/parsed counts.
+
+**Research Lab (`/research`)** — the frontend for the separate Python sports-market research
+project: active +EV opportunities, historical opportunities with observation timelines, demo/paper
+trades, and simulated performance. It currently runs on deterministic synthetic fixtures behind a
+server-side adapter; see `docs/EV_API_INTEGRATION.md`,
+`docs/INTEGRATION_STATUS.md`, `docs/API_CONTRACT_REQUESTS.md`.
+
+There is no user account, no database, no persistence and no write path anywhere in this repo. It
+is a read-only presentation layer.
+
+---
+
+## Architecture
+
+| Concern | Reality in this repo |
+| --- | --- |
+| Framework | Next.js `16.2.2`, **App Router** (no Pages Router, no React Router) |
+| React | `19.2.0`; uses React 19 APIs including `useEffectEvent` |
+| Language | TypeScript 5 (strict, `noEmit`), `moduleResolution: "Bundler"`, alias `@/*` → repo root |
+| Build | `next build` (Turbopack). `next.config.ts` is empty apart from the type import |
+| UI kit | MUI 7.3.9 (`@mui/material`, `@mui/icons-material`), Emotion, `@mui/material-nextjs` |
+| Server HTML parsing | `cheerio` 1.0 (MGoBlue schedule cards; legacy line helpers) |
+| Styling | MUI theme (`theme.ts`) + inline `sx`. Tailwind v4 is configured in PostCSS but unused |
+| Charts | Hand-rolled SVG (`components/research/performance-chart.tsx`). No chart dependency |
+| Package manager | `npm`; no lockfile committed, no `engines`/`packageManager` pin |
+| Node | Verified on Node `24.15.0` / npm `11.12.1`; `@types/node` is `^20` |
+| Tests | Vitest 3 (`environment: "node"`), `tests/**/*.test.ts` |
+| Data providers | MLB Stats API, NHL API, NBA CDN + nba.com, ncaa.com, mgoblue.com, ESPN public web API |
+
+Routes (all server-rendered on demand):
+
+| Route | Implementation |
+| --- | --- |
+| `/` | `app/page.tsx` → `getDashboardPayload()` → `DashboardShell` |
+| `/api/dashboard` | `app/api/dashboard/route.ts` (GET, `?force=1` bypasses the cache) |
+| `/research` | active opportunities (`app/research/page.tsx`) |
+| `/research/history` | historical opportunities + observation timelines |
+| `/research/trades` | demo/paper trades |
+| `/research/performance` | simulated P&L summary + cumulative series |
+
+`/` and `/api/dashboard` declare `runtime = "nodejs"` and `dynamic = "force-dynamic"`. The research
+pages declare `dynamic = "force-dynamic"`. There is no `middleware.ts`, no `src/`, and no `public/`.
+
+---
+
+## Repository map
+
+```text
+Sports-app-dash/
+  app/
+    layout.tsx                  Root layout: next/font (IBM Plex Sans/Mono), MUI providers, AppHeader
+    page.tsx                    "/" server component → DashboardShell
+    api/dashboard/route.ts      GET /api/dashboard[?force=1]
+    research/
+      layout.tsx                Research shell: hero, ResearchTabs, <main id="main-content">
+      page.tsx                  Active opportunities (KPIs + table + data-source panel)
+      history/page.tsx          Historical opportunities
+      trades/page.tsx           Demo trades
+      performance/page.tsx      Performance summary + chart
+  components/
+    app-header.tsx              Site header/nav (Board, Research Lab), skip link, sticky, responsive
+    dashboard-shell.tsx         Page-level CLIENT component for the board (hero, KPIs, filters,
+                                polling, grid, attention queue, source ladder, provider health)
+    team-card.tsx               CLIENT card: matchup, scoreboard, clock/watch/source, season context
+    source-health-panel.tsx     Per-provider health (ok/degraded/error, parsed vs in-window counts)
+    app-theme-provider.tsx      CLIENT MUI ThemeProvider + CssBaseline
+    research/
+      research-tabs.tsx         CLIENT route-aware tabs
+      opportunities-table.tsx   CLIENT sortable/filterable table + observation timeline
+      trades-table.tsx          CLIENT demo-trade table
+      performance-chart.tsx     SVG cumulative P&L chart + table fallback
+      kpi-row.tsx               KPI panels
+      data-source-panel.tsx     Fixtures vs live API, health, contract-request pointer
+      status-chip.tsx           Shared status chip
+  config/
+    tracked-teams.ts            Source of truth for tracked teams: key, names, league, order,
+                                league ids, ESPN sport path + team id, logo, brand colours, aliases,
+                                schedule URL, default source mix
+  lib/sports/
+    types.ts                    Domain types incl. TeamSeasonContext/SeasonResult/SourceHealth
+    service.ts                  Per-source fetch + 60s in-memory cache + Promise.allSettled
+    reconcile.ts                Precedence merge, manual overrides, season context, stale/health
+    source-helpers.ts           Alias matching, broadcast inference, live-or-next selection
+    text-utils.ts               cheerio helpers, name normalization, record-noise stripping
+    fetch-utils.ts              fetchJson/fetchText (timeout + UA), DST-correct ET time parsing
+    sources/espn.ts             ESPN public web API: per-team record/schedule/rankings + candidates
+    sources/mgoblue.ts          MGoBlue schedule cards (DOM selectors) + football line fallback
+    sources/mlb.ts, nhl.ts, nba.ts, ncaa.ts
+  lib/research/
+    types.ts                    API DTOs (contract field names) + UI view models
+    client.ts                   Server-side HTTP client for /api/v1 (envelope parsing, timeouts)
+    adapter.ts                  DTO → view model: percentages, ET, labels, filters, sorting
+    fixtures.ts                 Deterministic API-shaped synthetic payloads
+    service.ts                  fixtures ⇄ python-api selection (single entry point for pages)
+  data/manual-overrides.json    Hand-maintained broadcast overrides
+  tests/                        Vitest suites (see "Testing")
+  scripts/verify-ui.mjs         Headless-Chromium CDP probe: DOM facts, console, network, screenshots
+  theme.ts, next.config.ts, postcss.config.mjs, tsconfig.json, vitest.config.ts
+
+  # Legacy, unreferenced static prototype (NOT part of the Next app):
+  index.html, app.js, data.js, styles.css, serve.ps1
+```
+
+### The legacy prototype is dead code — do not edit it
+
+`index.html`, `app.js`, `data.js`, `styles.css` and `serve.ps1` are the original zero-dependency
+static dashboard. Nothing in the Next app imports or serves them. Team configuration lives in
+`config/tracked-teams.ts`, **not** `data.js`.
+
+---
+
+## Data flow (board)
+
+```text
+upstream providers
+  MLB Stats API · NHL API · NBA CDN + nba.com · ncaa.com · mgoblue.com · ESPN site.web.api
+        ↓  lib/sports/sources/*.ts   (fetchJson/fetchText: 5s timeout, cache: "no-store", browser UA)
+        ↓  SourceSnapshot { source, stale, candidates, error?, parsedCount? }
+        ↓  lib/sports/service.ts     (per-source 60s in-memory cache; Promise.allSettled;
+                                      failures fall back to the last snapshot with stale + error)
+        ↓  lib/sports/reconcile.ts   (precedence merge → DashboardTeam[] + sourceHealth[])
+        ↓  DashboardPayload { generatedAt, teams, sourceHealth }
+        ├─ app/page.tsx (first paint)
+        └─ /api/dashboard → client polling / force refresh
+        ↓  DashboardShell (useState) → TeamCard / SourceHealthPanel
+```
+
+Precedence rules (`reconcile.ts`):
+
+- Base candidate: state (`live` < `upcoming` < `final`), then source priority (official league
+  sources `0`, ESPN `1`), then earliest start time.
+- Score and schedule are chosen independently but only from candidates describing the same event
+  (`matchesEvent`: same normalized opponent, or start within 6h with compatible home/away).
+- Broadcasts: manual override > league/school page (`mgoblue`) > ESPN.
+- Season context (`seasonContext`) comes from whichever candidate carries it (currently ESPN:
+  record, standing, AP rank, recent results) and is attached even when no game is in the window.
+- `sourceStatus` is `stale` only when a degraded source actually matters: a stale source with no
+  candidate does **not** mark a team stale if another relevant source is reporting fresh data.
+- A team is `source-error` only when a relevant source for its league failed and produced no
+  candidate; otherwise "no game" is `season-complete` ("No upcoming game").
+
+Provider health (`sourceHealth`) reports `ok | degraded | error` per source with `parsedCount`
+(records parsed before the 7-day window) and `candidateCount`. This is what distinguishes "provider
+is broken" from "nothing scheduled right now" — e.g. the NCAA source currently parses 0 records and
+is reported as degraded rather than silently ignored.
+
+### Source-specific notes
+
+- **ESPN** (`sources/espn.ts`) uses `site.web.api.espn.com`; the legacy `site.api.espn.com` host is
+  blocked (Akamai 403) from some networks. It fetches `/teams/{id}` + `/teams/{id}/schedule` per
+  tracked team, enriches live candidates from the day's `/scoreboard`, and reads AP rankings for
+  college teams. Per-team failures are isolated; the source only fails if every team fails.
+- **MGoBlue** (`sources/mgoblue.ts`) parses SIDEARM game cards via `data-test-id` selectors. The old
+  line-based parser assumed pretty-printed HTML and silently produced zero candidates on the
+  minified pages; it is retained only as a fallback. Games whose kickoff time is unpublished (TBA)
+  are kept with `startTime: null` rather than dropped.
+- **NBA** (`sources/nba.ts`) treats the CDN scoreboard as best-effort so a blocked CDN still allows
+  the nba.com schedule-page path to run.
+- **NCAA** (`sources/ncaa.ts`) is currently dead (its embedded-JSON regex no longer matches); it
+  returns no candidates without error and shows as `degraded` in provider health. See B-1.
+
+---
+
+## Data flow (research section)
+
+```text
+Python read API (contract v1)                     deterministic fixtures (default)
+        ↓ lib/research/client.ts                          ↓
+        └──────────────→ lib/research/service.ts ←────────┘
+                                  ↓
+                        lib/research/adapter.ts   (DTO → view model)
+                                  ↓
+                    app/research/** (server components)
+                                  ↓
+              components/research/** (client: tables, filters, chart)
+```
+
+- `RESEARCH_API_BASE_URL` (server-only) selects the live API; unset → fixtures.
+- If the API is configured but unreachable, the service falls back to fixtures **and** surfaces the
+  error in the data-source panel rather than pretending data is live.
+- Components import view models only; they never import fixtures or DTOs.
+- The frontend contains no quantitative logic: probabilities are decimals in `[0,1]` formatted for
+  display, and `expected_return`/`net_pnl`/`return_fraction` are rendered exactly as received.
+
+---
+
+## State management
+
+- Board: all state lives in `DashboardShell` (`data`, `isRefreshing`, `refreshError`,
+  `selectedLeague`). Refresh runs through React 19 `useEffectEvent`, is applied inside
+  `startTransition`, and is polled every 60s. No context/store/query library, no persistence, no
+  URL state.
+- Server cache: module-level in-memory cache in `lib/sports/service.ts` (60s TTL, per instance).
+- Research section: server components fetch per request; client state is limited to table
+  filters/sort/expanded rows inside `components/research/*`.
+
+---
+
+## Styling and visual system
+
+- MUI dark theme with `cssVariables: true` (`theme.ts`). Palette: background `#050b14`, paper
+  `#0b1424`, primary `#7dc4ff`, warning `#ffb454`, success `#3dd68c`, error `#ff6b7a`.
+- Typography: IBM Plex Sans (`--font-body`) + IBM Plex Mono (`--font-mono`) via `next/font/google`;
+  mono for numeric/KPI readouts; small uppercase overlines with wide tracking.
+- Layout: CSS grid with `xs/sm/md/lg/xl` breakpoints, `maxWidth: 1600`, large radii (4–7) on panels.
+- Per-team brand colours come from `config/tracked-teams.ts` and are applied with `alpha()`.
+- Conventions to reuse: `Paper` panel → overline label → `h6` title → `body2` copy; `Chip` for
+  status; `LinearProgress` for signal; `alpha()` tints; `Intl.DateTimeFormat` with
+  `timeZone: "America/New_York"` plus an explicit `ET` suffix.
+
+---
+
+## Charts, tables and analytics components
+
+- Board: `SummaryPanel` (KPI), `SourceHealthPanel` (provider status), `LinearProgress` confidence
+  bars, `Chip` status pills, `ToggleButtonGroup` league filter, `Stack`/`Divider` attention queue.
+- Research: sortable/filterable MUI tables (`opportunities-table.tsx`, `trades-table.tsx`),
+  expandable observation timelines, KPI row, and a hand-rolled accessible SVG cumulative P&L chart
+  with a table fallback.
+- No charting or data-grid dependency exists; do not add one without a decision.
+
+---
+
+## Environment and configuration
+
+- **Board: no environment variables.** All board sources are keyless.
+- **Research: `RESEARCH_API_BASE_URL`** (server-only, optional). When set, the research section
+  reads the Python API; when unset it runs on fixtures. Never prefix it with `NEXT_PUBLIC_`.
+- No `.env`, `.env.local` or `.env.example` is committed. No `vercel.json`.
+- Code-level configuration: `config/tracked-teams.ts`, `data/manual-overrides.json`,
+  60s TTL in `lib/sports/service.ts`, timeouts in `lib/sports/fetch-utils.ts` and
+  `lib/research/client.ts`.
+
+---
+
+## Deployment
+
+- Git remote `github.com/jlbrady/Sports-app-dash`, branch `main`; Vercel default settings (no
+  `vercel.json`, no custom build/install/output). Vercel runs `npm install` → `next build`.
+- All six routes are dynamic Node functions; `/_not-found` is static. Nothing uses ISR.
+- Constraints: serverless instances are ephemeral (the 60s cache is best-effort); upstream calls
+  happen in the request path; a research deployment needs `RESEARCH_API_BASE_URL` configured
+  server-side (and network access to the Python host).
+- `origin/codex-customizable-dashboard-preview` holds an unmerged board-preferences feature that
+  touches `DashboardShell`/`tracked-teams`; reconcile before merging it.
+
+---
+
+## Testing, quality controls and commands
+
+Verified 2026-09-18 on Node 24.15.0 / npm 11.12.1:
+
+| Command | Status | Notes |
+| --- | --- | --- |
+| `npx tsc --noEmit` | ✅ clean | `tests/` is excluded from `tsconfig.json` |
+| `npm test` (`vitest run`) | ✅ 61 passed, 3 skipped | 13 files; the 3 skipped are network-dependent (opt in with `ESPN_LIVE=1`) |
+| `npm run build` | ✅ | `/`, `/api/dashboard`, `/research`, `/research/history`, `/research/trades`, `/research/performance` |
+| `npm run start` + browser | ✅ | Board + all research routes render; no console errors; no horizontal overflow at 420px |
+| lint | ❌ not available | No ESLint config or `lint` script (backlog B-5) |
+| CI | ❌ none | No `.github/` workflows |
+
+```bash
+cd Sports-app-dash
+npm install
+npm run dev                 # http://localhost:3000
+npm run build && npm run start
+npm test
+npx tsc --noEmit
+
+# live upstream integration checks (network required)
+ESPN_LIVE=1 npx vitest run tests/espn-live.integration.test.ts
+
+# UI verification against a running server + DevTools endpoint on :9222
+node scripts/verify-ui.mjs http://localhost:3000/ http://localhost:3000/research
+
+# point the research section at a local Python API
+RESEARCH_API_BASE_URL=http://127.0.0.1:8000 npm run dev
+```
+
+Gotchas: `next build`/`next dev` rewrite `next-env.d.ts` and append `.next/dev/types` to
+`tsconfig.json` include; `tsconfig.json` has `incremental: true`, so `tsconfig.tsbuildinfo` appears
+at the repo root and is not gitignored.
+
+---
+
+## Feature ownership map
+
+| Feature / behaviour | Route | Primary component | State | Data source | Utilities |
+| --- | --- | --- | --- | --- | --- |
+| Site header + navigation | all | `components/app-header.tsx` | `usePathname` | — | `app/layout.tsx` |
+| Board first paint | `/` | `dashboard-shell.tsx` | server render | `lib/sports/service.ts` | `reconcile.ts` |
+| Auto/force refresh | `/` | `DashboardShell` | `useState` + `useEffectEvent` + 60s interval | `/api/dashboard[?force=1]` | `service.ts` cache |
+| Team card (score, opponent, clock, watch) | `/` | `team-card.tsx` | — | per-league adapters | `source-helpers.chooseLiveOrNext` |
+| Season context (record, standing, AP rank, last result) | `/` | `team-card.tsx` → `SeasonContextPanel` | — | ESPN `/teams/{id}`, `/rankings`, `/schedule` | `reconcile.pickSeasonContext` |
+| Michigan football | `/` | football card + filter chip | — | ESPN CFB + MGoBlue football page | `sources/espn.ts`, `sources/mgoblue.ts` |
+| Broadcast/watch row + overrides | `/` | `team-card.tsx` | — | mgoblue/ESPN/league feeds + `data/manual-overrides.json` | `normalizeBroadcasts`, `inferBroadcastKind` |
+| Feed health + attention queue | `/` | `dashboard-shell.tsx` | derived | snapshot `stale`/`error` | `reconcile.isTeamStale`, `hasRelevantFailure` |
+| Provider health panel | `/` | `source-health-panel.tsx` | derived | `DashboardPayload.sourceHealth` | `reconcile.buildSourceHealth` |
+| League filter + card ordering | `/` | `dashboard-shell.tsx` | `selectedLeague` | payload | `priorityOrder`, `trackedTeams[].order` |
+| Time parsing for schedule pages | — | — | — | MGoBlue/NCAA HTML | `fetch-utils.toIsoFromLocalText` (DST-correct) |
+| Research opportunities | `/research` | `opportunities-table.tsx` | client filters/sort/expand | `lib/research/service.ts` | `adapter.ts` |
+| Research history | `/research/history` | `opportunities-table.tsx` (history mode) | same | service | `adapter.ts` |
+| Demo trades | `/research/trades` | `trades-table.tsx` | client filter/order | service | `adapter.ts` |
+| Simulated performance | `/research/performance` | `performance-chart.tsx`, `kpi-row.tsx` | — | service | `adapter.toPerformanceView` |
+| Data provenance labelling | `/research/*` | `data-source-panel.tsx` | — | service `source`/`error` | `lib/research/client.ts` |
+
+---
+
+## Future Python API integration
+
+The research section is already built against the backend contract; the remaining work is
+configuration and verification, not design:
+
+1. Backend ships its FastAPI read surface (`src/nfr/api`) and deterministic seed data.
+2. Set `RESEARCH_API_BASE_URL` (server-only) and open `/research`.
+3. The data-source panel switches to "Python API" and shows health/ingest timestamps.
+4. Record the result in `docs/INTEGRATION_STATUS.md`.
+
+Supporting documents:
+
+- `docs/EV_API_INTEGRATION.md` — endpoints, units, semantics, integration steps.
+- `docs/API_CONTRACT_REQUESTS.md` — R-1…R-8 requests back to the backend (embedded event/market
+  summaries, latest observation, peak edge, lifecycle reason, health fields, summary counts,
+  selection display semantics, census-row scoping).
+- `docs/INTEGRATION_STATUS.md` — convergence checklist and current milestone.
+- Backend contract of record: `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md`.
+
+Rules: the backend owns fair probability, edge, EV, opportunity lifecycle, settlement and P&L; the
+frontend owns layout, navigation, tables, charts, filtering, formatting, adapters and view models.
+Never re-derive quantitative values in JavaScript, and never call the Python API from the browser.
+
+---
+
+## Important technical risks
+
+**High impact**
+
+1. **Upstream dependence is unofficial.** Every board source is a public endpoint or HTML scrape
+   with no schema validation and thin test coverage. Provider health now makes a dead provider
+   visible, but a markup change still degrades a team until someone repairs the adapter.
+2. **Two providers are blocked from some networks.** `cdn.nba.com` and `site.api.espn.com` return
+   Akamai 403 here. ESPN is fixed by using `site.web.api.espn.com`; NBA still depends on the CDN
+   scoreboard and nba.com pages, so NBA teams can show `source-error` (Knicks/Celtics do here).
+   Verify from Vercel before assuming production behaves the same.
+3. **The NCAA source is dead.** `sources/ncaa.ts` finds no embedded JSON endpoint, so it parses 0
+   records. Michigan basketball/hockey are covered by ESPN + MGoBlue; the source itself needs a
+   rewrite or retirement (backlog B-1).
+4. **Research integration is unverified against the real backend.** The API does not exist yet; the
+   seam is proven with fixtures and a stub HTTP server (`tests/research-service.test.ts`), not with
+   the Python service.
+
+**Medium impact**
+
+5. **No shared cache / request coalescing.** The 60s cache is per instance, so Vercel scales upstream
+   traffic with instance count.
+6. **No reproducible install, lint or CI.** No lockfile/lockfile policy, no ESLint, no workflows; the
+   gates are `tsc`, Vitest and the build.
+7. **Fixture drift risk in the research section.** Fixtures mirror the contract today; every fixture
+   field must stay either API-supplied or adapter-derived (`tests/research-fixtures.test.ts` guards
+   the trade maths and series, and `docs/API_CONTRACT_REQUESTS.md` tracks the gaps).
+8. **`DashboardShell` remains a large client component**, and the unmerged
+   `codex-customizable-dashboard-preview` branch touches the same file.
+
+**Low impact**
+
+9. Missing favicon/icon metadata (`/favicon.ico` 404) and hot-linked team logos with no fallback
+   when a CDN is blocked (backlog B-4).
+10. Duplicated `leagueLabels` maps in `dashboard-shell.tsx` and `team-card.tsx`.
+11. Tailwind/PostCSS configured but unused; `tsconfig.tsbuildinfo` not gitignored.
+
+---
+
+## Document map
+
+| File | Purpose |
+| --- | --- |
+| `AGENTS.md` | Short orientation for automated agents |
+| `docs/AGENT_CONTEXT.md` | This document — architecture, flows, conventions, risks |
+| `docs/DATA_SOURCES.md` | Verified inventory of every data source, credentials and status codes |
+| `docs/research-notes/michigan-football-sources.md` | Football endpoints, field paths, selectors |
+| `docs/EV_API_INTEGRATION.md` | Research backend contract reference and integration steps |
+| `docs/API_CONTRACT_REQUESTS.md` | Frontend requests back to the Python backend (R-1…R-8) |
+| `docs/INTEGRATION_STATUS.md` | Fixtures ↔ live API convergence status |
+| `docs/IMPROVEMENT_BACKLOG.md` | Open findings by priority |
+| `README.md` | What the product is and how to run/validate it |
+
+Artifacts produced by the 2026-09-18 pass: the header/nav, Michigan football (config + ESPN/MGoBlue
+data + season context on cards), ESPN host fix, MGoBlue DOM parser, provider health, DST-correct ET
+parsing, a11y/resilience fixes, the `/research` section, the four contract/backlog documents and
+`scripts/verify-ui.mjs`. Transient files (`node_modules`, screenshots, `tsconfig.tsbuildinfo`,
+Next's `next-env.d.ts`/`tsconfig.json` rewrites) were kept gitignored or reverted.

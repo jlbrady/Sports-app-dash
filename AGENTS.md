@@ -1,0 +1,21 @@
+# Agent notes for SillySportsDash
+
+Before substantial changes, read [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md). It documents the
+architecture, routes, data flow, state, styling conventions, deployment model, and known risks.
+
+- The Next.js app lives in `Sports-app-dash/`; run all commands from there.
+- `index.html`, `app.js`, `data.js`, `styles.css`, and `serve.ps1` are an unused legacy prototype.
+  Do not edit them, and do not trust `README.md` over `docs/AGENT_CONTEXT.md`.
+- Follow existing patterns: server-side data access under `lib/`, route handlers under
+  `app/api/`, client components in `components/`, MUI theme + `sx` styling, shared types in
+  `lib/*/types.ts`. Do not add a second styling, state, or data-fetching system.
+- Keep all external API calls server-side. Do not expose credentials through `NEXT_PUBLIC_*`.
+- A separate Python research backend will own quantitative semantics (opportunities, trades, P&L).
+  Do not duplicate that logic in this repo.
+- The research section (`/research`, `lib/research/**`, `components/research/**`) is contract-aligned
+  with that backend: read `docs/EV_API_INTEGRATION.md` and `docs/INTEGRATION_STATUS.md` before
+  changing it, keep API DTOs separate from view models, and add any missing backend field to
+  `docs/API_CONTRACT_REQUESTS.md` instead of inventing one.
+- Validate before finishing: `npx tsc --noEmit`, `npm test`, `npm run build` (there is no lint
+  script). Check `/` and `/api/dashboard` when data or UI behavior changes, and use
+  `node scripts/verify-ui.mjs <url>` for browser verification of `/` and `/research`.

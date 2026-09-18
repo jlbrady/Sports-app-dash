@@ -11,6 +11,7 @@ export function makeCandidate(
     startTime: overrides.startTime ?? null,
     score: overrides.score ?? null,
     broadcasts: overrides.broadcasts ?? [],
+    context: overrides.context,
     scoreSource: overrides.scoreSource,
     scheduleSource: overrides.scheduleSource,
     broadcastSource: overrides.broadcastSource,

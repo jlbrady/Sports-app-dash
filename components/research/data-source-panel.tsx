@@ -1,0 +1,115 @@
+import ScienceRoundedIcon from "@mui/icons-material/ScienceRounded";
+import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
+import { Alert, Chip, Divider, Paper, Stack, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
+
+import type { HealthView, ResearchDataSource } from "@/lib/research/types";
+
+/**
+ * Always-visible provenance panel. The dashboard must never imply that synthetic fixture data is
+ * live, so this states the source, the environment and any API failure in plain language.
+ */
+export function DataSourcePanel({
+  source,
+  baseUrl,
+  generatedAt,
+  error,
+  health
+}: {
+  source: ResearchDataSource;
+  baseUrl: string | null;
+  generatedAt: string;
+  error: string | null;
+  health: HealthView | null;
+}) {
+  const fixturesOnly = source === "fixtures";
+  const host = baseUrl ? safeHost(baseUrl) : null;
+
+  return (
+    <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+        <Chip
+          color={fixturesOnly ? "warning" : "primary"}
+          icon={fixturesOnly ? <ScienceRoundedIcon /> : <SensorsRoundedIcon />}
+          label={fixturesOnly ? "Synthetic fixtures" : "Python API"}
+        />
+        <Chip
+          label={health ? health.environmentLabel : fixturesOnly ? "Deterministic demo data" : "Live environment"}
+          variant="outlined"
+        />
+        <Chip label={host ?? "RESEARCH_API_BASE_URL not set"} variant="outlined" />
+      </Stack>
+
+      <Typography sx={{ mt: 1.5 }} variant="h6">
+        Data source
+      </Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.7 }} variant="body2">
+        {fixturesOnly
+          ? "This section is running on deterministic synthetic fixtures that mirror the backend contract exactly. No quantitative value here is live or tradeable."
+          : "This section is reading the Python research backend over its read-only v1 API."}
+      </Typography>
+
+      {error ? (
+        <Alert severity="warning" sx={{ mt: 1.5 }} variant="outlined">
+          {error} — showing synthetic fixtures instead.
+        </Alert>
+      ) : null}
+
+      <Divider sx={{ my: 1.75 }} />
+
+      <Stack spacing={0.75}>
+        <Stack direction="row" justifyContent="space-between">
+          <Typography color="text.secondary" variant="caption">
+            Fetched
+          </Typography>
+          <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="caption">
+            {generatedAt}
+          </Typography>
+        </Stack>
+        {health ? (
+          <Stack direction="row" justifyContent="space-between">
+            <Typography color="text.secondary" variant="caption">
+              Backend status
+            </Typography>
+            <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="caption">
+              {health.statusLabel} · schema {health.schemaVersion}
+            </Typography>
+          </Stack>
+        ) : null}
+        {health?.lastIngest.map((entry) => (
+          <Stack direction="row" justifyContent="space-between" key={entry.source}>
+            <Typography color="text.secondary" variant="caption">
+              Last ingest · {entry.source}
+            </Typography>
+            <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="caption">
+              {entry.atEt}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      <Typography
+        sx={{
+          backgroundColor: alpha("#7dc4ff", 0.08),
+          border: `1px solid ${alpha("#7dc4ff", 0.18)}`,
+          borderRadius: 3,
+          lineHeight: 1.6,
+          mt: 1.75,
+          p: 1.25
+        }}
+        variant="caption"
+      >
+        Fields the backend does not yet expose are requested in docs/API_CONTRACT_REQUESTS.md rather
+        than invented here. See docs/INTEGRATION_STATUS.md for convergence status.
+      </Typography>
+    </Paper>
+  );
+}
+
+function safeHost(value: string) {
+  try {
+    return new URL(value).host;
+  } catch {
+    return value;
+  }
+}

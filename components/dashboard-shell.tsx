@@ -25,6 +25,7 @@ import type { ReactNode } from "react";
 import { startTransition, useEffect, useEffectEvent, useState } from "react";
 
 import { TeamCard } from "@/components/team-card";
+import { SourceHealthPanel } from "@/components/source-health-panel";
 import { trackedTeamMap } from "@/config/tracked-teams";
 import type { DashboardLeague, DashboardPayload, DashboardTeam } from "@/lib/sports/types";
 
@@ -40,6 +41,7 @@ const leagueLabels: Record<DashboardLeague | "ALL", string> = {
   MLB: "MLB",
   NBA: "NBA",
   NHL: "NHL",
+  NCAAF: "NCAA Football",
   NCAAMB: "NCAA Basketball",
   NCAAH: "NCAA Hockey"
 };
@@ -118,7 +120,12 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
     });
 
   return (
-    <Box component="main" sx={{ px: { xs: 2, md: 3 }, py: { xs: 3, md: 4 } }}>
+    <Box
+      aria-busy={isRefreshing}
+      component="main"
+      id="main-content"
+      sx={{ px: { xs: 2, md: 3 }, py: { xs: 3, md: 4 } }}
+    >
       <Box sx={{ display: "grid", gap: 3, marginInline: "auto", maxWidth: 1600 }}>
         <Paper
           sx={{
@@ -180,16 +187,21 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 startIcon={
                   isRefreshing ? <CircularProgress color="inherit" size={16} /> : <RefreshRoundedIcon />
                 }
+                sx={{
+                  alignSelf: { xs: "stretch", sm: "flex-start", xl: "flex-end" },
+                  minWidth: { sm: 260 }
+                }}
                 variant="contained"
               >
                 {isRefreshing ? "Refreshing feeds..." : "Force refresh"}
               </Button>
 
               <Paper
+                aria-live="polite"
                 sx={{
                   backgroundColor: alpha("#07111f", 0.64),
                   borderRadius: 4,
-                  minWidth: 280,
+                  minWidth: { xs: 0, xl: 280 },
                   p: 1.75
                 }}
                 variant="outlined"
@@ -201,7 +213,11 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                   {updatedAtFormatter.format(new Date(data.generatedAt))} ET
                 </Typography>
                 <Typography color="text.secondary" sx={{ mt: 0.8 }} variant="body2">
-                  Manual refresh bypasses the in-memory cache and asks every upstream source for a fresh read.
+                  {isRefreshing
+                    ? "Refreshing every feed now. The board below stays readable while this runs."
+                    : refreshError
+                      ? "The last refresh did not complete — the snapshot above is the newest one we have."
+                      : "Manual refresh bypasses the in-memory cache and asks every upstream source for a fresh read."}
                 </Typography>
               </Paper>
             </Stack>
@@ -256,7 +272,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Typography color="text.secondary" variant="overline">
                 Board controls
               </Typography>
-              <Typography sx={{ mt: 0.4 }} variant="h6">
+              <Typography component="h2" id="board-controls-heading" sx={{ mt: 0.4 }} variant="h6">
                 Filter by league without losing priority order
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
@@ -265,13 +281,22 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             </Box>
 
             <ToggleButtonGroup
+              aria-labelledby="board-controls-heading"
               exclusive
               onChange={(_, nextValue: DashboardLeague | "ALL" | null) => {
                 if (nextValue) {
                   setSelectedLeague(nextValue);
                 }
               }}
-              sx={{ alignSelf: { lg: "center" }, flexWrap: "wrap", gap: 1 }}
+              sx={{
+                alignSelf: { lg: "center" },
+                flexWrap: "wrap",
+                gap: 1,
+                "& .MuiToggleButton-root.Mui-focusVisible": {
+                  outline: `2px solid ${alpha("#7dc4ff", 0.85)}`,
+                  outlineOffset: 2
+                }
+              }}
               value={selectedLeague}
             >
               {leagueOptions.map((league) => (
@@ -287,8 +312,25 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
         </Paper>
 
         {refreshError ? (
-          <Alert severity="warning" variant="filled">
-            Refresh issue: {refreshError}
+          <Alert
+            action={
+              <Button
+                color="inherit"
+                disabled={isRefreshing}
+                onClick={() => {
+                  void refreshData(true);
+                }}
+                size="small"
+              >
+                Try again
+              </Button>
+            }
+            severity="warning"
+            variant="outlined"
+          >
+            Could not refresh feeds ({refreshError}). The board below is still showing the last good
+            snapshot from {updatedAtFormatter.format(new Date(data.generatedAt))} ET, so nothing you see
+            here is broken — it is just older than the current feed.
           </Alert>
         ) : null}
 
@@ -315,6 +357,44 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             {visibleTeams.map((team) => (
               <TeamCard key={team.teamKey} team={team} />
             ))}
+
+            {visibleTeams.length === 0 ? (
+              <Paper
+                sx={{
+                  backgroundColor: alpha("#07111f", 0.7),
+                  borderRadius: 5,
+                  gridColumn: { md: "1 / -1" },
+                  p: 3,
+                  textAlign: "center"
+                }}
+                variant="outlined"
+              >
+                <Typography component="h2" variant="h6">
+                  {selectedLeague === "ALL"
+                    ? "No teams on the board"
+                    : `No ${leagueLabels[selectedLeague]} teams on the board`}
+                </Typography>
+                <Typography color="text.secondary" sx={{ lineHeight: 1.8, mt: 1 }} variant="body2">
+                  {selectedLeague === "ALL"
+                    ? "The latest snapshot did not include any tracked teams. Force a refresh to ask every source again."
+                    : `The latest snapshot has ${data.teams.length} tracked team${data.teams.length === 1 ? "" : "s"} and none of them are in this league. Switch back to all feeds to see the rest.`}
+                </Typography>
+                <Button
+                  disabled={isRefreshing}
+                  onClick={() => {
+                    if (selectedLeague === "ALL") {
+                      void refreshData(true);
+                    } else {
+                      setSelectedLeague("ALL");
+                    }
+                  }}
+                  sx={{ mt: 2 }}
+                  variant="outlined"
+                >
+                  {selectedLeague === "ALL" ? "Force refresh" : "Show all leagues"}
+                </Button>
+              </Paper>
+            ) : null}
           </Box>
 
           <Stack spacing={2.5}>
@@ -322,7 +402,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Typography color="text.secondary" variant="overline">
                 Attention queue
               </Typography>
-              <Typography sx={{ mt: 0.4 }} variant="h6">
+              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
                 Feed health watchlist
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
@@ -367,31 +447,33 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Typography color="text.secondary" variant="overline">
                 Source ladder
               </Typography>
-              <Typography sx={{ mt: 0.4 }} variant="h6">
+              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
                 Data priority rules
               </Typography>
 
               <Stack spacing={1.4} sx={{ mt: 1.75 }}>
                 <SourceRule
-                  description="MLB, NBA, and NHL APIs own primary score and schedule responsibilities."
+                  description="MLB Stats API, the NHL API and NBA endpoints own primary score and schedule responsibilities, with the ESPN public API filling gaps."
                   label="Official league feeds"
                 />
                 <SourceRule
-                  description="Michigan team pages backfill watch assignments and college schedule details."
+                  description="MGoBlue schedule pages supply Michigan football, basketball and hockey kickoff times, venue and TV assignments."
                   label="School and team pages"
                 />
                 <SourceRule
-                  description="ESPN only fills gaps when first-party sources leave score or timing holes."
+                  description="The ESPN public API supplies fallback fixtures plus season context — record, standing, AP ranking and recent results — for every tracked team."
                   label="Fallback coverage"
                 />
               </Stack>
             </Paper>
 
+            <SourceHealthPanel health={data.sourceHealth ?? []} />
+
             <Paper sx={{ borderRadius: 5, p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Operator notes
               </Typography>
-              <Typography sx={{ mt: 0.4 }} variant="h6">
+              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
                 How to read the board
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 1, lineHeight: 1.8 }} variant="body2">

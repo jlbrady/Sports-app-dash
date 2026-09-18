@@ -1,0 +1,247 @@
+/**
+ * Research-section types.
+ *
+ * The `*Dto` interfaces mirror the Python backend's read API (contract v1):
+ * `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md`.
+ * The `*View` interfaces are frontend view models — components only ever see these.
+ *
+ * Contract rules the frontend must not violate:
+ * - probabilities are decimals in [0,1] (`probability_edge: 0.034` = 3.4 percentage points);
+ * - `expected_return` is net profit per $1 of payout after fees and allowances;
+ * - `gross_pnl` / `net_pnl` / `payout` / `return_fraction` are backend-computed.
+ */
+
+export type DataEnvironment = "live" | "synthetic";
+export type OpportunityStatus = "active" | "expired" | "event_started" | "settled" | "invalidated";
+export type MarketType = "MONEY" | "SPREAD" | "TOTAL";
+export type DemoTradeStatus = "open" | "won" | "lost" | "push" | "void" | "closed";
+
+export interface ListEnvelope<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface EventDto {
+  event_id: string;
+  display_name: string;
+  sport: string;
+  league: string;
+  home_participant: string;
+  away_participant: string;
+  scheduled_start: string;
+  state: "scheduled" | "live" | "final" | "unknown";
+}
+
+export interface MarketDto {
+  market_id: string;
+  market_type: MarketType;
+  period: string;
+  strike: string | null;
+  is_live: boolean;
+  venue: string;
+  venue_ticker: string | null;
+  yes_side: string | null;
+}
+
+export interface ObservationDto {
+  observation_id: string;
+  market_id: string;
+  selection: string;
+  /** Null for census observations that never produced a positive edge. */
+  opportunity_id: string | null;
+  observed_at: string;
+  ingested_at: string;
+  source: string;
+  market_price: number;
+  market_implied_probability: number;
+  fair_price: number | null;
+  fair_probability: number | null;
+  probability_edge: number | null;
+  expected_return: number | null;
+  fee_per_contract: number | null;
+  quote_age_seconds: number | null;
+  book_state: string | null;
+  available_liquidity: number | null;
+}
+
+export interface OpportunityDto {
+  opportunity_id: string;
+  event_id: string;
+  market_id: string;
+  selection: string;
+  model_id: string;
+  model_version: string;
+  first_detected_at: string;
+  last_detected_at: string;
+  last_qualifying_at: string | null;
+  current_status: OpportunityStatus;
+  data_environment: DataEnvironment;
+  /** Contract request R-1: compact event/market summary on list rows. */
+  event?: EventDto;
+  market?: MarketDto;
+  /** Contract request R-2: latest observation on active rows. */
+  latest_observation?: ObservationDto | null;
+  /** Only returned by the detail endpoint. */
+  observations?: ObservationDto[];
+}
+
+export interface DemoTradeDto {
+  demo_trade_id: string;
+  opportunity_id: string;
+  event_id: string;
+  market_id: string;
+  selection: string;
+  strategy_id: string;
+  strategy_version: string;
+  status: DemoTradeStatus;
+  opened_at: string;
+  closed_at: string | null;
+  stake: number;
+  quantity: number;
+  entry_price: number;
+  entry_fair_probability: number | null;
+  entry_probability_edge: number | null;
+  entry_expected_return: number | null;
+  entry_fee_per_contract: number | null;
+  settlement_price: number | null;
+  payout: number | null;
+  gross_pnl: number | null;
+  net_pnl: number | null;
+  return_fraction: number | null;
+  is_simulated: boolean;
+  data_environment: DataEnvironment;
+  event?: EventDto;
+  market?: MarketDto;
+}
+
+export interface PerformanceSummaryDto {
+  total_net_pnl: number;
+  total_stake: number;
+  return_fraction: number;
+  open_trades: number;
+  won: number;
+  lost: number;
+  push: number;
+  void: number;
+  since: string;
+  until: string;
+}
+
+export interface PerformancePointDto {
+  bucket_start: string;
+  net_pnl: number;
+  cumulative_net_pnl: number;
+  trades_closed: number;
+}
+
+export interface HealthDto {
+  status: string;
+  schema_version: string;
+  data_environment: DataEnvironment;
+  last_ingest_at?: Record<string, string>;
+}
+
+/* --------------------------------------------------------------------------------------------
+ * View models (what components render)
+ * ------------------------------------------------------------------------------------------ */
+
+export interface ObservationView {
+  id: string;
+  observedAtEt: string;
+  observedAtIso: string;
+  source: string;
+  marketPricePercent: string;
+  fairProbabilityPercent: string;
+  edgePoints: string;
+  expectedReturnPercent: string;
+  quoteAge: string;
+  bookStateLabel: string;
+  liquidityLabel: string;
+}
+
+export interface OpportunityView {
+  id: string;
+  eventName: string;
+  sport: string;
+  league: string;
+  startsAtEt: string;
+  marketLabel: string;
+  selectionLabel: string;
+  marketPricePercent: string;
+  fairProbabilityPercent: string;
+  edgePoints: string;
+  expectedReturnPercent: string;
+  /** Raw decimal expected return, used for sorting and filtering. */
+  expectedReturn: number | null;
+  edgeDecimal: number | null;
+  detectedAtEt: string;
+  lastDetectedAtIso: string;
+  status: OpportunityStatus;
+  statusLabel: string;
+  statusTone: "live" | "upcoming" | "idle" | "error";
+  modelLabel: string;
+  quoteAge: string;
+  observationCount: number;
+  observations: ObservationView[];
+  environment: DataEnvironment;
+}
+
+export interface TradeView {
+  id: string;
+  strategyLabel: string;
+  eventName: string;
+  marketLabel: string;
+  selectionLabel: string;
+  status: DemoTradeStatus;
+  statusLabel: string;
+  statusTone: "live" | "upcoming" | "idle" | "error";
+  stakeLabel: string;
+  entryPricePercent: string;
+  entryExpectedReturnPercent: string;
+  settlementLabel: string;
+  payoutLabel: string;
+  grossPnlLabel: string;
+  netPnlLabel: string;
+  netPnlValue: number;
+  returnPercentLabel: string;
+  openedAtEt: string;
+  closedAtEt: string | null;
+  isSimulated: boolean;
+  environment: DataEnvironment;
+}
+
+export interface PerformancePointView {
+  label: string;
+  bucketStartEt: string;
+  netPnlValue: number;
+  cumulativeValue: number;
+  cumulativeLabel: string;
+  tradesClosed: number;
+}
+
+export interface PerformanceView {
+  totalNetPnlLabel: string;
+  totalNetPnlValue: number;
+  totalStakeLabel: string;
+  returnPercentLabel: string;
+  openTrades: number;
+  won: number;
+  lost: number;
+  push: number;
+  void: number;
+  settledTrades: number;
+  windowLabel: string;
+  series: PerformancePointView[];
+}
+
+export interface HealthView {
+  statusLabel: string;
+  schemaVersion: string;
+  environment: DataEnvironment;
+  environmentLabel: string;
+  lastIngest: Array<{ source: string; atEt: string }>;
+}
+
+export type ResearchDataSource = "fixtures" | "python-api";

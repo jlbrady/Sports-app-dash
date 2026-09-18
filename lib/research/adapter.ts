@@ -1,0 +1,388 @@
+import type {
+  DemoTradeDto,
+  DemoTradeStatus,
+  HealthDto,
+  MarketDto,
+  ObservationDto,
+  ObservationView,
+  OpportunityDto,
+  OpportunityStatus,
+  OpportunityView,
+  PerformancePointDto,
+  PerformancePointView,
+  PerformanceSummaryDto,
+  PerformanceView,
+  TradeView,
+  HealthView
+} from "@/lib/research/types";
+
+const etDateTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit"
+});
+
+const etDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric"
+});
+
+const etDateLong = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "short",
+  day: "numeric",
+  year: "numeric"
+});
+
+export function formatEtDateTime(value: string | null | undefined) {
+  if (!value) {
+    return "—";
+  }
+
+  const parsed = new Date(value);
+
+  return Number.isNaN(parsed.getTime()) ? "—" : `${etDateTime.format(parsed)} ET`;
+}
+
+export function formatEtDate(value: string | null | undefined) {
+  if (!value) {
+    return "—";
+  }
+
+  const parsed = new Date(value);
+
+  return Number.isNaN(parsed.getTime()) ? "—" : etDate.format(parsed);
+}
+
+export function formatEtDateLong(value: string | null | undefined) {
+  if (!value) {
+    return "—";
+  }
+
+  const parsed = new Date(value);
+
+  return Number.isNaN(parsed.getTime()) ? "—" : `${etDateLong.format(parsed)} ET`;
+}
+
+/** Probabilities/edges arrive as decimals in [0,1]; the UI renders percentage points. */
+export function formatPercentFromDecimal(value: number | null | undefined, digits = 1) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "not provided";
+  }
+
+  return `${(value * 100).toFixed(digits)}%`;
+}
+
+export function formatSignedPercentFromDecimal(value: number | null | undefined, digits = 1) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "not provided";
+  }
+
+  const percent = value * 100;
+
+  return `${percent > 0 ? "+" : ""}${percent.toFixed(digits)}%`;
+}
+
+/** Probability edge in percentage points, e.g. 0.034 → "3.4 pts". */
+export function formatEdgePoints(value: number | null | undefined, digits = 1) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "not provided";
+  }
+
+  const points = value * 100;
+
+  return `${points > 0 ? "+" : ""}${points.toFixed(digits)} pts`;
+}
+
+export function formatCurrency(value: number | null | undefined, options?: { signed?: boolean }) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "not provided";
+  }
+
+  const formatted = `$${Math.abs(value).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })}`;
+
+  if (!options?.signed) {
+    return value < 0 ? `-${formatted}` : formatted;
+  }
+
+  return `${value > 0 ? "+" : value < 0 ? "-" : ""}${formatted}`;
+}
+
+export function formatQuoteAge(seconds: number | null | undefined) {
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {
+    return "age unknown";
+  }
+
+  if (seconds < 90) {
+    return `${Math.round(seconds)}s old`;
+  }
+
+  if (seconds < 3600) {
+    return `${(seconds / 60).toFixed(1)}m old`;
+  }
+
+  return `${(seconds / 3600).toFixed(1)}h old`;
+}
+
+export function formatLiquidity(value: number | null | undefined) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "liquidity not provided";
+  }
+
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 0 })} contracts available`;
+}
+
+/** Market label from contract fields: type, strike and period. */
+export function formatMarketLabel(market: MarketDto | undefined) {
+  if (!market) {
+    return "market not provided";
+  }
+
+  const base = market.market_type === "MONEY" ? "Moneyline" : market.market_type === "SPREAD" ? "Spread" : "Total";
+  const strike = market.strike ? ` ${market.strike}` : "";
+  const period = market.period && market.period !== "full" ? ` · ${market.period}` : "";
+
+  return `${base}${strike}${period}`;
+}
+
+export function formatSelectionLabel(selection: string, market?: MarketDto) {
+  const normalized = (selection ?? "").toUpperCase();
+
+  if (normalized === "YES" || normalized === "NO") {
+    return normalized;
+  }
+
+  if (market?.market_type === "TOTAL" && market.strike) {
+    return `${selection.toUpperCase() === "OVER" ? "Over" : "Under"} ${market.strike}`;
+  }
+
+  return selection || "not provided";
+}
+
+const opportunityStatusCopy: Record<
+  OpportunityStatus,
+  { label: string; tone: OpportunityView["statusTone"] }
+> = {
+  active: { label: "Active", tone: "live" },
+  expired: { label: "Expired", tone: "idle" },
+  event_started: { label: "Event started", tone: "upcoming" },
+  settled: { label: "Settled", tone: "idle" },
+  invalidated: { label: "Invalidated", tone: "error" }
+};
+
+const tradeStatusCopy: Record<DemoTradeStatus, { label: string; tone: TradeView["statusTone"] }> = {
+  open: { label: "Open", tone: "live" },
+  won: { label: "Won", tone: "live" },
+  lost: { label: "Lost", tone: "error" },
+  push: { label: "Push", tone: "idle" },
+  void: { label: "Void", tone: "idle" },
+  closed: { label: "Closed", tone: "upcoming" }
+};
+
+export function toObservationView(dto: ObservationDto): ObservationView {
+  return {
+    id: dto.observation_id,
+    observedAtEt: formatEtDateTime(dto.observed_at),
+    observedAtIso: dto.observed_at,
+    source: dto.source,
+    marketPricePercent: formatPercentFromDecimal(dto.market_price),
+    fairProbabilityPercent: formatPercentFromDecimal(dto.fair_probability),
+    edgePoints: formatEdgePoints(dto.probability_edge),
+    expectedReturnPercent: formatSignedPercentFromDecimal(dto.expected_return),
+    quoteAge: formatQuoteAge(dto.quote_age_seconds),
+    bookStateLabel: dto.book_state ?? "unknown",
+    liquidityLabel: formatLiquidity(dto.available_liquidity)
+  };
+}
+
+export function toOpportunityView(dto: OpportunityDto): OpportunityView {
+  const latest = dto.latest_observation ?? null;
+  const observations = (dto.observations ?? []).map(toObservationView);
+  const status = opportunityStatusCopy[dto.current_status] ?? {
+    label: dto.current_status,
+    tone: "idle" as const
+  };
+
+  return {
+    id: dto.opportunity_id,
+    eventName: dto.event?.display_name ?? `Event ${dto.event_id}`,
+    sport: dto.event?.sport ?? "unknown",
+    league: dto.event?.league ?? "unknown",
+    startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
+    marketLabel: formatMarketLabel(dto.market),
+    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    marketPricePercent: formatPercentFromDecimal(latest?.market_price),
+    fairProbabilityPercent: formatPercentFromDecimal(latest?.fair_probability),
+    edgePoints: formatEdgePoints(latest?.probability_edge),
+    expectedReturnPercent: formatSignedPercentFromDecimal(latest?.expected_return),
+    expectedReturn: latest?.expected_return ?? null,
+    edgeDecimal: latest?.probability_edge ?? null,
+    detectedAtEt: formatEtDateTime(dto.last_detected_at),
+    lastDetectedAtIso: dto.last_detected_at,
+    status: dto.current_status,
+    statusLabel: status.label,
+    statusTone: status.tone,
+    modelLabel: `${dto.model_id} v${dto.model_version}`,
+    quoteAge: formatQuoteAge(latest?.quote_age_seconds),
+    observationCount: dto.observations?.length ?? (latest ? 1 : 0),
+    observations,
+    environment: dto.data_environment
+  };
+}
+
+export function toTradeView(dto: DemoTradeDto): TradeView {
+  const status = tradeStatusCopy[dto.status] ?? { label: dto.status, tone: "idle" as const };
+
+  return {
+    id: dto.demo_trade_id,
+    strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
+    eventName: dto.event?.display_name ?? `Event ${dto.event_id}`,
+    marketLabel: formatMarketLabel(dto.market),
+    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    status: dto.status,
+    statusLabel: status.label,
+    statusTone: status.tone,
+    stakeLabel: formatCurrency(dto.stake),
+    entryPricePercent: formatPercentFromDecimal(dto.entry_price, 1),
+    entryExpectedReturnPercent: formatSignedPercentFromDecimal(dto.entry_expected_return),
+    settlementLabel:
+      dto.settlement_price === null
+        ? "pending"
+        : dto.settlement_price === 1
+          ? "settled 1 (won)"
+          : dto.settlement_price === 0
+            ? "settled 0 (lost)"
+            : dto.settlement_price.toFixed(4),
+    payoutLabel: formatCurrency(dto.payout),
+    grossPnlLabel: formatCurrency(dto.gross_pnl, { signed: true }),
+    netPnlLabel: formatCurrency(dto.net_pnl, { signed: true }),
+    netPnlValue: dto.net_pnl ?? 0,
+    returnPercentLabel: formatSignedPercentFromDecimal(dto.return_fraction),
+    openedAtEt: formatEtDateTime(dto.opened_at),
+    closedAtEt: dto.closed_at ? formatEtDateTime(dto.closed_at) : null,
+    isSimulated: dto.is_simulated,
+    environment: dto.data_environment
+  };
+}
+
+export function toPerformanceView(
+  summary: PerformanceSummaryDto,
+  series: PerformancePointDto[]
+): PerformanceView {
+  const settledTrades = summary.won + summary.lost + summary.push + summary.void;
+
+  return {
+    totalNetPnlLabel: formatCurrency(summary.total_net_pnl, { signed: true }),
+    totalNetPnlValue: summary.total_net_pnl,
+    totalStakeLabel: formatCurrency(summary.total_stake),
+    returnPercentLabel: formatSignedPercentFromDecimal(summary.return_fraction),
+    openTrades: summary.open_trades,
+    won: summary.won,
+    lost: summary.lost,
+    push: summary.push,
+    void: summary.void,
+    settledTrades,
+    windowLabel: `${formatEtDateLong(summary.since)} → ${formatEtDateLong(summary.until)}`,
+    series: series.map(toPerformancePointView)
+  };
+}
+
+export function toPerformancePointView(dto: PerformancePointDto): PerformancePointView {
+  return {
+    label: formatEtDate(dto.bucket_start),
+    bucketStartEt: formatEtDate(dto.bucket_start),
+    netPnlValue: dto.net_pnl,
+    cumulativeValue: dto.cumulative_net_pnl,
+    cumulativeLabel: formatCurrency(dto.cumulative_net_pnl, { signed: true }),
+    tradesClosed: dto.trades_closed
+  };
+}
+
+export function toHealthView(dto: HealthDto): HealthView {
+  return {
+    statusLabel: dto.status,
+    schemaVersion: dto.schema_version,
+    environment: dto.data_environment,
+    environmentLabel: dto.data_environment === "synthetic" ? "Synthetic seed data" : "Live data",
+    lastIngest: Object.entries(dto.last_ingest_at ?? {})
+      .map(([source, at]) => ({ source, atEt: formatEtDateTime(at) }))
+      .sort((left, right) => left.source.localeCompare(right.source))
+  };
+}
+
+export interface OpportunityFilters {
+  league: string | "ALL";
+  minExpectedReturn: number;
+  status: OpportunityStatus | "ALL";
+}
+
+export const defaultOpportunityFilters: OpportunityFilters = {
+  league: "ALL",
+  minExpectedReturn: 0,
+  status: "ALL"
+};
+
+export function filterOpportunities(views: OpportunityView[], filters: OpportunityFilters) {
+  return views.filter((view) => {
+    if (filters.league !== "ALL" && view.league !== filters.league) {
+      return false;
+    }
+
+    if (filters.status !== "ALL" && view.status !== filters.status) {
+      return false;
+    }
+
+    if (view.expectedReturn === null) {
+      return filters.minExpectedReturn <= 0;
+    }
+
+    return view.expectedReturn >= filters.minExpectedReturn;
+  });
+}
+
+export type OpportunitySortKey = "expectedReturn" | "edge" | "detected" | "event";
+
+export function sortOpportunities(
+  views: OpportunityView[],
+  key: OpportunitySortKey,
+  direction: "asc" | "desc"
+) {
+  const factor = direction === "asc" ? 1 : -1;
+
+  return [...views].sort((left, right) => {
+    switch (key) {
+      case "edge":
+        return ((left.edgeDecimal ?? -1) - (right.edgeDecimal ?? -1)) * factor;
+      case "detected":
+        return (
+          (new Date(left.lastDetectedAtIso).getTime() - new Date(right.lastDetectedAtIso).getTime()) *
+          factor
+        );
+      case "event":
+        return left.eventName.localeCompare(right.eventName) * factor;
+      default:
+        return ((left.expectedReturn ?? -1) - (right.expectedReturn ?? -1)) * factor;
+    }
+  });
+}
+
+export function sortTrades(views: TradeView[], direction: "asc" | "desc" = "desc") {
+  const factor = direction === "asc" ? 1 : -1;
+
+  return [...views].sort((left, right) => {
+    const leftDate = new Date(left.closedAtEt ?? left.openedAtEt).getTime();
+    const rightDate = new Date(right.closedAtEt ?? right.openedAtEt).getTime();
+
+    if (Number.isNaN(leftDate) || Number.isNaN(rightDate)) {
+      return left.id.localeCompare(right.id) * factor;
+    }
+
+    return (leftDate - rightDate) * factor;
+  });
+}

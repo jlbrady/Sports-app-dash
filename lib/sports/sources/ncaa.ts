@@ -6,6 +6,7 @@ import type { SourceCandidate, SourceSnapshot } from "@/lib/sports/types";
 type JsonLike = string | number | boolean | null | JsonLike[] | { [key: string]: JsonLike };
 
 export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapshot> {
+  let parsedCount = 0;
   const pages = [
     {
       url: "https://www.ncaa.com/scoreboard/basketball-men/d1",
@@ -34,6 +35,7 @@ export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapsho
           (candidate): candidate is NonNullable<ReturnType<typeof toNcaaCandidate>> =>
             Boolean(candidate)
         );
+      parsedCount += candidates.length;
 
       return [teamKey, chooseLiveOrNext(candidates, now) ?? null] as const;
     })
@@ -42,6 +44,7 @@ export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapsho
   return {
     source: "ncaa",
     stale: false,
+    parsedCount,
     candidates: Object.fromEntries(entries)
   };
 }

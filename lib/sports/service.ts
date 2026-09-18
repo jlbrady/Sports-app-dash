@@ -1,5 +1,5 @@
 import { reconcileDashboard } from "@/lib/sports/reconcile";
-import { fetchEspnFallbackSnapshot } from "@/lib/sports/sources/espnFallback";
+import { fetchEspnSnapshot } from "@/lib/sports/sources/espn";
 import { fetchMgoBlueSnapshot } from "@/lib/sports/sources/mgoblue";
 import { fetchMlbSnapshot } from "@/lib/sports/sources/mlb";
 import { fetchNbaSnapshot } from "@/lib/sports/sources/nba";
@@ -25,7 +25,7 @@ const sourceFetchers: Record<SourceName, () => Promise<SourceSnapshot>> = {
   nhl: () => fetchNhlSnapshot(),
   mgoblue: () => fetchMgoBlueSnapshot(),
   ncaa: () => fetchNcaaSnapshot(),
-  espn: () => fetchEspnFallbackSnapshot()
+  espn: () => fetchEspnSnapshot()
 };
 
 export async function getDashboardPayload(options?: { force?: boolean }) {

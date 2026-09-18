@@ -1,39 +1,49 @@
-# ny_sports_webapp_dash
+# SillySportsDash
 
-Local-first New York sports dashboard with no package install required.
+Live sports operations board for New York and Michigan teams, plus a research-lab section for a
+forthcoming quantitative sports-market backend.
 
-## What is here
+## What it does today
 
-- `index.html`: the app shell
-- `styles.css`: responsive dashboard styling and motion
-- `data.js`: local demo data for New York teams across major leagues
-- `app.js`: client-side rendering, filtering, and selection logic
-- `serve.ps1`: PowerShell helper for a local Python web server
+- **Board (`/`)** — one page, eight→nine tracked teams (Yankees, Michigan Football, Michigan
+  Basketball, Michigan Hockey, Knicks, Rangers, Red Sox, Celtics, Bruins) with live/next game
+  state, opponent, score, kickoff, TV/streaming, per-field source attribution, season context
+  (record, standing, AP rank, recent results) and feed health.
+- **Research Lab (`/research`)** — active +EV opportunities, historical opportunities, demo/paper
+  trades and simulated performance. Currently driven by deterministic synthetic fixtures behind a
+  server-side adapter that will switch to the Python API when `RESEARCH_API_BASE_URL` is set.
+
+Data comes from keyless public sources — MLB Stats API, NHL API, NBA CDN/nba.com, ncaa.com,
+mgoblue.com and the ESPN public site API (see `docs/DATA_SOURCES.md`).
 
 ## Run it locally
 
-From PowerShell in this folder:
-
-```powershell
-.\serve.ps1
+```bash
+npm install
+npm run dev      # http://localhost:3000
 ```
 
-Then open [http://localhost:8000](http://localhost:8000).
+## Validate
 
-If you want a different port:
-
-```powershell
-.\serve.ps1 -Port 9000
+```bash
+npx tsc --noEmit
+npm test
+npm run build
 ```
 
-## Notes
+There is no lint script/ESLint config in this repository.
 
-- This version is intentionally zero-dependency because Node and npm are not available in the current sandbox.
-- The dashboard uses local demo data so the project is immediately runnable offline.
-- The UI supports league filtering, team selection, schedule scanning, standings context, and a detailed inspector panel.
+## Documentation
 
-## Good next steps
+- `AGENTS.md` — orientation for automated agents.
+- `docs/AGENT_CONTEXT.md` — architecture, data flow, state, styling, deployment, risks.
+- `docs/DATA_SOURCES.md` — every data source, verification status and credential requirements.
+- `docs/EV_API_INTEGRATION.md` — the research section's backend contract reference.
+- `docs/API_CONTRACT_REQUESTS.md` — frontend requests to the Python research backend.
+- `docs/INTEGRATION_STATUS.md` — fixtures ↔ live API convergence status.
+- `docs/IMPROVEMENT_BACKLOG.md` — known gaps and their priority.
 
-1. Replace demo data in `data.js` with a real sports feed.
-2. Add a small API layer when a runtime and package manager are available.
-3. Introduce persistence for saved teams or favorite leagues.
+## Legacy
+
+`index.html`, `app.js`, `data.js`, `styles.css` and `serve.ps1` are a retired zero-dependency
+prototype. They are not part of the Next.js app and should not be edited.
