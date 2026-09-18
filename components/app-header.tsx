@@ -99,7 +99,7 @@ export function AppHeader() {
             aria-hidden
             sx={{
               background: `linear-gradient(135deg, ${alpha("#7dc4ff", 0.95)}, ${alpha("#3dd68c", 0.75)})`,
-              borderRadius: 2.5,
+              borderRadius: "10px",
               color: "#06101d",
               display: "grid",
               flexShrink: 0,

@@ -20,7 +20,7 @@ export default async function ResearchHistoryPage() {
       }}
     >
       <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
-        <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+        <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
           <Typography color="text.secondary" variant="overline">
             Opportunity lifecycle
           </Typography>

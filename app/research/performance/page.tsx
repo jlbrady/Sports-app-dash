@@ -58,7 +58,7 @@ export default async function ResearchPerformancePage() {
         <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
           <PerformanceChart points={view.series} />
 
-          <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+          <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
             <Typography color="text.secondary" variant="overline">
               Reporting window
             </Typography>

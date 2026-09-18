@@ -26,7 +26,7 @@ export function DataSourcePanel({
   const host = baseUrl ? safeHost(baseUrl) : null;
 
   return (
-    <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+    <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
       <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
         <Chip
           color={fixturesOnly ? "warning" : "primary"}
@@ -92,7 +92,7 @@ export function DataSourcePanel({
         sx={{
           backgroundColor: alpha("#7dc4ff", 0.08),
           border: `1px solid ${alpha("#7dc4ff", 0.18)}`,
-          borderRadius: 3,
+          borderRadius: "12px",
           lineHeight: 1.6,
           mt: 1.75,
           p: 1.25

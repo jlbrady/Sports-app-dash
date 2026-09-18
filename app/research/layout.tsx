@@ -14,7 +14,7 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
   return (
     <Box component="main" id="main-content" sx={{ px: { xs: 2, md: 3 }, py: { xs: 3, md: 4 } }}>
       <Box sx={{ display: "grid", gap: 3, marginInline: "auto", maxWidth: 1600 }}>
-        <Paper sx={{ borderRadius: 7, overflow: "hidden", p: { xs: 2.5, md: 3.5 }, position: "relative" }}>
+        <Paper sx={{ borderRadius: "28px", overflow: "hidden", p: { xs: 2.5, md: 3.5 }, position: "relative" }}>
           <Box
             sx={{
               background:

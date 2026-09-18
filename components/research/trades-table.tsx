@@ -37,7 +37,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
     .reduce((total, trade) => total + Number(trade.stakeLabel.replace(/[^0-9.]/g, "") || 0), 0);
 
   return (
-    <Paper sx={{ borderRadius: 5, overflow: "hidden" }}>
+    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
       <Stack
         direction={{ xs: "column", lg: "row" }}
         gap={2}

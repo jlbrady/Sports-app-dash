@@ -129,7 +129,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
       <Box sx={{ display: "grid", gap: 3, marginInline: "auto", maxWidth: 1600 }}>
         <Paper
           sx={{
-            borderRadius: 7,
+            borderRadius: "28px",
             overflow: "hidden",
             p: { xs: 2.5, md: 3.5 },
             position: "relative"
@@ -200,7 +200,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 aria-live="polite"
                 sx={{
                   backgroundColor: alpha("#07111f", 0.64),
-                  borderRadius: 4,
+                  borderRadius: "16px",
                   minWidth: { xs: 0, xl: 280 },
                   p: 1.75
                 }}
@@ -262,7 +262,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           </Box>
         </Paper>
 
-        <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+        <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
           <Stack
             direction={{ xs: "column", lg: "row" }}
             gap={2}
@@ -362,7 +362,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Paper
                 sx={{
                   backgroundColor: alpha("#07111f", 0.7),
-                  borderRadius: 5,
+                  borderRadius: "20px",
                   gridColumn: { md: "1 / -1" },
                   p: 3,
                   textAlign: "center"
@@ -398,7 +398,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           </Box>
 
           <Stack spacing={2.5}>
-            <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Attention queue
               </Typography>
@@ -443,7 +443,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               </Stack>
             </Paper>
 
-            <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Source ladder
               </Typography>
@@ -469,7 +469,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
 
             <SourceHealthPanel health={data.sourceHealth ?? []} />
 
-            <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Operator notes
               </Typography>
@@ -507,7 +507,7 @@ function SummaryPanel({
     <Paper
       sx={{
         backgroundColor: alpha("#07111f", 0.68),
-        borderRadius: 4,
+        borderRadius: "16px",
         p: 2
       }}
       variant="outlined"
@@ -539,7 +539,7 @@ function SourceRule({
     <Paper
       sx={{
         backgroundColor: alpha("#07111f", 0.6),
-        borderRadius: 4,
+        borderRadius: "16px",
         p: 1.6
       }}
       variant="outlined"

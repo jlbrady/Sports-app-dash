@@ -15,7 +15,7 @@ const PADDING = { top: 24, right: 28, bottom: 44, left: 72 };
 export function PerformanceChart({ points }: { points: PerformancePointView[] }) {
   if (points.length === 0) {
     return (
-      <Paper sx={{ borderRadius: 5, p: 3 }}>
+      <Paper sx={{ borderRadius: "20px", p: 3 }}>
         <Typography variant="h6">Simulated P&amp;L series</Typography>
         <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
           The backend has not returned any performance buckets yet.
@@ -44,7 +44,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
   const stroke = positive ? "#3dd68c" : "#ff6b7a";
 
   return (
-    <Paper sx={{ borderRadius: 5, p: 2.5 }}>
+    <Paper sx={{ borderRadius: "20px", p: 2.5 }}>
       <Typography color="text.secondary" variant="overline">
         Performance
       </Typography>

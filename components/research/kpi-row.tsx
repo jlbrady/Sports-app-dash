@@ -33,7 +33,7 @@ export function KpiRow({ items }: { items: Kpi[] }) {
       {items.map((item) => (
         <Paper
           key={item.label}
-          sx={{ backgroundColor: alpha("#07111f", 0.68), borderRadius: 4, p: 2 }}
+          sx={{ backgroundColor: alpha("#07111f", 0.68), borderRadius: "16px", p: 2 }}
           variant="outlined"
         >
           <Stack alignItems="center" direction="row" justifyContent="space-between">

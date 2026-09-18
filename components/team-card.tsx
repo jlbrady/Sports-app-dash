@@ -68,7 +68,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
   return (
     <Paper
       sx={{
-        borderRadius: 6,
+        borderRadius: "24px",
         display: "grid",
         gap: 2,
         overflow: "hidden",
@@ -95,7 +95,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
             sx={{
               bgcolor: alpha(teamConfig.accentColor, 0.12),
               border: `1px solid ${alpha(teamConfig.accentColor, 0.22)}`,
-              borderRadius: 3,
+              borderRadius: "12px",
               height: 52,
               p: 1,
               width: 52
@@ -154,7 +154,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
       >
         <Paper
           sx={{
-            borderRadius: 4,
+            borderRadius: "16px",
             p: 2,
             backgroundColor: alpha("#07111f", 0.7)
           }}
@@ -172,7 +172,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
 
         <Paper
           sx={{
-            borderRadius: 4,
+            borderRadius: "16px",
             display: "grid",
             gap: 1.5,
             p: 2,
@@ -336,7 +336,7 @@ function SeasonContextPanel({
   }
 
   return (
-    <Paper sx={{ backgroundColor: alpha("#07111f", 0.7), borderRadius: 4, p: 2 }} variant="outlined">
+    <Paper sx={{ backgroundColor: alpha("#07111f", 0.7), borderRadius: "16px", p: 2 }} variant="outlined">
       <Typography color="text.secondary" variant="overline">
         Season context
       </Typography>

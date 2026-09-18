@@ -80,7 +80,7 @@ export function OpportunitiesTable({
   };
 
   return (
-    <Paper sx={{ borderRadius: 5, overflow: "hidden" }}>
+    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
       <Stack
         direction={{ xs: "column", lg: "row" }}
         gap={2}

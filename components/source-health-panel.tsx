@@ -33,7 +33,7 @@ export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
   const degraded = health.filter((source) => source.status !== "ok").length;
 
   return (
-    <Paper sx={{ borderRadius: 5, p: 2.25 }}>
+    <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
       <Typography color="text.secondary" variant="overline">
         Provider health
       </Typography>
