@@ -40,8 +40,9 @@ each upstream's status/parsed counts.
 
 **Research Lab (`/research`)** — the frontend for the separate Python sports-market research
 project: active +EV opportunities, historical opportunities with observation timelines, demo/paper
-trades, and simulated performance. It currently runs on deterministic synthetic fixtures behind a
-server-side adapter; see `docs/EV_API_INTEGRATION.md`,
+trades, and simulated performance. It runs on deterministic synthetic fixtures by default and can
+switch to the v1 Python API with `RESEARCH_API_BASE_URL`; the live local path, including the
+server-side observation-history proxy, was verified on 2026-09-18. See `docs/EV_API_INTEGRATION.md`,
 `docs/INTEGRATION_STATUS.md`, `docs/API_CONTRACT_REQUESTS.md`.
 
 There is no user account, no database, no persistence and no write path anywhere in this repo. It
@@ -72,6 +73,7 @@ Routes (all server-rendered on demand):
 | --- | --- |
 | `/` | `app/page.tsx` → `getDashboardPayload()` → `DashboardShell` |
 | `/api/dashboard` | `app/api/dashboard/route.ts` (GET, `?force=1` bypasses the cache) |
+| `/api/research/opportunities/[opportunity_id]/observations` | server-side proxy to the Python observation-history endpoint |
 | `/research` | active opportunities (`app/research/page.tsx`) |
 | `/research/history` | historical opportunities + observation timelines |
 | `/research/trades` | demo/paper trades |
@@ -295,8 +297,8 @@ Verified 2026-09-18 on Node 24.15.0 / npm 11.12.1:
 | Command | Status | Notes |
 | --- | --- | --- |
 | `npx tsc --noEmit` | ✅ clean | `tests/` is excluded from `tsconfig.json` |
-| `npm test` (`vitest run`) | ✅ 61 passed, 3 skipped | 13 files; the 3 skipped are network-dependent (opt in with `ESPN_LIVE=1`) |
-| `npm run build` | ✅ | `/`, `/api/dashboard`, `/research`, `/research/history`, `/research/trades`, `/research/performance` |
+| `npm test` (`vitest run`) | ✅ 64 passed, 3 skipped | 13 files; the 3 skipped are network-dependent (opt in with `ESPN_LIVE=1`) |
+| `npm run build` | ✅ | `/`, `/api/dashboard`, `/research`, `/research/history`, `/research/trades`, `/research/performance`, observation proxy |
 | `npm run start` + browser | ✅ | Board + all research routes render; no console errors; no horizontal overflow at 420px |
 | lint | ❌ not available | No ESLint config or `lint` script (backlog B-5) |
 | CI | ❌ none | No `.github/` workflows |
@@ -387,9 +389,9 @@ Never re-derive quantitative values in JavaScript, and never call the Python API
 3. **The NCAA source is dead.** `sources/ncaa.ts` finds no embedded JSON endpoint, so it parses 0
    records. Michigan basketball/hockey are covered by ESPN + MGoBlue; the source itself needs a
    rewrite or retirement (backlog B-1).
-4. **Research integration is unverified against the real backend.** The API does not exist yet; the
-   seam is proven with fixtures and a stub HTTP server (`tests/research-service.test.ts`), not with
-   the Python service.
+4. **Research production integration is unverified.** The v1 Python API works locally and the
+   frontend was browser-verified against it on 2026-09-18, but the API is not hosted and Vercel has
+   no `RESEARCH_API_BASE_URL`, so production still runs the labelled synthetic fixtures.
 
 **Medium impact**
 

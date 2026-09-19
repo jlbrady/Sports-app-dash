@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   fixturePerformanceSeries,
   fixturePerformanceSummary,
+  fixtureOpportunityObservations,
   fixtureTrades
 } from "@/lib/research/fixtures";
 
@@ -71,6 +72,16 @@ describe("research fixtures are internally consistent", () => {
       if (trade.closed_at) {
         expect(trade.closed_at.endsWith("Z")).toBe(true);
       }
+    }
+  });
+
+  it("keeps the observation timeline explicitly synthetic", () => {
+    expect(fixtureOpportunityObservations.length).toBeGreaterThan(1);
+
+    for (const observation of fixtureOpportunityObservations) {
+      expect(observation.data_environment).toBe("synthetic");
+      expect(observation.observed_at.endsWith("Z")).toBe(true);
+      expect(observation.opportunity_id).not.toBeNull();
     }
   });
 });

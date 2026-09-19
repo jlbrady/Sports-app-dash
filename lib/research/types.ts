@@ -73,7 +73,7 @@ export interface OpportunityDto {
   market_id?: string;
   selection: string;
   /** Backend-computed display label (participant name or "Over 48.5"). */
-  selection_label?: string;
+  selection_label?: string | null;
   model_id: string;
   model_version: string;
   first_detected_at: string;
@@ -92,7 +92,7 @@ export interface OpportunityDto {
   market?: MarketDto;
   /** Contract request R-2: latest observation on active rows. */
   latest_observation?: ObservationDto | null;
-  /** Only returned by the detail endpoint. */
+  /** Optional UI enrichment; v1 list/detail responses do not embed history. */
   observations?: ObservationDto[];
 }
 
@@ -121,15 +121,15 @@ export interface DemoTradeDto {
   return_fraction: number | null;
   is_simulated: boolean;
   data_environment: DataEnvironment;
-  event?: EventDto;
-  market?: MarketDto;
+  event?: EventDto | null;
+  market?: MarketDto | null;
 }
 
 export interface PerformanceSummaryDto {
   strategy_id?: string | null;
-  environment?: DataEnvironment;
-  since: string;
-  until: string;
+  environment?: "live" | "synthetic" | "all";
+  since: string | null;
+  until: string | null;
   total_trades: number;
   open_trades: number;
   closed_trades: number;

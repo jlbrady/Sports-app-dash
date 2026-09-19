@@ -4,6 +4,7 @@ import {
 } from "@/lib/research/client";
 import {
   fixtureHealth,
+  fixtureOpportunityObservations,
   fixtureOpportunities,
   fixturePerformanceSeries,
   fixturePerformanceSummary,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/research/fixtures";
 import type {
   HealthDto,
+  ObservationDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
@@ -109,6 +111,20 @@ export async function getOpportunityDetail(opportunityId: string): Promise<Resea
   const fixture = fixtureOpportunities.find((item) => item.opportunity_id === opportunityId) ?? null;
 
   return load("Opportunity detail", fixture, (client) => client.getOpportunity(opportunityId));
+}
+
+export async function getOpportunityObservations(
+  opportunityId: string
+): Promise<ResearchResult<ObservationDto[]>> {
+  const fixture = fixtureOpportunityObservations.filter(
+    (observation) => observation.opportunity_id === opportunityId
+  );
+
+  return load("Observation history", fixture, (client) =>
+    client
+      .getOpportunityObservations(opportunityId, { limit: 200 })
+      .then((envelope) => envelope.items)
+  );
 }
 
 export async function getDemoTrades(): Promise<ResearchResult<DemoTradeDto[]>> {

@@ -18,7 +18,7 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
           <Box
             sx={{
               background:
-                "radial-gradient(circle at 12% 0%, rgba(125, 196, 255, 0.18), transparent 44%), radial-gradient(circle at 100% 10%, rgba(61, 214, 140, 0.12), transparent 30%)",
+                "radial-gradient(circle at 12% 0%, rgba(106, 158, 232, 0.12), transparent 46%), radial-gradient(circle at 100% 10%, rgba(88, 171, 132, 0.09), transparent 32%)",
               inset: 0,
               pointerEvents: "none",
               position: "absolute"

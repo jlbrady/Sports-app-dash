@@ -13,11 +13,11 @@ decision or credential only the owner can supply.
 
 | Piece | Status | Evidence |
 | --- | --- | --- |
-| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); tsc clean, 63 tests, build green |
+| Board (`/`) — nine teams, header/nav, Michigan football, provider health | **MVP-ready** | Live at sillysportsdash.com (Vercel success); current tree: tsc clean, 64 tests, build green |
 | Research UI (`/research` + history/trades/performance) | **MVP-ready** | Live; renders the backend's canonical payloads in fixture mode |
 | Contract alignment (names, units, enums) | **done** | DTOs renamed to `status`, `selection_label`, `best_*`, `realized_net_pnl`, `incremental_net_pnl`, … ; backend conformance gate reports 0 drift |
 | Fixtures ↔ API parity | **done** | `lib/research/fixtures/*.json` are the backend's generated `api/examples/*.json` |
-| Local end-to-end (feeds the real API) | **verified** | Seeded store + uvicorn 127.0.0.1:8123; all four routes rendered real rows; interactions passed with zero console errors |
+| Local end-to-end (feeds the real API) | **verified** | Seeded synthetic store + uvicorn 127.0.0.1:8137; all four research routes rendered API rows, the observation proxy returned the three-row timeline, and browser interactions passed with zero research console errors |
 | API reachable from production | **not done — blocker** | The API only runs locally today |
 | Frontend production env vars | **not done — blocker** | Needs `RESEARCH_API_BASE_URL` (+ optional `RESEARCH_API_ENVIRONMENT`) in Vercel |
 

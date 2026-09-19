@@ -55,7 +55,7 @@ components/research/**      client components (tables, filters, KPIs, chart)
 | Active opportunities | `GET /api/v1/opportunities?status=active&limit=200` | Returns the list envelope |
 | Historical opportunities | `GET /api/v1/opportunities?status=expired,event_started,settled,invalidated` | Same envelope |
 | Opportunity detail | `GET /api/v1/opportunities/{id}?observation_limit=&observation_offset=` | Detail + observations |
-| Observations | `GET /api/v1/opportunities/{id}/observations` | Timeline (contract guarantee requested, R-8) |
+| Observations | `GET /api/v1/opportunities/{id}/observations` | Timeline, loaded by the frontend's server-side proxy when a row expands |
 | Demo trades | `GET /api/v1/trades?limit=200` | Envelope |
 | Performance summary | `GET /api/v1/performance/summary` | Aggregates |
 | Performance series | `GET /api/v1/performance/series?bucket=day` | Array of points (bare array or `{items}` accepted) |
@@ -97,7 +97,7 @@ Tracked in `docs/API_CONTRACT_REQUESTS.md`:
 | R-5 | Health fields: schema version, environment, last ingest per source | Fixture health object |
 | R-6 | Performance summary completeness (counts, window, return) | Fixture summary |
 | R-7 | Whether `selection` is display-ready for non-binary markets | Adapter formats `YES/NO/OVER` heuristically |
-| R-8 | Guarantee that opportunity-scoped observations exclude census rows | Fixture histories are opportunity-scoped |
+| R-8 | Guarantee that opportunity-scoped observations exclude census rows | Backend guarantee accepted; the UI loads the endpoint instead of assuming an embedded history |
 
 None of these are silently invented: each is either supplied by the contract or derived by the
 adapter, and the data-source panel states when the section is on fixtures.
@@ -130,8 +130,9 @@ implements the endpoints above and asserts that the same service getters return 
 
 ## Verified integration (2026-09-18)
 
-Against their seeded API on `127.0.0.1:8123`: opportunities/trades/performance all render real
-rows; the browser probe exercised expand-row, filters and tab navigation with zero console errors
+Against their seeded API on `127.0.0.1:8137`: opportunities/trades/performance all render real
+rows; expanded opportunities load synthetic observation timelines through the frontend proxy; the
+browser probe exercised expand-row, filters and tab navigation with zero research console errors
 and zero failed requests. Canonical field names in use: opportunity `status`, `status_reason`,
 `selection_label`, `observation_count`, `trade_count`, `best_expected_return`,
 `best_probability_edge`, `best_observed_at`, `latest_observation`, `event`, `market`; trade

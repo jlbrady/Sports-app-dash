@@ -2,6 +2,7 @@ import type {
   DemoTradeDto,
   HealthDto,
   ListEnvelope,
+  ObservationDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto
@@ -83,6 +84,10 @@ export interface ResearchClient {
     offset?: number;
   }): Promise<ListEnvelope<OpportunityDto>>;
   getOpportunity(opportunityId: string, params?: { observation_limit?: number; observation_offset?: number }): Promise<OpportunityDto>;
+  getOpportunityObservations(
+    opportunityId: string,
+    params?: { limit?: number; offset?: number }
+  ): Promise<ListEnvelope<ObservationDto>>;
   getTrades(params?: {
     status?: string;
     sport?: string;
@@ -142,6 +147,15 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
       return request<OpportunityDto>(
         `/api/v1/opportunities/${encodeURIComponent(opportunityId)}`,
         params
+      );
+    },
+    async getOpportunityObservations(opportunityId, params = {}) {
+      return parseListEnvelope<ObservationDto>(
+        await request(
+          `/api/v1/opportunities/${encodeURIComponent(opportunityId)}/observations`,
+          params
+        ),
+        `GET /api/v1/opportunities/${opportunityId}/observations`
       );
     },
     async getTrades(params = {}) {

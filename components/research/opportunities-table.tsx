@@ -20,7 +20,7 @@ import {
   Typography
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import {
   defaultOpportunityFilters,
@@ -317,11 +317,65 @@ export function OpportunitiesTable({
 }
 
 function ObservationTimeline({ row }: { row: OpportunityView }) {
+  const [observations, setObservations] = useState(row.observations);
+  const [loading, setLoading] = useState(row.observations.length === 0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (row.observations.length > 0) {
+      setObservations(row.observations);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    setLoading(true);
+    setError(null);
+
+    fetch(
+      `/api/research/opportunities/${encodeURIComponent(row.id)}/observations`,
+      { signal: controller.signal }
+    )
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`observation request returned ${response.status}`);
+        }
+
+        const payload = (await response.json()) as {
+          items?: unknown;
+          error?: string | null;
+        };
+
+        if (!Array.isArray(payload.items)) {
+          throw new Error("observation response is missing its items array");
+        }
+
+        setObservations(payload.items as OpportunityView["observations"]);
+        setError(payload.error ?? null);
+      })
+      .catch((reason) => {
+        if (reason instanceof Error && reason.name === "AbortError") {
+          return;
+        }
+
+        setError(reason instanceof Error ? reason.message : "observation request failed");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [row.id, row.observations]);
+
   return (
     <Box
       sx={{
-        backgroundColor: alpha("#07111f", 0.6),
-        borderTop: `1px solid ${alpha("#d9e4ff", 0.08)}`,
+        backgroundColor: alpha("#3a4a60", 0.04),
+        borderTop: `1px solid ${alpha("#243040", 0.08)}`,
         p: 2
       }}
     >
@@ -331,48 +385,58 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
         <Chip label={row.environment} size="small" variant="outlined" />
       </Stack>
 
-      {row.observations.length === 0 ? (
+      {loading ? (
         <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-          Observation history is requested from
-          {" "}
-          <code>GET /api/v1/opportunities/{"{id}"}/observations</code> and is not present on this
-          record (contract request R-8).
+          Loading observation history…
+        </Typography>
+      ) : observations.length === 0 ? (
+        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+          {error
+            ? `Observation history is unavailable: ${error}.`
+            : "No observations are recorded for this opportunity."}
         </Typography>
       ) : (
-        <Table size="small" sx={{ mt: 1 }}>
-          <TableHead>
-            <TableRow>
-              <TableCell>Observed</TableCell>
-              <TableCell>Source</TableCell>
-              <TableCell align="right">Market price</TableCell>
-              <TableCell align="right">Fair prob.</TableCell>
-              <TableCell align="right">Edge</TableCell>
-              <TableCell align="right">Expected return</TableCell>
-              <TableCell>Quote age</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {row.observations.map((observation) => (
-              <TableRow key={observation.id}>
-                <TableCell>{observation.observedAtEt}</TableCell>
-                <TableCell>{observation.source}</TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {observation.marketPricePercent}
-                </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {observation.fairProbabilityPercent}
-                </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {observation.edgePoints}
-                </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {observation.expectedReturnPercent}
-                </TableCell>
-                <TableCell>{observation.quoteAge}</TableCell>
+        <>
+          {error ? (
+            <Typography color="warning.main" sx={{ mt: 1 }} variant="body2">
+              Live observation history failed ({error}); showing the fallback history.
+            </Typography>
+          ) : null}
+          <Table size="small" sx={{ mt: 1 }}>
+            <TableHead>
+              <TableRow>
+                <TableCell>Observed</TableCell>
+                <TableCell>Source</TableCell>
+                <TableCell align="right">Market price</TableCell>
+                <TableCell align="right">Fair prob.</TableCell>
+                <TableCell align="right">Edge</TableCell>
+                <TableCell align="right">Expected return</TableCell>
+                <TableCell>Quote age</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {observations.map((observation) => (
+                <TableRow key={observation.id}>
+                  <TableCell>{observation.observedAtEt}</TableCell>
+                  <TableCell>{observation.source}</TableCell>
+                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                    {observation.marketPricePercent}
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                    {observation.fairProbabilityPercent}
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                    {observation.edgePoints}
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                    {observation.expectedReturnPercent}
+                  </TableCell>
+                  <TableCell>{observation.quoteAge}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
     </Box>
   );

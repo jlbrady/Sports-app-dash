@@ -74,7 +74,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
         overflow: "hidden",
         p: 2.5,
         position: "relative",
-        background: `linear-gradient(180deg, ${alpha(teamConfig.primaryColor, 0.4)} 0%, ${alpha("#08111f", 0.96)} 62%, ${alpha("#050b14", 0.98)} 100%)`
+        background: `linear-gradient(180deg, ${alpha(teamConfig.primaryColor, 0.12)} 0%, #ffffff 44%, #ffffff 100%)`
       }}
     >
       <Box
@@ -156,7 +156,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
           sx={{
             borderRadius: "16px",
             p: 2,
-            backgroundColor: alpha("#07111f", 0.7)
+            backgroundColor: alpha("#3a4a60", 0.04)
           }}
         >
           <Typography color="text.secondary" variant="overline">
@@ -176,7 +176,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
             display: "grid",
             gap: 1.5,
             p: 2,
-            backgroundColor: alpha("#06101d", 0.88)
+            backgroundColor: alpha("#3a4a60", 0.05)
           }}
         >
           <Stack alignItems="center" direction="row" justifyContent="space-between">
@@ -336,7 +336,7 @@ function SeasonContextPanel({
   }
 
   return (
-    <Paper sx={{ backgroundColor: alpha("#07111f", 0.7), borderRadius: "16px", p: 2 }} variant="outlined">
+    <Paper sx={{ backgroundColor: alpha("#3a4a60", 0.04), borderRadius: "16px", p: 2 }} variant="outlined">
       <Typography color="text.secondary" variant="overline">
         Season context
       </Typography>
@@ -399,28 +399,28 @@ function formatResultDate(date: string) {
 function getStateTone(team: DashboardTeam) {
   if (team.state === "live") {
     return {
-      contrast: "#dfffee",
-      main: "#3dd68c"
+      contrast: "#2f6b50",
+      main: "#58ab84"
     };
   }
 
   if (team.state === "upcoming") {
     return {
-      contrast: "#fff1dc",
-      main: "#ffb454"
+      contrast: "#8a5a1a",
+      main: "#dda45c"
     };
   }
 
   if (team.state === "source-error") {
     return {
-      contrast: "#ffe4e8",
-      main: "#ff6b7a"
+      contrast: "#8c3a44",
+      main: "#d98a94"
     };
   }
 
   return {
-    contrast: "#dbe7ff",
-    main: "#7296d1"
+    contrast: "#42597a",
+    main: "#8296b5"
   };
 }
 

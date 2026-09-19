@@ -41,7 +41,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
   const zeroY = y(0);
   const finalValue = values[values.length - 1];
   const positive = finalValue >= 0;
-  const stroke = positive ? "#3dd68c" : "#ff6b7a";
+  const stroke = positive ? "#58ab84" : "#d98a94";
 
   return (
     <Paper sx={{ borderRadius: "20px", p: 2.5 }}>
@@ -66,7 +66,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         >
           <line
-            stroke={alpha("#d9e4ff", 0.18)}
+            stroke={alpha("#243040", 0.18)}
             strokeDasharray="4 6"
             x1={PADDING.left}
             x2={WIDTH - PADDING.right}
@@ -76,14 +76,14 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
           {[maxValue, minValue].map((value) => (
             <g key={value}>
               <line
-                stroke={alpha("#d9e4ff", 0.08)}
+                stroke={alpha("#243040", 0.08)}
                 x1={PADDING.left}
                 x2={WIDTH - PADDING.right}
                 y1={y(value)}
                 y2={y(value)}
               />
               <text
-                fill={alpha("#f4f7ff", 0.6)}
+                fill={alpha("#232c38", 0.6)}
                 fontFamily="var(--font-mono)"
                 fontSize="11"
                 textAnchor="end"
@@ -107,7 +107,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
               </circle>
               {index === 0 || index === points.length - 1 || index === Math.floor((points.length - 1) / 2) ? (
                 <text
-                  fill={alpha("#f4f7ff", 0.6)}
+                  fill={alpha("#232c38", 0.6)}
                   fontFamily="var(--font-mono)"
                   fontSize="11"
                   textAnchor="middle"

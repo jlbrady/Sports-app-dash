@@ -5,33 +5,33 @@ import { alpha, createTheme } from "@mui/material/styles";
 const theme = createTheme({
   cssVariables: true,
   palette: {
-    mode: "dark",
+    mode: "light",
     primary: {
-      main: "#7dc4ff"
+      main: "#6a9ee8"
     },
     secondary: {
-      main: "#ffb454"
+      main: "#dda45c"
     },
     success: {
-      main: "#3dd68c"
+      main: "#58ab84"
     },
     warning: {
-      main: "#ffb454"
+      main: "#dda45c"
     },
     error: {
-      main: "#ff6b7a"
+      main: "#d98a94"
     },
     info: {
-      main: "#63a4ff"
+      main: "#7aa7e0"
     },
     background: {
-      default: "#050b14",
-      paper: "#0b1424"
+      default: "#f2f5f9",
+      paper: "#ffffff"
     },
-    divider: alpha("#d9e4ff", 0.12),
+    divider: alpha("#243040", 0.1),
     text: {
-      primary: "#f4f7ff",
-      secondary: alpha("#f4f7ff", 0.68)
+      primary: "#232c38",
+      secondary: "#66717f"
     }
   },
   shape: {
@@ -70,7 +70,7 @@ const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         ":root": {
-          colorScheme: "dark"
+          colorScheme: "light"
         },
         "html, body": {
           minHeight: "100%"
@@ -78,18 +78,18 @@ const theme = createTheme({
         body: {
           margin: 0,
           background:
-            "radial-gradient(circle at top left, rgba(61, 118, 255, 0.2), transparent 28%), radial-gradient(circle at top right, rgba(255, 122, 68, 0.12), transparent 22%), linear-gradient(180deg, #050b14 0%, #08111e 48%, #040811 100%)",
-          color: "#f4f7ff"
+            "radial-gradient(circle at 12% 0%, rgba(106, 158, 232, 0.10), transparent 34%), radial-gradient(circle at 92% 4%, rgba(221, 164, 92, 0.07), transparent 28%), linear-gradient(180deg, #f7f9fc 0%, #f1f5fa 52%, #eaeff6 100%)",
+          color: "#232c38"
         },
         "body::before": {
           content: "\"\"",
           position: "fixed",
           inset: 0,
           backgroundImage:
-            "linear-gradient(90deg, transparent 0, transparent calc(100% - 1px), rgba(217, 228, 255, 0.05) 100%), linear-gradient(transparent 0, transparent calc(100% - 1px), rgba(217, 228, 255, 0.05) 100%)",
+            "linear-gradient(90deg, transparent 0, transparent calc(100% - 1px), rgba(36, 48, 64, 0.035) 100%), linear-gradient(transparent 0, transparent calc(100% - 1px), rgba(36, 48, 64, 0.035) 100%)",
           backgroundSize: "120px 120px",
-          maskImage: "linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.16))",
-          opacity: 0.22,
+          maskImage: "linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.05))",
+          opacity: 0.6,
           pointerEvents: "none",
           zIndex: -1
         },
@@ -102,18 +102,18 @@ const theme = createTheme({
           maxWidth: "100%"
         },
         "::selection": {
-          background: alpha("#7dc4ff", 0.26)
+          background: alpha("#6a9ee8", 0.26)
         },
         "*::-webkit-scrollbar": {
           width: "10px",
           height: "10px"
         },
         "*::-webkit-scrollbar-thumb": {
-          background: alpha("#7dc4ff", 0.24),
+          background: alpha("#243040", 0.18),
           borderRadius: "999px"
         },
         "*::-webkit-scrollbar-track": {
-          background: alpha("#d9e4ff", 0.04)
+          background: alpha("#243040", 0.04)
         }
       }
     },
@@ -124,10 +124,10 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: "none",
-          backgroundColor: alpha("#0f1b31", 0.9),
-          border: `1px solid ${alpha("#d9e4ff", 0.1)}`,
-          boxShadow: "0 24px 80px rgba(2, 8, 20, 0.36)",
-          backdropFilter: "blur(18px)"
+          backgroundColor: "#ffffff",
+          border: `1px solid ${alpha("#243040", 0.08)}`,
+          boxShadow: "0 10px 28px rgba(31, 45, 66, 0.07)",
+          backdropFilter: "blur(10px)"
         }
       }
     },
@@ -140,7 +140,7 @@ const theme = createTheme({
           paddingInline: 18
         },
         containedPrimary: {
-          boxShadow: `0 12px 36px ${alpha("#5cb5ff", 0.28)}`
+          boxShadow: `0 8px 18px ${alpha("#6a9ee8", 0.28)}`
         }
       }
     },
@@ -158,23 +158,23 @@ const theme = createTheme({
     MuiToggleButtonGroup: {
       styleOverrides: {
         grouped: {
-          borderColor: alpha("#d9e4ff", 0.1)
+          borderColor: alpha("#243040", 0.1)
         }
       }
     },
     MuiToggleButton: {
       styleOverrides: {
         root: {
-          borderColor: alpha("#d9e4ff", 0.12),
+          borderColor: alpha("#243040", 0.12),
           borderRadius: 999,
-          color: alpha("#f4f7ff", 0.7),
+          color: alpha("#232c38", 0.7),
           paddingInline: 16,
           textTransform: "none",
           "&.Mui-selected": {
-            backgroundColor: "#7dc4ff",
-            color: "#08111f",
+            backgroundColor: "#6a9ee8",
+            color: "#ffffff",
             "&:hover": {
-              backgroundColor: "#96d3ff"
+              backgroundColor: "#84b3ee"
             }
           }
         }
@@ -183,7 +183,7 @@ const theme = createTheme({
     MuiLinearProgress: {
       styleOverrides: {
         root: {
-          backgroundColor: alpha("#d9e4ff", 0.08),
+          backgroundColor: alpha("#243040", 0.08),
           borderRadius: 999,
           height: 8
         }
@@ -192,7 +192,7 @@ const theme = createTheme({
     MuiDivider: {
       styleOverrides: {
         root: {
-          borderColor: alpha("#d9e4ff", 0.08)
+          borderColor: alpha("#243040", 0.08)
         }
       }
     }

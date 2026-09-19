@@ -139,7 +139,7 @@ export function formatLiquidity(value: number | null | undefined) {
 }
 
 /** Market label from contract fields: type, strike and period. */
-export function formatMarketLabel(market: MarketDto | undefined) {
+export function formatMarketLabel(market: MarketDto | null | undefined) {
   if (!market) {
     return "market not provided";
   }
@@ -190,7 +190,7 @@ export function formatPeriodLabel(period: string | null | undefined) {
     .join(" ");
 }
 
-export function formatSelectionLabel(selection: string, market?: MarketDto) {
+export function formatSelectionLabel(selection: string, market?: MarketDto | null) {
   const normalized = (selection ?? "").toUpperCase();
 
   if (normalized === "YES" || normalized === "NO") {
