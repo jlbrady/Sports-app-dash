@@ -71,7 +71,7 @@ node scripts/verify-ui.mjs url http://localhost:3000/research
 There is no lint script.
 
 **CI** (`.github/workflows/ci.yml`) runs `npm ci`, `tsc --noEmit`, `npm test` and `npm run build`
-on Node 22 for every pull request and push to `main`. Merge only when it is green.
+on Node 24 (npm 11, which wrote the lockfile) for every pull request and push to `main`. Merge only when it is green.
 
 ## Deploy
 
