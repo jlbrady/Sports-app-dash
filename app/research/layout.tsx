@@ -27,7 +27,7 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
           <Stack spacing={1.5} sx={{ position: "relative" }}>
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
               <Chip color="primary" label="Quantitative research" />
-              <Chip icon={<span aria-hidden>◎</span>} label="Read-only" variant="outlined" />
+              <Chip label="◎ Read-only" variant="outlined" />
               <Chip label="Paper trades only" variant="outlined" />
             </Stack>
             <Typography color="text.secondary" variant="overline">

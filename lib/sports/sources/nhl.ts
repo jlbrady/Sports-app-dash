@@ -124,13 +124,17 @@ function toNhlCandidate(
   } satisfies SourceCandidate;
 }
 
-function mapNhlState(gameState?: string) {
-  if (["LIVE", "CRIT", "OFF"].includes(gameState ?? "")) {
+export function mapNhlState(gameState?: string) {
+  if (["LIVE", "CRIT"].includes(gameState ?? "")) {
     return "live" as const;
   }
 
   if (["FUT", "PRE"].includes(gameState ?? "")) {
     return "upcoming" as const;
+  }
+
+  if (gameState === "OFF") {
+    return "final" as const;
   }
 
   return null;
