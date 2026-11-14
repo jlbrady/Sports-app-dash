@@ -89,9 +89,7 @@ export default async function ResearchPerformancePage() {
               </Typography>
             </Stack>
             <Typography color="text.secondary" sx={{ lineHeight: 1.7, mt: 1.25 }} variant="body2">
-              P&amp;L, return and settlement values are computed by the Python backend. The dashboard
-              sorts and formats them only — it never re-derives trade maths. Realized paper results
-              are shown separately from estimates, and a winning sample does not validate an edge.
+              Backend-computed paper results. Estimated entry EV is excluded from realized P&amp;L.
             </Typography>
           </Paper>
         </Box>

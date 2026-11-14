@@ -7,6 +7,7 @@ import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { ResearchAutoRefresh } from "@/components/research/research-auto-refresh";
 
 interface NavItem {
   href: string;
@@ -24,8 +25,8 @@ const navItems: NavItem[] = [
   },
   {
     href: "/research",
-    label: "Research Lab",
-    hint: "Markets and paper trades",
+    label: "Research",
+    hint: "Opportunities and paper trades",
     icon: <ScienceRoundedIcon fontSize="small" />
   }
 ];
@@ -42,17 +43,19 @@ export function AppHeader() {
   const pathname = usePathname() ?? "/";
 
   return (
-    <Box
-      component="header"
-      sx={{
-        backdropFilter: "blur(18px)",
-        backgroundColor: alpha("#ffffff", 0.86),
-        borderBottom: `1px solid ${alpha("#243040", 0.1)}`,
-        position: "sticky",
-        top: 0,
-        zIndex: (theme) => theme.zIndex.appBar
-      }}
-    >
+    <>
+      <ResearchAutoRefresh enabled={pathname.startsWith("/research")} />
+      <Box
+        component="header"
+        sx={{
+          backdropFilter: "blur(18px)",
+          backgroundColor: alpha("#ffffff", 0.86),
+          borderBottom: `1px solid ${alpha("#243040", 0.1)}`,
+          position: "sticky",
+          top: 0,
+          zIndex: (theme) => theme.zIndex.appBar
+        }}
+      >
       <Box
         component="a"
         href="#main-content"
@@ -82,7 +85,14 @@ export function AppHeader() {
         direction="row"
         gap={2}
         justifyContent="space-between"
-        sx={{ marginInline: "auto", maxWidth: 1600, px: { xs: 2, md: 3 }, py: 1.25 }}
+        sx={{
+          boxSizing: "border-box",
+          marginInline: "auto",
+          maxWidth: pathname.startsWith("/research") ? 1440 : 1600,
+          px: { xs: 2, md: 3 },
+          py: 1.25,
+          width: "100%"
+        }}
       >
         <Box
           component={Link}
@@ -178,6 +188,7 @@ export function AppHeader() {
           })}
         </Box>
       </Stack>
-    </Box>
+      </Box>
+    </>
   );
 }

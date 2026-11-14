@@ -6,6 +6,7 @@ import {
   Stack,
   Table,
   TableBody,
+  TableContainer,
   TableCell,
   TableHead,
   TableRow,
@@ -24,7 +25,7 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
     view.statusTone === "negative" ? "error" : view.statusTone === "positive" ? "success" : "default";
 
   return (
-    <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+    <Paper sx={{ minWidth: 0, borderRadius: 2, p: { xs: 1, sm: 2.25 }, boxShadow: "none" }}>
       <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1 }}>
         <Typography variant="h6">Research system</Typography>
         <Chip color={chipColor} label={view.statusLabel} size="small" />
@@ -48,7 +49,7 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
       <Divider sx={{ my: 1.75 }} />
 
       <Typography variant="subtitle2">Budget this window</Typography>
-      <Table size="small" sx={{ mt: 0.5 }}>
+      <TableContainer sx={{ overflowX: "auto" }}><Table size="small" sx={{ mt: 0.5 }}>
         <TableHead>
           <TableRow>
             <TableCell>Provider</TableCell>
@@ -74,7 +75,7 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
             </TableRow>
           ) : null}
         </TableBody>
-      </Table>
+      </Table></TableContainer>
       <Stack spacing={0.5} sx={{ mt: 1 }}>
         <Field label="Window resets" value={view.budgetWindowLabel} />
         <Field label="Windows rolled" value={view.budgetRolloversLabel} />
@@ -86,7 +87,7 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
       <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="caption">
         {view.coverageGeneratedAtLabel}
       </Typography>
-      <Table size="small" sx={{ mt: 0.75 }}>
+      <TableContainer sx={{ overflowX: "auto" }}><Table size="small" sx={{ mt: 0.75 }}>
         <TableHead>
           <TableRow>
             <TableCell>League</TableCell>
@@ -130,7 +131,7 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
             </TableRow>
           ) : null}
         </TableBody>
-      </Table>
+      </Table></TableContainer>
       {view.unsupportedCoverage.length > 0 ? (
         <Stack spacing={0.4} sx={{ mt: 1 }}>
           {view.unsupportedCoverage.map((item) => (
@@ -182,7 +183,6 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
     </Paper>
   );
 }
-
 function Field({
   label,
   value,
@@ -193,7 +193,7 @@ function Field({
   tone?: "positive" | "negative" | "neutral";
 }) {
   return (
-    <Stack direction="row" sx={{ gap: 2, justifyContent: "space-between" }}>
+    <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, justifyContent: "space-between", overflowWrap: "anywhere" }}>
       <Typography color="text.secondary" variant="body2">
         {label}
       </Typography>
