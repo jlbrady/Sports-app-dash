@@ -105,7 +105,12 @@ export function OpportunitiesTable({
           </Typography>
         </Box>
 
-        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} useFlexGap sx={{ flexWrap: "wrap", "& > *": { flex: "1 1 150px" } }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          gap={1.5}
+          useFlexGap
+          sx={{ alignItems: { xs: "stretch", sm: "center" }, flexWrap: "wrap" }}
+        >
           <TextField
             label="Sport"
             onChange={(event) =>
@@ -113,7 +118,7 @@ export function OpportunitiesTable({
             }
             select
             size="small"
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
             value={filters.sport}
           >
             <MenuItem value="ALL">All sports</MenuItem>
@@ -130,7 +135,7 @@ export function OpportunitiesTable({
             }
             select
             size="small"
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
             value={filters.league}
           >
             <MenuItem value="ALL">All leagues</MenuItem>
@@ -156,7 +161,7 @@ export function OpportunitiesTable({
             }
             select
             size="small"
-            sx={{ minWidth: 180 }}
+            sx={{ minWidth: { xs: 0, sm: 180 }, width: { xs: "100%", sm: "auto" } }}
             value={
               filters.minExpectedReturn === null
                 ? "any"
@@ -182,7 +187,7 @@ export function OpportunitiesTable({
             }
             select
             size="small"
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
             value={filters.status}
           >
             <MenuItem value="ALL">All statuses</MenuItem>
@@ -195,8 +200,15 @@ export function OpportunitiesTable({
         </Stack>
       </Stack>
 
-      <TableContainer sx={{ maxHeight: 720, overflowX: "auto" }}>
-        <Table size="small" stickyHeader>
+      <TableContainer
+        sx={{
+          maxHeight: 720,
+          maxWidth: "100%",
+          overflowX: "auto",
+          overscrollBehaviorX: "contain"
+        }}
+      >
+        <Table aria-label="Opportunities. Scroll horizontally for all columns." size="small" stickyHeader>
           <TableHead>
             <TableRow>
               <TableCell />

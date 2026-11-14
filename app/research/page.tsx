@@ -6,6 +6,8 @@ import { KpiRow } from "@/components/research/kpi-row";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
 import {
   countPositiveExpectedReturns,
+  formatCurrency,
+  formatSignedPercentFromDecimal,
   toHealthView,
   toMonitoringView,
   toOpportunityView
@@ -16,7 +18,6 @@ import {
   getMonitoring,
   getPerformanceSummary
 } from "@/lib/research/service";
-import { formatCurrency, formatSignedPercentFromDecimal } from "@/lib/research/adapter";
 
 export const dynamic = "force-dynamic";
 
@@ -42,13 +43,13 @@ export default async function ResearchActivePage() {
 
   return (
     <Box sx={{ display: "grid", gap: 3 }}>
-          <DataSourcePanel
-            baseUrl={opportunities.baseUrl}
-            error={opportunities.error}
-            generatedAt={opportunities.generatedAt}
-            health={health.data ? toHealthView(health.data) : null}
-            source={opportunities.source}
-          />
+      <DataSourcePanel
+        baseUrl={opportunities.baseUrl}
+        error={opportunities.error}
+        generatedAt={opportunities.generatedAt}
+        health={health.data ? toHealthView(health.data) : null}
+        source={opportunities.source}
+      />
       <KpiRow
         items={[
           {
@@ -88,7 +89,8 @@ export default async function ResearchActivePage() {
 
       {noPositiveNetEv ? (
         <Alert severity="info" variant="outlined">
-          No positive net-EV opportunity is present. Tracking {views.length} market signals; none currently clear costs.
+          No positive net-EV opportunity is present. Tracking {views.length} market signals; none
+          currently clear costs.
         </Alert>
       ) : null}
 
@@ -102,8 +104,19 @@ export default async function ResearchActivePage() {
       >
         <OpportunitiesTable mode="active" opportunities={views} />
 
-        <Box component="details" sx={{ minWidth: 0, border: 1, borderColor: "divider", borderRadius: 2, p: 2, "& > summary": { cursor: "pointer", fontWeight: 600 }, "&[open] > summary": { mb: 2 } }}>
-          <summary>System status, coverage and request budget</summary>
+        <Box
+          component="details"
+          sx={{
+            border: 1,
+            borderColor: "divider",
+            borderRadius: 2,
+            minWidth: 0,
+            p: 2,
+            "& > summary": { cursor: "pointer", fontWeight: 600 },
+            "&[open] > summary": { mb: 2 }
+          }}
+        >
+          <summary>Technical diagnostics: system, coverage and request budget</summary>
           {monitoring.data ? (
             <MonitoringPanel view={toMonitoringView(monitoring.data)} />
           ) : (
@@ -111,7 +124,6 @@ export default async function ResearchActivePage() {
               {monitoring.error ?? "Operational monitoring is unavailable."}
             </Alert>
           )}
-
         </Box>
       </Box>
     </Box>

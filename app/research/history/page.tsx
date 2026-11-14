@@ -20,17 +20,13 @@ export default async function ResearchHistoryPage() {
       }}
     >
       <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
-        <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
-          <Typography color="text.secondary" variant="overline">
-            Opportunity lifecycle
+        <Paper component="details" sx={{ borderRadius: 2, p: 2 }} variant="outlined">
+          <Typography component="summary" sx={{ cursor: "pointer", fontWeight: 600 }} variant="body2">
+            How completed opportunities are shown
           </Typography>
-          <Typography sx={{ mt: 0.4 }} variant="h6">
-            Why an opportunity stops qualifying
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.7 }} variant="body2">
-            Expired, invalidated, settled and event-started rows keep their observation history.
-            The backend supplies a human-readable `status_reason`; it is shown beside the
-            authoritative status token, and the frontend does not invent a lifecycle explanation.
+          <Typography color="text.secondary" sx={{ lineHeight: 1.7, mt: 1.25 }} variant="body2">
+            Completed signals keep their observation history. The backend supplies the lifecycle
+            reason shown with each row.
           </Typography>
         </Paper>
 

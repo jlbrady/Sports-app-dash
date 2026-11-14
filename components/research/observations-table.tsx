@@ -55,19 +55,21 @@ export function ObservationsTable({
             {rows.length} of {observations.length} observations
           </Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 700 }} variant="body2">
-            This is the complete stored evidence view: diagnostic, rejected, unscored and
-            unattached census observations are shown with the backend&apos;s decision codes.
-            Nothing in this table is a paper trade or a recommendation.
+            Stored observations and rejection evidence. These rows are not recommendations.
           </Typography>
         </Stack>
 
-        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          gap={1.5}
+          sx={{ alignSelf: { lg: "flex-start" }, flexWrap: { sm: "wrap" } }}
+        >
           <TextField
             label="Scope"
             onChange={(event) => setScope(event.target.value as typeof scope)}
             select
             size="small"
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
             value={scope}
           >
             <MenuItem value="ALL">All observations</MenuItem>
@@ -80,7 +82,7 @@ export function ObservationsTable({
             onChange={(event) => setDecision(event.target.value)}
             select
             size="small"
-            sx={{ minWidth: 160 }}
+            sx={{ minWidth: { xs: 0, sm: 160 }, width: { xs: "100%", sm: "auto" } }}
             value={decision}
           >
             <MenuItem value="ALL">All decisions</MenuItem>
@@ -94,7 +96,7 @@ export function ObservationsTable({
             onChange={(event) => setResearchDecision(event.target.value)}
             select
             size="small"
-            sx={{ minWidth: 210 }}
+            sx={{ minWidth: { xs: 0, sm: 210 }, width: { xs: "100%", sm: "auto" } }}
             value={researchDecision}
           >
             <MenuItem value="ALL">All research states</MenuItem>
@@ -105,8 +107,12 @@ export function ObservationsTable({
         </Stack>
       </Stack>
 
-      <TableContainer sx={{ maxHeight: 760 }}>
-        <Table size="small" stickyHeader>
+      <TableContainer sx={{ maxHeight: 760, maxWidth: "100%", overflowX: "auto" }}>
+        <Table
+          aria-label="Observation census. Scroll horizontally for all columns."
+          size="small"
+          stickyHeader
+        >
           <TableHead>
             <TableRow>
               <TableCell>Event</TableCell>
