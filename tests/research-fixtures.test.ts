@@ -85,7 +85,6 @@ describe("research fixtures are internally consistent", () => {
       expect(observation.opportunity_id).not.toBeNull();
     }
   });
-
   it("documents that the fixture timeline covers exactly the canonical example opportunity", () => {
     const opportunityIds = new Set(
       fixtureOpportunityObservations.map((observation) => observation.opportunity_id)
