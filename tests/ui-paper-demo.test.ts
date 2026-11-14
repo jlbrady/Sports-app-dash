@@ -53,6 +53,7 @@ describe("paper demo presentation", () => {
 
     expect(markup).toContain("Paper Trading / Demo");
     expect(markup).toContain("No real-money order is submitted");
+    expect(markup).toContain("Stored data updates every 60 seconds");
   });
 
   it("separates observed entry, assumed fill, estimates and settlement evidence", () => {

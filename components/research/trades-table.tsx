@@ -68,13 +68,15 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
             {rows.length} of {trades.length} trades
           </Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 640 }} variant="body2">
-            Simulated positions only. Entry EV is an estimate made from an observed quote; realized
-            P&amp;L appears only after authoritative settlement. The backend owns stake, fees,
-            payout and P&amp;L.
+            Simulated positions only. Realized P&amp;L appears after settlement.
           </Typography>
         </Stack>
 
-        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          gap={1.5}
+          sx={{ alignSelf: { lg: "flex-start" }, flexWrap: { sm: "wrap" } }}
+        >
           <TextField
             label="Sport"
             onChange={(event) => {
@@ -83,7 +85,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
             }}
             select
             size="small"
-            sx={{ minWidth: 150 }}
+            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
             value={sport}
           >
             <MenuItem value="ALL">All sports</MenuItem>
@@ -99,7 +101,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
             onChange={(event) => setLeague(event.target.value)}
             select
             size="small"
-            sx={{ minWidth: 140 }}
+            sx={{ minWidth: { xs: 0, sm: 140 }, width: { xs: "100%", sm: "auto" } }}
             value={league}
           >
             <MenuItem value="ALL">All leagues</MenuItem>
@@ -115,7 +117,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
             onChange={(event) => setStatus(event.target.value as DemoTradeStatus | "ALL")}
             select
             size="small"
-            sx={{ minWidth: 160 }}
+            sx={{ minWidth: { xs: 0, sm: 160 }, width: { xs: "100%", sm: "auto" } }}
             value={status}
           >
             <MenuItem value="ALL">All statuses</MenuItem>
@@ -132,7 +134,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
             onChange={(event) => setDirection(event.target.value as "asc" | "desc")}
             select
             size="small"
-            sx={{ minWidth: 170 }}
+            sx={{ minWidth: { xs: 0, sm: 170 }, width: { xs: "100%", sm: "auto" } }}
             value={direction}
           >
             <MenuItem value="desc">Newest first</MenuItem>
@@ -147,8 +149,8 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
         No real money, venue orders or wagering.
       </Alert>
 
-      <TableContainer sx={{ maxHeight: 720 }}>
-        <Table size="small" stickyHeader>
+      <TableContainer sx={{ maxHeight: 720, maxWidth: "100%", overflowX: "auto" }}>
+        <Table aria-label="Paper trades. Scroll horizontally for all columns." size="small" stickyHeader>
           <TableHead>
             <TableRow>
               <TableCell>Trade</TableCell>
