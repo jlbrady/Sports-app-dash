@@ -42,27 +42,34 @@ export default async function ResearchActivePage() {
 
   return (
     <Box sx={{ display: "grid", gap: 3 }}>
+          <DataSourcePanel
+            baseUrl={opportunities.baseUrl}
+            error={opportunities.error}
+            generatedAt={opportunities.generatedAt}
+            health={health.data ? toHealthView(health.data) : null}
+            source={opportunities.source}
+          />
       <KpiRow
         items={[
           {
-            label: "Active raw-edge rows",
+            label: "Markets tracked",
             value: String(views.length),
             detail:
-              "Rows the backend still marks active; raw edge can remain positive while net EV is negative after costs."
+              "Active market signals, including those below trading thresholds."
           },
           {
             label: "Positive net EV",
             value: String(positiveNetEvCount),
             detail:
               positiveNetEvCount > 0
-                ? "Rows with positive expected return after fees and allowances."
-                : "No active row clears costs with positive expected value.",
+                ? "Positive expected value after costs."
+                : "No positive expected value after costs.",
             tone: positiveNetEvCount > 0 ? "positive" : "warning"
           },
           {
             label: "Average expected return",
             value: formatSignedPercentFromDecimal(averageExpectedReturn),
-            detail: "Mean backend EV across the listed opportunities (net per $1 payout).",
+            detail: "Average net EV per $1 payout.",
             tone: (averageExpectedReturn ?? 0) >= 0 ? "positive" : "negative"
           },
           {
@@ -74,16 +81,14 @@ export default async function ResearchActivePage() {
           {
             label: "Open paper trades",
             value: String(summary.open_trades),
-            detail: "Demo trades awaiting settlement; no real money is at risk."
+            detail: "Simulated positions awaiting settlement."
           }
         ]}
       />
 
       {noPositiveNetEv ? (
         <Alert severity="info" variant="outlined">
-          Paper Trading / Demo: no positive net-EV opportunity is present. {views.length} active raw-edge row
-          {views.length === 1 ? "" : "s"} remain visible so the cost-negative result is explicit
-          rather than looking like an empty or broken page.
+          No positive net-EV opportunity is present. Tracking {views.length} market signals; none currently clear costs.
         </Alert>
       ) : null}
 
@@ -91,12 +96,14 @@ export default async function ResearchActivePage() {
         sx={{
           display: "grid",
           gap: 3,
-          gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
+          gridTemplateColumns: "minmax(0, 1fr)",
+          minWidth: 0
         }}
       >
         <OpportunitiesTable mode="active" opportunities={views} />
 
-        <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
+        <Box component="details" sx={{ minWidth: 0, border: 1, borderColor: "divider", borderRadius: 2, p: 2, "& > summary": { cursor: "pointer", fontWeight: 600 }, "&[open] > summary": { mb: 2 } }}>
+          <summary>System status, coverage and request budget</summary>
           {monitoring.data ? (
             <MonitoringPanel view={toMonitoringView(monitoring.data)} />
           ) : (
@@ -104,15 +111,10 @@ export default async function ResearchActivePage() {
               {monitoring.error ?? "Operational monitoring is unavailable."}
             </Alert>
           )}
-          <DataSourcePanel
-            baseUrl={opportunities.baseUrl}
-            error={opportunities.error}
-            generatedAt={opportunities.generatedAt}
-            health={health.data ? toHealthView(health.data) : null}
-            source={opportunities.source}
-          />
+
         </Box>
       </Box>
     </Box>
   );
 }
+

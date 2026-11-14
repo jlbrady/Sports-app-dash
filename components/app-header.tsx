@@ -82,7 +82,7 @@ export function AppHeader() {
         direction="row"
         gap={2}
         justifyContent="space-between"
-        sx={{ marginInline: "auto", maxWidth: 1600, px: { xs: 2, md: 3 }, py: 1.25 }}
+        sx={{ marginInline: "auto", width: "100%", maxWidth: pathname.startsWith("/research") ? 1440 : 1600, px: { xs: 2, md: 3 }, py: 1.25 }}
       >
         <Box
           component={Link}
@@ -181,3 +181,4 @@ export function AppHeader() {
     </Box>
   );
 }
+

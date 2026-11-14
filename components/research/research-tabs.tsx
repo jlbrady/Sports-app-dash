@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const tabs = [
-  { href: "/research", label: "Active opportunities" },
-  { href: "/research/history", label: "History" },
-  { href: "/research/observations", label: "Observations" },
+  { href: "/research", label: "Opportunities" },
   { href: "/research/trades", label: "Paper trades" },
-  { href: "/research/performance", label: "Performance" }
+  { href: "/research/performance", label: "Results" },
+  { href: "/research/history", label: "History" },
+  { href: "/research/observations", label: "Observations" }
 ];
 
 export function ResearchTabs() {
@@ -35,3 +35,4 @@ export function ResearchTabs() {
     </Box>
   );
 }
+

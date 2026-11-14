@@ -86,9 +86,9 @@ export function OpportunitiesTable({
   };
 
   return (
-    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
+    <Paper sx={{ minWidth: 0, borderRadius: "8px", overflow: "hidden" }}>
       <Stack
-        direction={{ xs: "column", lg: "row" }}
+        direction="column"
         gap={2}
         justifyContent="space-between"
         sx={{ p: 2.25 }}
@@ -101,14 +101,11 @@ export function OpportunitiesTable({
             {rows.length} of {opportunities.length} shown
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
-            Expected return is the backend&apos;s net-per-$1-payout estimate after fees and
-            allowances. A row can show a positive raw edge and still carry a negative expected
-            return once fees, rounding and allowances are applied — that is the backend&apos;s
-            semantics, not a display error, so cost-negative rows are shown by default.
+            Net EV is the estimated return after costs, per $1 payout. Expand a row for details and price history.
           </Typography>
         </Box>
 
-        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+        <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} useFlexGap sx={{ flexWrap: "wrap", "& > *": { flex: "1 1 150px" } }}>
           <TextField
             label="Sport"
             onChange={(event) =>
@@ -198,7 +195,7 @@ export function OpportunitiesTable({
         </Stack>
       </Stack>
 
-      <TableContainer sx={{ maxHeight: 720 }}>
+      <TableContainer sx={{ maxHeight: 720, overflowX: "auto" }}>
         <Table size="small" stickyHeader>
           <TableHead>
             <TableRow>
@@ -284,9 +281,7 @@ export function OpportunitiesTable({
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{row.marketLabel}</Typography>
-                      <Typography color="text.secondary" variant="caption">
-                        {row.modelLabel}
-                      </Typography>
+
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{row.selectionLabel}</Typography>
@@ -336,15 +331,7 @@ export function OpportunitiesTable({
                     </TableCell>
                     <TableCell>
                       <StatusChip label={row.statusLabel} tone={row.statusTone} />
-                      {row.statusReason ? (
-                        <Typography
-                          color="text.secondary"
-                          sx={{ display: "block", maxWidth: 220, mt: 0.5 }}
-                          variant="caption"
-                        >
-                          {row.statusReason}
-                        </Typography>
-                      ) : null}
+
                     </TableCell>
                   </TableRow>
                   <TableRow>
@@ -439,6 +426,9 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
         <Chip label={row.environment} size="small" variant="outlined" />
       </Stack>
 
+      <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+        {row.modelLabel} · {row.statusReason ?? row.statusLabel}
+      </Typography>
       {loading ? (
         <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
           Loading observation history…
@@ -497,3 +487,4 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
     </Box>
   );
 }
+
