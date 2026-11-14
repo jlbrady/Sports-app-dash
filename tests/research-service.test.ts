@@ -8,11 +8,14 @@ import {
   fixtureOpportunityObservations
 } from "@/lib/research/fixtures";
 import {
+  DEPLOYED_RESEARCH_API_BASE_URL,
+  fetchAllPages,
   getActiveOpportunities,
   getObservations,
   getOpportunityObservations,
   getPerformanceSeries,
-  getResearchDataSource
+  researchBaseUrl,
+  resetResearchCache
 } from "@/lib/research/service";
 
 const originalBaseUrl = process.env.RESEARCH_API_BASE_URL;
@@ -45,6 +48,38 @@ describe("research API client", () => {
   });
 });
 
+let failOpportunities = false;
+
+describe("pagination", () => {
+  it("fetches every page and reports the envelope total, not one page's length", async () => {
+    const all = Array.from({ length: 450 }, (_, index) => index);
+    const calls: number[] = [];
+    const result = await fetchAllPages(async (offset, limit) => {
+      calls.push(offset);
+      return { items: all.slice(offset, offset + limit), total: all.length, limit, offset };
+    });
+
+    expect(result.total).toBe(450);
+    expect(result.items).toHaveLength(450);
+    expect(calls.sort((a, b) => a - b)).toEqual([0, 200, 400]);
+  });
+
+  it("caps rows assembled from pages but keeps the true total", async () => {
+    const result = await fetchAllPages(
+      async (offset, limit) => ({
+        items: Array.from({ length: limit }, (_, index) => offset + index),
+        total: 5_000,
+        limit,
+        offset
+      }),
+      400
+    );
+
+    expect(result.total).toBe(5_000);
+    expect(result.items).toHaveLength(400);
+  });
+});
+
 describe("research service seam", () => {
   let server: Server;
   let baseUrl: string;
@@ -55,12 +90,18 @@ describe("research service seam", () => {
       response.setHeader("content-type", "application/json");
 
       if (url.pathname === "/api/v1/opportunities") {
+        if (failOpportunities) {
+          response.statusCode = 503;
+          response.end(JSON.stringify({ detail: "down" }));
+          return;
+        }
+        const active = fixtureOpportunities.filter((item) => item.status === "active");
         response.end(
           JSON.stringify({
-            items: fixtureOpportunities.filter((item) => item.status === "active"),
-            total: 4,
-            limit: 50,
-            offset: 0
+            items: active,
+            total: active.length,
+            limit: Number(url.searchParams.get("limit") ?? 50),
+            offset: Number(url.searchParams.get("offset") ?? 0)
           })
         );
         return;
@@ -127,46 +168,15 @@ describe("research service seam", () => {
     }
   });
 
-  it("uses fixtures when RESEARCH_API_BASE_URL is unset", async () => {
+  it("always targets the live API, defaulting to the deployed read-only URL", () => {
     delete process.env.RESEARCH_API_BASE_URL;
 
-    expect(getResearchDataSource()).toBe("fixtures");
-
-    const result = await getActiveOpportunities();
-    const census = await getObservations();
-    const historyObservations = await getOpportunityObservations(
-      fixtureOpportunityObservations[0]?.opportunity_id ?? "missing"
-    );
-
-    expect(result.source).toBe("fixtures");
-    expect(result.error).toBeNull();
-    expect(result.data.every((item) => item.status === "active")).toBe(true);
-    expect(census.source).toBe("fixtures");
-    expect(census.data).toHaveLength(9);
-    expect(historyObservations.source).toBe("fixtures");
-    expect(historyObservations.data).toHaveLength(3);
+    expect(researchBaseUrl()).toBe(DEPLOYED_RESEARCH_API_BASE_URL);
   });
 
-  it("uses the read-only HTTPS API on Vercel when no environment override is set", () => {
-    const originalVercel = process.env.VERCEL;
-    delete process.env.RESEARCH_API_BASE_URL;
-    process.env.VERCEL = "1";
-
-    try {
-      expect(getResearchDataSource()).toBe("python-api");
-    } finally {
-      if (originalVercel === undefined) {
-        delete process.env.VERCEL;
-      } else {
-        process.env.VERCEL = originalVercel;
-      }
-    }
-  });
-
-  it("reads the same getters from a live API when the base URL is set", async () => {
+  it("reads the getters from the configured API", async () => {
     process.env.RESEARCH_API_BASE_URL = baseUrl;
-
-    expect(getResearchDataSource()).toBe("python-api");
+    resetResearchCache();
 
     const opportunities = await getActiveOpportunities();
     const series = await getPerformanceSeries();
@@ -177,22 +187,38 @@ describe("research service seam", () => {
 
     expect(opportunities.source).toBe("python-api");
     expect(opportunities.error).toBeNull();
-    expect(opportunities.data).toHaveLength(4);
-    expect(series.source).toBe("python-api");
-    expect(series.data[0]?.cumulative_realized_net_pnl).toBe(12.5);
-    expect(census.source).toBe("python-api");
-    expect(census.data).toHaveLength(9);
-    expect(historyObservations.source).toBe("python-api");
+    expect(opportunities.data?.total).toBe(opportunities.data?.items.length);
+    expect(series.data?.[0]?.cumulative_realized_net_pnl).toBe(12.5);
+    expect(census.data?.items).toHaveLength(9);
     expect(historyObservations.data).toHaveLength(3);
   });
 
-  it("falls back to fixtures and reports the error when the API is unreachable", async () => {
+  it("serves the last good response as stale when the API fails, never fixtures", async () => {
+    process.env.RESEARCH_API_BASE_URL = baseUrl;
+    resetResearchCache();
+    const live = await getActiveOpportunities();
+
+    failOpportunities = true;
+    try {
+      const stale = await getActiveOpportunities();
+
+      expect(stale.source).toBe("stale");
+      expect(stale.error).toMatch(/Active opportunities/);
+      expect(stale.data).toEqual(live.data);
+      expect(stale.fetchedAt).toBe(live.fetchedAt);
+    } finally {
+      failOpportunities = false;
+    }
+  });
+
+  it("returns no data, not placeholder data, when nothing was ever loaded", async () => {
     process.env.RESEARCH_API_BASE_URL = "http://127.0.0.1:9";
+    resetResearchCache();
 
     const result = await getActiveOpportunities();
 
-    expect(result.source).toBe("fixtures");
+    expect(result.source).toBe("unavailable");
+    expect(result.data).toBeNull();
     expect(result.error).toMatch(/Active opportunities/);
-    expect(result.data.length).toBeGreaterThan(0);
   });
 });

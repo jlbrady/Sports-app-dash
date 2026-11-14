@@ -23,32 +23,21 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
         width: "100%"
       }}
     >
-      <Stack spacing={2.5} sx={{ minWidth: 0, "& > *": { minWidth: 0 } }}>
+      <Stack spacing={2} sx={{ minWidth: 0, "& > *": { minWidth: 0 } }}>
         <Box component="header" sx={{ minWidth: 0 }}>
           <Stack
-            direction={{ xs: "column", sm: "row" }}
-            sx={{
-              alignItems: { xs: "flex-start", sm: "center" },
-              gap: 1,
-              justifyContent: "space-between"
-            }}
+            direction="row"
+            useFlexGap
+            sx={{ alignItems: "baseline", flexWrap: "wrap", gap: 1.5 }}
           >
-            <Stack
-              direction="row"
-              useFlexGap
-              sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.25 }}
-            >
-              <Typography component="h1" variant="h4">
-                Research
-              </Typography>
-              <Chip label="Paper Trading / Demo" size="small" variant="outlined" />
-            </Stack>
-            <Typography color="text.secondary" variant="caption">
-              Stored data updates every 60 seconds
+            <Typography component="h1" sx={{ fontWeight: 700, fontSize: { xs: "1.5rem", md: "1.75rem" } }}>
+              Paper trading research
             </Typography>
+            <Chip label="Simulated · no real orders" size="small" variant="outlined" />
           </Stack>
-          <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-            Opportunities, paper trades and results. No real-money order is submitted.
+          <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+            Kalshi pregame asks priced against Pinnacle no-vig odds. Positions are simulated $10 taker
+            fills; results settle from Kalshi&apos;s finalized market result.
           </Typography>
         </Box>
         <ResearchTabs />

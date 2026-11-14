@@ -15,10 +15,12 @@ const PADDING = { top: 24, right: 28, bottom: 44, left: 72 };
 export function PerformanceChart({ points }: { points: PerformancePointView[] }) {
   if (points.length === 0) {
     return (
-      <Paper sx={{ borderRadius: "20px", p: 3 }}>
-        <Typography variant="h6">Simulated P&amp;L series</Typography>
-        <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-          The backend has not returned any performance buckets yet.
+      <Paper sx={{ p: 2.5 }}>
+        <Typography sx={{ fontWeight: 600 }} variant="subtitle1">
+          Cumulative realized P&amp;L
+        </Typography>
+        <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+          No paper trade has settled yet. The curve starts with the first Kalshi settlement.
         </Typography>
       </Paper>
     );
@@ -41,15 +43,12 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
   const zeroY = y(0);
   const finalValue = values[values.length - 1];
   const positive = finalValue >= 0;
-  const stroke = positive ? "#58ab84" : "#d98a94";
+  const stroke = positive ? "#1f7a4d" : "#b3363a";
 
   return (
-    <Paper sx={{ borderRadius: "20px", p: 2.5 }}>
-      <Typography color="text.secondary" variant="overline">
-        Performance
-      </Typography>
-      <Typography sx={{ mt: 0.4 }} variant="h6">
-        Cumulative simulated P&amp;L
+    <Paper sx={{ p: 2.5 }}>
+      <Typography sx={{ fontWeight: 600 }} variant="subtitle1">
+        Cumulative realized P&amp;L
       </Typography>
       <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
         Bucketed by day from the backend series. Values are paper results after fees.
@@ -83,7 +82,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
                 y2={y(value)}
               />
               <text
-                fill={alpha("#232c38", 0.6)}
+                fill={alpha("#1b2533", 0.6)}
                 fontFamily="var(--font-mono)"
                 fontSize="11"
                 textAnchor="end"
@@ -107,7 +106,7 @@ export function PerformanceChart({ points }: { points: PerformancePointView[] })
               </circle>
               {index === 0 || index === points.length - 1 || index === Math.floor((points.length - 1) / 2) ? (
                 <text
-                  fill={alpha("#232c38", 0.6)}
+                  fill={alpha("#1b2533", 0.6)}
                   fontFamily="var(--font-mono)"
                   fontSize="11"
                   textAnchor="middle"

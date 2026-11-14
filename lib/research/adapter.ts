@@ -317,6 +317,10 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     fairProbabilityPercent: formatPercentFromDecimal(latest?.fair_probability),
     edgePoints: formatEdgePoints(latest?.probability_edge),
     expectedReturnPercent: formatSignedPercentFromDecimal(latest?.expected_return),
+    expectedReturnCents: formatCents(latest?.expected_return, { signed: true, digits: 2 }),
+    marketPriceCents: formatCents(latest?.market_price, { digits: 0 }),
+    fairProbabilityCents: formatCents(latest?.fair_probability, { digits: 1 }),
+    edgeCents: formatCents(latest?.probability_edge, { signed: true, digits: 1 }),
     expectedReturn: latest?.expected_return ?? null,
     edgeDecimal: latest?.probability_edge ?? null,
     bestExpectedReturnPercent: formatSignedPercentFromDecimal(dto.best_expected_return ?? null),
@@ -340,7 +344,17 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
   };
 }
 
+export function formatLineSource(value: string | null | undefined) {
+  if (value === "main") return "Main line";
+  if (value === "alternate") return "Alternate line";
+  return "Not recorded";
+}
+
 export function toTradeView(dto: DemoTradeDto): TradeView {
+  const expectedPnl =
+    dto.entry_expected_return === null || dto.entry_expected_return === undefined
+      ? null
+      : dto.quantity * dto.entry_expected_return;
   const status = tradeStatusCopy[dto.status] ?? { label: dto.status, tone: "idle" as const };
   const settlementStatus = dto.settlement_status ?? (dto.status === "open" ? "pending" : "resolved");
   const settlementStatusLabel =
@@ -402,7 +416,18 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     settlementNote: dto.settlement_note ?? null,
     isSimulated: dto.is_simulated,
     environment: dto.data_environment,
-    environmentLabel: formatEnvironment(dto.data_environment)
+    environmentLabel: formatEnvironment(dto.data_environment),
+    lineSourceLabel: formatLineSource(dto.entry_line_source),
+    entryAskLabel: formatCents(dto.entry_price, { digits: 0 }),
+    quantityLabel: dto.quantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+    feePerContractLabel: formatCents(dto.entry_fee_per_contract, { digits: 2 }),
+    evPerContractLabel: formatCents(dto.entry_expected_return, { signed: true, digits: 2 }),
+    evPerContractValue: dto.entry_expected_return ?? null,
+    expectedPnlLabel: expectedPnl === null ? "—" : formatCurrency(expectedPnl, { signed: true }),
+    expectedPnlValue: expectedPnl,
+    startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
+    startsAtIso: dto.event?.scheduled_start ?? null,
+    openedAtIso: dto.opened_at
   };
 }
 
@@ -425,6 +450,26 @@ export function toPerformanceView(
     settledTrades,
     windowLabel: `${formatEtDateLong(summary.since)} → ${formatEtDateLong(summary.until)}`,
     series: series.map(toPerformancePointView),
+    openStakedLabel: formatCurrency(summary.open_staked ?? 0),
+    openExpectedPnlLabel: formatOptionalCurrency(summary.open_expected_net_pnl),
+    openExpectedPnlValue: summary.open_expected_net_pnl ?? null,
+    settledExpectedPnlLabel: formatOptionalCurrency(summary.settled_expected_net_pnl),
+    settledExpectedPnlValue: summary.settled_expected_net_pnl ?? null,
+    breakdownByLineSource: (summary.breakdown_by_line_source ?? []).map((row) => ({
+      sport: "",
+      league: formatLineSource(row.line_source),
+      totalTrades: row.total_trades,
+      openTrades: row.open_trades,
+      closedTrades: row.closed_trades,
+      wins: row.wins,
+      losses: row.losses,
+      pushes: row.pushes,
+      voids: row.voids,
+      totalStakeLabel: formatCurrency(row.total_staked),
+      realizedNetPnlLabel: formatCurrency(row.realized_net_pnl, { signed: true }),
+      realizedNetPnlValue: row.realized_net_pnl,
+      returnPercentLabel: formatSignedPercentFromDecimal(row.realized_return_fraction)
+    })),
     breakdownByLeague: (summary.breakdown_by_league ?? []).map((row) => ({
       sport: row.sport,
       league: row.league,
@@ -694,10 +739,6 @@ export function describeMissingObservationHistory(input: {
     return `Observation history is unavailable: ${input.error}.`;
   }
 
-  if (input.source === "fixtures" && input.observationCount > 0) {
-    return "Synthetic fixture mode carries the timeline only for the canonical example opportunity; the live API's observation-history endpoint serves this record's rows.";
-  }
-
   return "No observation rows were returned for this record.";
 }
 
@@ -715,16 +756,23 @@ function toneOf(value: number | null | undefined): "positive" | "negative" | "ne
   return value > 0 ? "positive" : "negative";
 }
 
-/** Contract price in cents, e.g. 0.41 → "41.0¢". */
-export function formatCents(value: number | null | undefined, options?: { signed?: boolean }) {
+/** Contract price or per-contract amount in cents, e.g. 0.41 → "41.0¢". */
+export function formatCents(
+  value: number | null | undefined,
+  options?: { signed?: boolean; digits?: number }
+) {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "—";
   }
 
   const cents = value * 100;
-  const sign = options?.signed && cents > 0 ? "+" : "";
+  const sign = options?.signed && cents > 0 ? "+" : cents < 0 ? "-" : "";
 
-  return `${sign}${cents.toFixed(1)}¢`;
+  return `${sign}${Math.abs(cents).toFixed(options?.digits ?? 1)}¢`;
+}
+
+function formatOptionalCurrency(value: number | null | undefined) {
+  return value === null || value === undefined ? "—" : formatCurrency(value, { signed: true });
 }
 
 export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemView {
@@ -743,7 +791,8 @@ export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemV
     entryRawEdgeLabel: formatCents(dto.entry_raw_edge, { signed: true }),
     closeFairLabel: formatCents(dto.close_fair_probability),
     netClvLabel: formatCents(dto.net_clv, { signed: true }),
-    netClvTone: toneOf(dto.net_clv)
+    netClvTone: toneOf(dto.net_clv),
+    lineSourceLabel: formatLineSource(dto.line_source)
   };
 }
 
@@ -781,42 +830,54 @@ export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
     sampleLabel: summary.sample_sufficient
       ? `${summary.closed_events} closed events (≥ ${dto.min_events_for_evidence} required)`
       : `Insufficient sample: ${summary.closed_events} of ${dto.min_events_for_evidence} closed events. Not evidence yet.`,
+    byLineSource: Object.entries(dto.by_line_source ?? {}).map(([key, cohort]) => ({
+      key,
+      label: formatLineSource(key),
+      candidates: cohort.candidates,
+      closed: cohort.closed,
+      closedEvents: cohort.closed_events,
+      meanLabel:
+        cohort.mean_net_clv_by_event === null || cohort.mean_net_clv_by_event === undefined
+          ? "—"
+          : formatCents(cohort.mean_net_clv_by_event, { signed: true, digits: 2 }),
+      tone: cohort.sample_sufficient ? toneOf(cohort.mean_net_clv_by_event) : "neutral",
+      sampleSufficient: cohort.sample_sufficient
+    })),
     items: dto.items.map(toClosingLineItemView)
   };
 }
 
 /**
- * The realized-P&L KPI must never present fixture data (synthetic, used when the API fails) or
- * an empty ledger as a live result. Formatting only; the value comes from the backend.
+ * The realized-P&L KPI never presents an empty ledger or missing data as a result. Formatting
+ * only; the value comes from the backend.
  */
 export function toRealizedPnlKpi(input: {
-  realizedNetPnl: number;
+  realizedNetPnl: number | null;
   closedTrades: number;
   source: ResearchDataSource;
-  environment: string;
 }): { label: string; value: string; detail: string; tone: "positive" | "negative" | "warning" | "default" } {
-  if (input.source !== "python-api") {
+  if (input.source === "unavailable" || input.realizedNetPnl === null) {
     return {
-      label: "Realized paper net P&L",
+      label: "Realized P&L",
       value: "Unavailable",
-      detail: `Live API unavailable; the ${formatCurrency(input.realizedNetPnl, { signed: true })} shown in fixtures is synthetic demo data, not a result.`,
+      detail: "The research API did not respond.",
       tone: "warning"
     };
   }
 
   if (input.closedTrades === 0) {
     return {
-      label: "Realized paper net P&L",
-      value: "No settled trades",
-      detail: `No ${input.environment} paper trade has settled yet, so there is no realized result to report.`,
+      label: "Realized P&L",
+      value: "None settled",
+      detail: "No paper trade has settled yet.",
       tone: "default"
     };
   }
 
   return {
-    label: "Realized paper net P&L",
+    label: "Realized P&L",
     value: formatCurrency(input.realizedNetPnl, { signed: true }),
-    detail: `Realized across ${input.closedTrades} settled ${input.environment} paper trades; separate from estimated entry EV. A short sample does not prove an edge.`,
+    detail: `${input.closedTrades} settled paper trades. A short sample proves nothing.`,
     tone: input.realizedNetPnl >= 0 ? "positive" : "negative"
   };
 }

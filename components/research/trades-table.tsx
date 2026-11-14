@@ -1,10 +1,13 @@
 "use client";
 
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import {
-  Alert,
+  Box,
   Chip,
+  Collapse,
+  IconButton,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -15,290 +18,341 @@ import {
   TextField,
   Typography
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
-import { sortTrades } from "@/lib/research/adapter";
-import type { DemoTradeStatus, TradeView } from "@/lib/research/types";
+import { EmptyState, Section } from "@/components/research/section";
+import type { TradeView } from "@/lib/research/types";
 
-import { StatusChip } from "@/components/research/status-chip";
+const NUM = { fontVariantNumeric: "tabular-nums", textAlign: "right", whiteSpace: "nowrap" } as const;
 
-export function TradesTable({ trades }: { trades: TradeView[] }) {
-  const [status, setStatus] = useState<DemoTradeStatus | "ALL">("ALL");
-  const [sport, setSport] = useState("ALL");
-  const [league, setLeague] = useState("ALL");
-  const [direction, setDirection] = useState<"asc" | "desc">("desc");
+function toneColor(value: number | null) {
+  if (value === null || value === 0) return "text.primary";
+  return value > 0 ? "success.main" : "error.main";
+}
 
-  const rows = useMemo(() => {
-    const filtered = trades.filter(
-      (trade) =>
-        (status === "ALL" || trade.status === status) &&
-        (sport === "ALL" || trade.sport === sport) &&
-        (league === "ALL" || trade.league === league)
-    );
+function EventCell({ trade }: { trade: TradeView }) {
+  return (
+    <Box sx={{ minWidth: 220 }}>
+      <Typography sx={{ fontWeight: 600 }} variant="body2">
+        {trade.eventName}
+      </Typography>
+      <Typography color="text.secondary" variant="caption">
+        {trade.league} · {trade.marketLabel} · {trade.selectionLabel}
+      </Typography>
+    </Box>
+  );
+}
 
-    return sortTrades(filtered, direction);
-  }, [trades, status, sport, league, direction]);
+function Details({ trade }: { trade: TradeView }) {
+  const facts: Array<[string, string]> = [
+    ["Entry quote", `${trade.entryObservedAtEt} · ${trade.entrySourceLabel} · ${trade.entryQuoteAge}`],
+    ["Liquidity at entry", trade.entryLiquidityLabel],
+    ["Execution", trade.executionAssumptionLabel],
+    ["Fees", trade.entryFeesLabel],
+    ["Strategy", trade.strategyLabel],
+    ["Settlement", `${trade.settlementStatusLabel} · ${trade.settlementSourceLabel}`],
+    ["Trade id", trade.id]
+  ];
 
-  const sports = Array.from(new Set(trades.map((trade) => trade.sport))).sort();
-  const leagues = Array.from(
-    new Set(
-      trades
-        .filter((trade) => sport === "ALL" || trade.sport === sport)
-        .map((trade) => trade.league)
-    )
-  ).sort();
-
-  const openRisk = trades
-    .filter((trade) => trade.status === "open")
-    .reduce((total, trade) => total + Number(trade.stakeLabel.replace(/[^0-9.]/g, "") || 0), 0);
+  if (trade.settlementNote) {
+    facts.splice(6, 0, ["Settlement note", trade.settlementNote]);
+  }
 
   return (
-    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
-      <Stack
-        direction={{ xs: "column", lg: "row" }}
-        gap={2}
-        justifyContent="space-between"
-        sx={{ p: 2.25 }}
+    <Box
+      component="dl"
+      sx={{
+        display: "grid",
+        gap: 0.75,
+        gridTemplateColumns: { xs: "1fr", sm: "160px minmax(0, 1fr)" },
+        m: 0,
+        px: 2,
+        py: 1.5
+      }}
+    >
+      {facts.map(([label, value]) => (
+        <Fragment key={label}>
+          <Typography color="text.secondary" component="dt" variant="caption">
+            {label}
+          </Typography>
+          <Typography component="dd" sx={{ m: 0, overflowWrap: "anywhere" }} variant="body2">
+            {value}
+          </Typography>
+        </Fragment>
+      ))}
+    </Box>
+  );
+}
+
+function Stat({ label, value, color, italic }: { label: string; value: string; color?: string; italic?: boolean }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography color="text.secondary" sx={{ display: "block" }} variant="caption">
+        {label}
+      </Typography>
+      <Typography sx={{ color, fontStyle: italic ? "italic" : "normal", fontWeight: 600 }} variant="body2">
+        {value}
+      </Typography>
+    </Box>
+  );
+}
+
+/** Small screens: one card per trade instead of a ten-column table. */
+function TradeCards({ trades, settled }: { trades: TradeView[]; settled: boolean }) {
+  return (
+    <Box sx={{ display: { xs: "block", md: "none" } }}>
+      {trades.map((trade) => (
+        <Box key={trade.id} sx={{ borderBottom: 1, borderColor: "divider", px: 2, py: 1.5 }}>
+          <Stack direction="row" gap={1} justifyContent="space-between">
+            <EventCell trade={trade} />
+            <Chip
+              label={settled ? trade.statusLabel : trade.lineSourceLabel.replace(" line", "")}
+              size="small"
+              sx={{ flexShrink: 0 }}
+              variant="outlined"
+            />
+          </Stack>
+          <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", mt: 1 }}>
+            <Stat label="Entry ask" value={trade.entryAskLabel} />
+            {settled ? (
+              <>
+                <Stat italic label="Exp. P&L" value={trade.expectedPnlLabel} />
+                <Stat color={toneColor(trade.netPnlValue)} label="Realized" value={trade.netPnlLabel} />
+              </>
+            ) : (
+              <>
+                <Stat color={toneColor(trade.evPerContractValue)} label="EV / ct" value={trade.evPerContractLabel} />
+                <Stat color={toneColor(trade.expectedPnlValue)} italic label="Exp. P&L" value={trade.expectedPnlLabel} />
+              </>
+            )}
+          </Box>
+          <Typography color="text.secondary" sx={{ display: "block", mt: 0.75 }} variant="caption">
+            {settled ? `Settled ${trade.closedAtEt ?? "—"}` : `Starts ${trade.startsAtEt}`}
+            {trade.settlementStatus === "unresolved" ? " · Unresolved" : ""}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function ExpandCell({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <TableCell padding="checkbox">
+      <IconButton aria-expanded={open} aria-label={open ? "Hide details" : "Show details"} onClick={onToggle} size="small">
+        {open ? <KeyboardArrowDownIcon fontSize="small" /> : <KeyboardArrowRightIcon fontSize="small" />}
+      </IconButton>
+    </TableCell>
+  );
+}
+
+function OpenPositions({ trades }: { trades: TradeView[] }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (trades.length === 0) {
+    return (
+      <EmptyState
+        detail="A position opens when a fresh, liquid pregame ask has positive expected profit after the fee."
+        title="No open positions"
+      />
+    );
+  }
+
+  return (
+    <>
+    <TradeCards settled={false} trades={trades} />
+    <TableContainer sx={{ display: { xs: "none", md: "block" }, overflowX: "auto" }}>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell padding="checkbox" />
+            <TableCell>Event · market · selection</TableCell>
+            <TableCell>Starts</TableCell>
+            <TableCell sx={NUM}>Entry ask</TableCell>
+            <TableCell sx={NUM}>Contracts</TableCell>
+            <TableCell sx={NUM}>Fee / ct</TableCell>
+            <TableCell sx={NUM}>EV / ct</TableCell>
+            <TableCell sx={NUM}>Exp. P&amp;L</TableCell>
+            <TableCell>Line</TableCell>
+            <TableCell>Opened</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {trades.map((trade) => {
+            const open = expanded === trade.id;
+            return (
+              <Fragment key={trade.id}>
+                <TableRow hover sx={{ "& > td": { borderBottom: open ? 0 : undefined } }}>
+                  <ExpandCell onToggle={() => setExpanded(open ? null : trade.id)} open={open} />
+                  <TableCell>
+                    <EventCell trade={trade} />
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{trade.startsAtEt}</TableCell>
+                  <TableCell sx={NUM}>{trade.entryAskLabel}</TableCell>
+                  <TableCell sx={NUM}>{trade.quantityLabel}</TableCell>
+                  <TableCell sx={NUM}>{trade.feePerContractLabel}</TableCell>
+                  <TableCell sx={{ ...NUM, color: toneColor(trade.evPerContractValue) }}>
+                    {trade.evPerContractLabel}
+                  </TableCell>
+                  <TableCell sx={{ ...NUM, color: toneColor(trade.expectedPnlValue), fontStyle: "italic" }}>
+                    {trade.expectedPnlLabel}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <Chip
+                      label={trade.lineSourceLabel}
+                      size="small"
+                      variant={trade.lineSourceLabel === "Alternate line" ? "filled" : "outlined"}
+                    />
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {trade.openedAtEt}
+                    {trade.settlementStatus === "unresolved" ? (
+                      <Chip color="warning" label="Unresolved" size="small" sx={{ ml: 1 }} variant="outlined" />
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell colSpan={10} sx={{ p: 0 }}>
+                    <Collapse in={open} unmountOnExit>
+                      <Details trade={trade} />
+                    </Collapse>
+                  </TableCell>
+                </TableRow>
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
+    </>
+  );
+}
+
+const RESULT_COLOR: Record<string, "success" | "error" | "default"> = {
+  won: "success",
+  lost: "error"
+};
+
+function SettledTrades({ trades }: { trades: TradeView[] }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  if (trades.length === 0) {
+    return (
+      <EmptyState
+        detail="Results appear once Kalshi publishes a finalized result for a position's market."
+        title="No settled trades yet"
+      />
+    );
+  }
+
+  return (
+    <>
+    <TradeCards settled trades={trades} />
+    <TableContainer sx={{ display: { xs: "none", md: "block" }, overflowX: "auto" }}>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell padding="checkbox" />
+            <TableCell>Event · market · selection</TableCell>
+            <TableCell>Result</TableCell>
+            <TableCell sx={NUM}>Entry ask</TableCell>
+            <TableCell sx={NUM}>Stake</TableCell>
+            <TableCell sx={NUM}>Exp. P&amp;L at entry</TableCell>
+            <TableCell sx={NUM}>Realized P&amp;L</TableCell>
+            <TableCell>Line</TableCell>
+            <TableCell>Settled</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {trades.map((trade) => {
+            const open = expanded === trade.id;
+            return (
+              <Fragment key={trade.id}>
+                <TableRow hover sx={{ "& > td": { borderBottom: open ? 0 : undefined } }}>
+                  <ExpandCell onToggle={() => setExpanded(open ? null : trade.id)} open={open} />
+                  <TableCell>
+                    <EventCell trade={trade} />
+                  </TableCell>
+                  <TableCell>
+                    <Chip color={RESULT_COLOR[trade.status] ?? "default"} label={trade.statusLabel} size="small" variant="outlined" />
+                  </TableCell>
+                  <TableCell sx={NUM}>{trade.entryAskLabel}</TableCell>
+                  <TableCell sx={NUM}>{trade.stakeLabel}</TableCell>
+                  <TableCell sx={{ ...NUM, color: "text.secondary", fontStyle: "italic" }}>
+                    {trade.expectedPnlLabel}
+                  </TableCell>
+                  <TableCell sx={{ ...NUM, color: toneColor(trade.netPnlValue), fontWeight: 600 }}>
+                    {trade.netPnlLabel}
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{trade.lineSourceLabel}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{trade.closedAtEt ?? "—"}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell colSpan={9} sx={{ p: 0 }}>
+                    <Collapse in={open} unmountOnExit>
+                      <Details trade={trade} />
+                    </Collapse>
+                  </TableCell>
+                </TableRow>
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
+    </>
+  );
+}
+
+export function TradesTable({ trades }: { trades: TradeView[] }) {
+  const [league, setLeague] = useState("ALL");
+  const [line, setLine] = useState("ALL");
+  const leagues = useMemo(() => Array.from(new Set(trades.map((trade) => trade.league))).sort(), [trades]);
+  const filtered = trades.filter(
+    (trade) => (league === "ALL" || trade.league === league) && (line === "ALL" || trade.lineSourceLabel === line)
+  );
+  const open = filtered
+    .filter((trade) => trade.status === "open")
+    .sort((a, b) => (a.startsAtIso ?? "").localeCompare(b.startsAtIso ?? ""));
+  const settled = filtered
+    .filter((trade) => trade.status !== "open")
+    .sort((a, b) => (b.closedAtEt ?? "").localeCompare(a.closedAtEt ?? ""));
+
+  const filters = (
+    <Stack direction="row" gap={1.5} sx={{ flexWrap: "wrap" }}>
+      <TextField label="League" onChange={(event) => setLeague(event.target.value)} select size="small" sx={{ minWidth: 130 }} value={league}>
+        <MenuItem value="ALL">All leagues</MenuItem>
+        {leagues.map((value) => (
+          <MenuItem key={value} value={value}>
+            {value}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField label="Reference line" onChange={(event) => setLine(event.target.value)} select size="small" sx={{ minWidth: 150 }} value={line}>
+        <MenuItem value="ALL">All lines</MenuItem>
+        <MenuItem value="Main line">Main line</MenuItem>
+        <MenuItem value="Alternate line">Alternate line</MenuItem>
+      </TextField>
+    </Stack>
+  );
+
+  return (
+    <Stack spacing={3} sx={{ minWidth: 0 }}>
+      <Section
+        action={filters}
+        description="Simulated $10 entries assumed filled at the observed Kalshi ask. EV and expected P&L are model estimates, not results."
+        flush
+        title={`Open positions (${open.length})`}
       >
-        <Stack spacing={0.75}>
-          <Typography color="text.secondary" variant="overline">
-            Paper trades · Demo
-          </Typography>
-          <Typography variant="h6">
-            {rows.length} of {trades.length} trades
-          </Typography>
-          <Typography color="text.secondary" sx={{ maxWidth: 640 }} variant="body2">
-            Simulated positions only. Realized P&amp;L appears after settlement.
-          </Typography>
-        </Stack>
-
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          gap={1.5}
-          sx={{ alignSelf: { lg: "flex-start" }, flexWrap: { sm: "wrap" } }}
-        >
-          <TextField
-            label="Sport"
-            onChange={(event) => {
-              setSport(event.target.value);
-              setLeague("ALL");
-            }}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 150 }, width: { xs: "100%", sm: "auto" } }}
-            value={sport}
-          >
-            <MenuItem value="ALL">All sports</MenuItem>
-            {sports.map((value) => (
-              <MenuItem key={value} value={value}>
-                {value}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <TextField
-            label="League"
-            onChange={(event) => setLeague(event.target.value)}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 140 }, width: { xs: "100%", sm: "auto" } }}
-            value={league}
-          >
-            <MenuItem value="ALL">All leagues</MenuItem>
-            {leagues.map((value) => (
-              <MenuItem key={value} value={value}>
-                {value}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <TextField
-            label="Status"
-            onChange={(event) => setStatus(event.target.value as DemoTradeStatus | "ALL")}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 160 }, width: { xs: "100%", sm: "auto" } }}
-            value={status}
-          >
-            <MenuItem value="ALL">All statuses</MenuItem>
-            <MenuItem value="open">Open</MenuItem>
-            <MenuItem value="won">Won</MenuItem>
-            <MenuItem value="lost">Lost</MenuItem>
-            <MenuItem value="push">Push</MenuItem>
-            <MenuItem value="void">Void</MenuItem>
-            <MenuItem value="closed">Closed</MenuItem>
-          </TextField>
-
-          <TextField
-            label="Order"
-            onChange={(event) => setDirection(event.target.value as "asc" | "desc")}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 170 }, width: { xs: "100%", sm: "auto" } }}
-            value={direction}
-          >
-            <MenuItem value="desc">Newest first</MenuItem>
-            <MenuItem value="asc">Oldest first</MenuItem>
-          </TextField>
-        </Stack>
-      </Stack>
-
-      <Alert severity="info" sx={{ borderRadius: 0 }} variant="outlined">
-        Paper Trading / Demo — {openRisk > 0 ? `$${openRisk.toLocaleString("en-US")} of paper stake is currently open. ` : ""}
-        An observed quote is not a confirmed fill; entries use the execution assumption shown below.
-        No real money, venue orders or wagering.
-      </Alert>
-
-      <TableContainer sx={{ maxHeight: 720, maxWidth: "100%", overflowX: "auto" }}>
-        <Table aria-label="Paper trades. Scroll horizontally for all columns." size="small" stickyHeader>
-          <TableHead>
-            <TableRow>
-              <TableCell>Trade</TableCell>
-              <TableCell>Market / event</TableCell>
-              <TableCell>Observed entry</TableCell>
-              <TableCell>Assumed fill</TableCell>
-              <TableCell align="right">Est. EV at entry</TableCell>
-              <TableCell>Settlement evidence</TableCell>
-              <TableCell align="right">Realized paper P&amp;L</TableCell>
-              <TableCell align="right">Return</TableCell>
-              <TableCell>Status</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((trade) => (
-              <TableRow hover key={trade.id}>
-                <TableCell>
-                  <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)" }}>
-                    {trade.id}
-                  </Typography>
-                  <Typography color="text.secondary" variant="caption">
-                    {trade.strategyLabel} · opened {trade.openedAtEt}
-                  </Typography>
-                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
-                    {trade.sport} · {trade.league} · {trade.environmentLabel} data
-                  </Typography>
-                </TableCell>
-                <TableCell sx={{ minWidth: 220 }}>
-                  <Typography variant="body2">{trade.eventName}</Typography>
-                  <Typography variant="body2">{trade.marketLabel}</Typography>
-                  <Typography color="text.secondary" variant="caption">
-                    {trade.selectionLabel}
-                  </Typography>
-                </TableCell>
-                <TableCell sx={{ minWidth: 190 }}>
-                  <Typography variant="body2">{trade.entryObservedAtEt}</Typography>
-                  <Typography color="text.secondary" variant="caption">
-                    {trade.entrySourceLabel} · {trade.entryQuoteAge}
-                  </Typography>
-                  <Typography
-                    color="text.secondary"
-                    sx={{ display: "block" }}
-                    variant="caption"
-                  >
-                    {trade.entryLiquidityLabel}
-                  </Typography>
-                </TableCell>
-                <TableCell sx={{ minWidth: 210 }}>
-                  <Typography variant="body2">
-                    {trade.stakeLabel} at {trade.entryPricePercent}
-                  </Typography>
-                  <Typography color="text.secondary" variant="caption">
-                    {trade.executionAssumptionLabel}
-                  </Typography>
-                  <Typography
-                    color="text.secondary"
-                    sx={{ display: "block" }}
-                    variant="caption"
-                  >
-                    {trade.entryFeesLabel}
-                  </Typography>
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{ fontFamily: "var(--font-mono)", minWidth: 130 }}
-                >
-                  {trade.entryExpectedReturnPercent}
-                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
-                    estimate
-                  </Typography>
-                </TableCell>
-                <TableCell sx={{ minWidth: 220 }}>
-                  <Chip
-                    color={
-                      trade.settlementStatus === "resolved"
-                        ? "success"
-                        : trade.settlementStatus === "unresolved"
-                          ? "error"
-                          : "default"
-                    }
-                    label={trade.settlementStatusLabel}
-                    size="small"
-                    variant="outlined"
-                  />
-                  <Typography sx={{ mt: 0.5 }} variant="body2">
-                    {trade.settlementLabel}
-                  </Typography>
-                  <Typography color="text.secondary" variant="caption">
-                    {trade.settlementSourceLabel} · {trade.settlementObservedAtEt}
-                  </Typography>
-                  {trade.settlementNote ? (
-                    <Typography
-                      color="text.secondary"
-                      sx={{ display: "block" }}
-                      variant="caption"
-                    >
-                      {trade.settlementNote}
-                    </Typography>
-                  ) : null}
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{
-                    color:
-                      trade.netPnlValue > 0
-                        ? "success.main"
-                        : trade.netPnlValue < 0
-                          ? "error.main"
-                          : "text.primary",
-                    fontFamily: "var(--font-mono)"
-                  }}
-                >
-                  {trade.netPnlLabel}
-                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
-                    {trade.settlementStatus === "resolved" ? "after settlement" : "not realized"}
-                  </Typography>
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{
-                    color:
-                      trade.netPnlValue > 0
-                        ? "success.main"
-                        : trade.netPnlValue < 0
-                          ? "error.main"
-                          : "text.primary",
-                    fontFamily: "var(--font-mono)"
-                  }}
-                >
-                  {trade.returnPercentLabel}
-                </TableCell>
-                <TableCell>
-                  <Stack alignItems="flex-start" spacing={0.5}>
-                    <StatusChip label={trade.statusLabel} tone={trade.statusTone} />
-                    {trade.closedAtEt ? (
-                      <Typography color="text.secondary" variant="caption">
-                        closed {trade.closedAtEt}
-                      </Typography>
-                    ) : (
-                      <Chip label="open" size="small" variant="outlined" />
-                    )}
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Paper>
+        <OpenPositions trades={open} />
+      </Section>
+      <Section
+        description="Settled only from Kalshi's finalized market result. Realized P&L includes the entry fee."
+        flush
+        title={`Settled (${settled.length})`}
+      >
+        <SettledTrades trades={settled} />
+      </Section>
+    </Stack>
   );
 }

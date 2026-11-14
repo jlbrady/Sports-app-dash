@@ -48,9 +48,8 @@ export function AppHeader() {
       <Box
         component="header"
         sx={{
-          backdropFilter: "blur(18px)",
-          backgroundColor: alpha("#ffffff", 0.86),
-          borderBottom: `1px solid ${alpha("#243040", 0.1)}`,
+          backgroundColor: "#ffffff",
+          borderBottom: `1px solid ${alpha("#1b2533", 0.1)}`,
           position: "sticky",
           top: 0,
           zIndex: (theme) => theme.zIndex.appBar
@@ -61,7 +60,7 @@ export function AppHeader() {
         href="#main-content"
         sx={{
           backgroundColor: "background.paper",
-          border: `1px solid ${alpha("#6a9ee8", 0.4)}`,
+          border: `1px solid ${alpha("#2f5b9a", 0.4)}`,
           borderRadius: 999,
           color: "text.primary",
           left: -9999,
@@ -72,7 +71,7 @@ export function AppHeader() {
           zIndex: 1,
           "&:focus-visible": {
             left: 16,
-            outline: `2px solid ${alpha("#6a9ee8", 0.7)}`,
+            outline: `2px solid ${alpha("#2f5b9a", 0.7)}`,
             outlineOffset: 2
           }
         }}
@@ -108,8 +107,8 @@ export function AppHeader() {
           <Box
             aria-hidden
             sx={{
-              background: `linear-gradient(135deg, ${alpha("#5b8fe0", 1)}, ${alpha("#4f9f78", 0.92)})`,
-              borderRadius: "10px",
+              background: "#1b2533",
+              borderRadius: "6px",
               color: "#ffffff",
               display: "grid",
               flexShrink: 0,
@@ -125,7 +124,10 @@ export function AppHeader() {
             SSD
           </Box>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 600, lineHeight: 1.15 }} variant="subtitle1">
+            <Typography
+              sx={{ fontWeight: 600, lineHeight: 1.15, whiteSpace: "nowrap", display: { xs: "none", sm: "block" } }}
+              variant="subtitle1"
+            >
               SillySportsDash
             </Typography>
             <Typography
@@ -146,7 +148,7 @@ export function AppHeader() {
         <Box
           aria-label="Primary"
           component="nav"
-          sx={{ alignItems: "center", display: "flex", gap: 1 }}
+          sx={{ alignItems: "center", display: "flex", flexShrink: 0, gap: 1 }}
         >
           {navItems.map((item) => {
             const active = isActive(pathname, item.href);
@@ -159,10 +161,10 @@ export function AppHeader() {
                 key={item.href}
                 sx={{
                   alignItems: "center",
-                  backgroundColor: active ? alpha("#6a9ee8", 0.16) : "transparent",
-                  border: `1px solid ${active ? alpha("#6a9ee8", 0.44) : alpha("#243040", 0.12)}`,
-                  borderRadius: 999,
-                  color: active ? "#2f5f8f" : "text.secondary",
+                  backgroundColor: active ? alpha("#2f5b9a", 0.16) : "transparent",
+                  border: `1px solid ${active ? alpha("#2f5b9a", 0.44) : alpha("#1b2533", 0.12)}`,
+                  borderRadius: "6px",
+                  color: active ? "#2f5b9a" : "text.secondary",
                   display: "flex",
                   gap: 0.75,
                   px: { xs: 1.25, sm: 1.6 },
@@ -170,11 +172,11 @@ export function AppHeader() {
                   textDecoration: "none",
                   transition: "background-color 120ms ease, border-color 120ms ease",
                   "&:hover": {
-                    backgroundColor: active ? alpha("#6a9ee8", 0.22) : alpha("#243040", 0.06),
-                    borderColor: alpha("#6a9ee8", 0.4)
+                    backgroundColor: active ? alpha("#2f5b9a", 0.22) : alpha("#1b2533", 0.06),
+                    borderColor: alpha("#2f5b9a", 0.4)
                   },
                   "&:focus-visible": {
-                    outline: `2px solid ${alpha("#6a9ee8", 0.7)}`,
+                    outline: `2px solid ${alpha("#2f5b9a", 0.7)}`,
                     outlineOffset: 2
                   }
                 }}

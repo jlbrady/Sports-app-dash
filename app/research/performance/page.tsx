@@ -1,16 +1,11 @@
-import { Alert, Box, Paper, Stack, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 
-import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { KpiRow } from "@/components/research/kpi-row";
-import { PerformanceChart } from "@/components/research/performance-chart";
+import { LiveStatus } from "@/components/research/live-status";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
-import { toHealthView, toPerformanceView, toRealizedPnlKpi } from "@/lib/research/adapter";
-import {
-  getHealth,
-  getPerformanceSeries,
-  getPerformanceSummary,
-  getResearchEnvironment
-} from "@/lib/research/service";
+import { PerformanceChart } from "@/components/research/performance-chart";
+import { toPerformanceView, toRealizedPnlKpi } from "@/lib/research/adapter";
+import { getHealth, getPerformanceSeries, getPerformanceSummary } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,87 +16,86 @@ export default async function ResearchPerformancePage() {
     getHealth()
   ]);
 
-  const view = toPerformanceView(summary.data, series.data);
-  const error = summary.error ?? series.error;
+  const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
   return (
-    <Box sx={{ display: "grid", gap: 3 }}>
-      {summary.source !== "python-api" || series.source !== "python-api" ? (
-        <Alert severity="warning" variant="filled">
-          Synthetic fixture data: the live research API is unavailable, so every figure on this page is
-          labelled demo data and is not a paper-trading result.
-        </Alert>
-      ) : null}
-      <KpiRow
-        items={[
-          {
-            ...toRealizedPnlKpi({
-              realizedNetPnl: summary.data.realized_net_pnl,
-              closedTrades: summary.data.closed_trades,
-              source: summary.source,
-              environment: getResearchEnvironment()
-            }),
-            ...(summary.source === "python-api" && summary.data.closed_trades > 0
-              ? { detail: `Settled simulated stake: ${view.totalStakeLabel}; estimated entry EV is excluded.` }
-              : {})
-          },
-          {
-            label: "Return on stake",
-            value: view.returnPercentLabel,
-            detail: "Backend-computed net P&L divided by total simulated stake.",
-            tone: view.totalNetPnlValue >= 0 ? "positive" : "negative"
-          },
-          {
-            label: "Open paper trades",
-            value: String(view.openTrades),
-            detail: `${view.settledTrades} settled trades in the reported window.`
-          },
-          {
-            label: "Settled breakdown",
-            value: `${view.won}W / ${view.lost}L`,
-            detail: `${view.push} push · ${view.void} void · paper trades only.`,
-            tone: view.won >= view.lost ? "positive" : "warning"
-          }
-        ]}
+    <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+      <LiveStatus
+        error={summary.error ?? series.error}
+        fetchedAt={summary.fetchedAt}
+        marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
+        source={summary.source}
       />
 
-      <Box
-        sx={{
-          display: "grid",
-          gap: 3,
-          gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
-        }}
-      >
-        <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
+      {view && summary.data ? (
+        <>
+          <Box>
+            <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
+              Realized (settled by Kalshi)
+            </Typography>
+            <KpiRow
+              items={[
+                toRealizedPnlKpi({
+                  realizedNetPnl: summary.data.realized_net_pnl,
+                  closedTrades: summary.data.closed_trades,
+                  source: summary.source
+                }),
+                {
+                  label: "Return on settled stake",
+                  value: summary.data.closed_trades ? view.returnPercentLabel : "—",
+                  detail: summary.data.closed_trades ? `${view.totalStakeLabel} settled stake` : "No settled stake yet",
+                  tone: !summary.data.closed_trades ? "default" : view.totalNetPnlValue >= 0 ? "positive" : "negative"
+                },
+                {
+                  label: "Record",
+                  value: `${view.won}W – ${view.lost}L`,
+                  detail: `${view.push} push · ${view.void} void`
+                }
+              ]}
+            />
+          </Box>
+          <Box>
+            <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
+              Estimated (model expectation at entry)
+            </Typography>
+            <KpiRow
+              items={[
+                {
+                  label: "Open positions",
+                  value: String(view.openTrades),
+                  detail: `${view.openStakedLabel} simulated stake`
+                },
+                {
+                  label: "Expected P&L, open",
+                  kind: "estimate",
+                  value: view.openExpectedPnlLabel,
+                  detail: "Contracts × EV per contract at entry.",
+                  tone: (view.openExpectedPnlValue ?? 0) > 0 ? "positive" : "default"
+                },
+                {
+                  label: "Expected P&L, settled",
+                  kind: "estimate",
+                  value: view.settledExpectedPnlLabel,
+                  detail: "Compare with realized P&L to test the model.",
+                  tone: "default"
+                }
+              ]}
+            />
+          </Box>
+
           <PerformanceChart points={view.series} />
-          <PerformanceBreakdown rows={view.breakdownByLeague} />
 
-          <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
-            <Typography color="text.secondary" variant="overline">
-              Reporting window
-            </Typography>
-            <Typography sx={{ mt: 0.4 }} variant="h6">
-              {view.windowLabel}
-            </Typography>
-            <Stack direction="row" gap={2} sx={{ flexWrap: "wrap", mt: 1.25 }}>
-              <Typography color="text.secondary" variant="body2">
-                Won {view.won} · Lost {view.lost} · Push {view.push} · Void {view.void}
-              </Typography>
-            </Stack>
-            <Typography color="text.secondary" sx={{ lineHeight: 1.7, mt: 1.25 }} variant="body2">
-              Backend-computed paper results. Estimated entry EV is excluded from realized P&amp;L.
-            </Typography>
-          </Paper>
-        </Box>
-
-        <DataSourcePanel
-          baseUrl={summary.baseUrl}
-          error={error}
-          generatedAt={summary.generatedAt}
-          health={health.data ? toHealthView(health.data) : null}
-          source={summary.source}
-        />
-      </Box>
+          <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" } }}>
+            <PerformanceBreakdown
+              description="Main lines are Pinnacle's primary market; alternate lines carry more margin and are judged separately."
+              groupHeader="Reference line"
+              rows={view.breakdownByLineSource}
+              title="By reference line"
+            />
+            <PerformanceBreakdown rows={view.breakdownByLeague} title="By league" />
+          </Box>
+        </>
+      ) : null}
     </Box>
   );
 }

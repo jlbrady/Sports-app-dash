@@ -18,7 +18,9 @@ import type {
  * the server-only `RESEARCH_API_BASE_URL` env var and must never reach the browser.
  */
 
-const DEFAULT_TIMEOUT_MS = 6_000;
+// Server-side reads only. The slowest endpoint (closing-line evaluation) takes ~3 s; a 200-row
+// opportunity page is ~450 KB. 15 s tolerates a slow moment without hanging a render.
+const DEFAULT_TIMEOUT_MS = 15_000;
 
 export class ResearchApiError extends Error {
   constructor(
@@ -125,7 +127,26 @@ export interface ResearchClient {
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
   const normalizedBase = baseUrl.replace(/\/$/, "");
 
+  /** One retry for a transient gateway error or dropped connection (e.g. an API restart). */
   async function request<T>(path: string, query: Record<string, QueryValue> = {}): Promise<T> {
+    try {
+      return await attempt<T>(path, query);
+    } catch (error) {
+      const retryable =
+        error instanceof ResearchApiError &&
+        (error.status === undefined || [502, 503, 504].includes(error.status)) &&
+        !/aborted/i.test(error.message);
+
+      if (!retryable) {
+        throw error;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return attempt<T>(path, query);
+    }
+  }
+
+  async function attempt<T>(path: string, query: Record<string, QueryValue> = {}): Promise<T> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 

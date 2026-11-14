@@ -1,33 +1,56 @@
 import { Box } from "@mui/material";
 
-import { DataSourcePanel } from "@/components/research/data-source-panel";
+import { KpiRow } from "@/components/research/kpi-row";
+import { LiveStatus } from "@/components/research/live-status";
 import { TradesTable } from "@/components/research/trades-table";
-import { toHealthView, toTradeView } from "@/lib/research/adapter";
-import { getDemoTrades, getHealth } from "@/lib/research/service";
+import { formatCurrency, toRealizedPnlKpi, toTradeView } from "@/lib/research/adapter";
+import { getDemoTrades, getHealth, getPerformanceSummary } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchTradesPage() {
-  const [trades, health] = await Promise.all([getDemoTrades(), getHealth()]);
-  const views = trades.data.map(toTradeView);
+  const [trades, summary, health] = await Promise.all([getDemoTrades(), getPerformanceSummary(), getHealth()]);
+  const views = (trades.data?.items ?? []).map(toTradeView);
+  const s = summary.data;
 
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gap: 3,
-        gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 2.4fr) minmax(320px, 0.75fr)" }
-      }}
-    >
-      <TradesTable trades={views} />
-
-      <DataSourcePanel
-        baseUrl={trades.baseUrl}
+    <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+      <LiveStatus
         error={trades.error}
-        generatedAt={trades.generatedAt}
-        health={health.data ? toHealthView(health.data) : null}
+        fetchedAt={trades.fetchedAt}
+        marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
         source={trades.source}
       />
+      <KpiRow
+        items={[
+          {
+            label: "Open positions",
+            value: s ? String(s.open_trades) : "—",
+            detail: s ? `${formatCurrency(s.open_staked ?? 0)} simulated stake` : "Unavailable"
+          },
+          {
+            label: "Expected P&L, open",
+            kind: "estimate",
+            value:
+              s?.open_expected_net_pnl === null || s?.open_expected_net_pnl === undefined
+                ? "—"
+                : formatCurrency(s.open_expected_net_pnl, { signed: true }),
+            detail: "Contracts × EV per contract at entry.",
+            tone: (s?.open_expected_net_pnl ?? 0) > 0 ? "positive" : "default"
+          },
+          {
+            label: "Settled",
+            value: s ? `${s.wins}W – ${s.losses}L` : "—",
+            detail: s ? `${s.closed_trades} trades · ${s.pushes} push · ${s.voids} void` : "Unavailable"
+          },
+          toRealizedPnlKpi({
+            realizedNetPnl: s?.realized_net_pnl ?? null,
+            closedTrades: s?.closed_trades ?? 0,
+            source: summary.source
+          })
+        ]}
+      />
+      {trades.data ? <TradesTable trades={views} /> : null}
     </Box>
   );
 }

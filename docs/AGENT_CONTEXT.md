@@ -40,8 +40,8 @@ each upstream's status/parsed counts.
 
 **Research Lab (`/research`)** — the frontend for the separate Python sports-market research
 project: active +EV opportunities, historical opportunities with observation timelines, demo/paper
-trades, and simulated performance. It runs on deterministic synthetic fixtures by default and can
-switch to the v1 Python API with `RESEARCH_API_BASE_URL`; the live local path, including the
+trades, and simulated performance. It always reads the live v1 Python API (default
+`https://162-243-122-231.sslip.io`, overridable with `RESEARCH_API_BASE_URL`); fixtures are test-only; the live local path, including the
 server-side observation-history proxy, was verified on 2026-09-18. See `docs/EV_API_INTEGRATION.md`,
 `docs/INTEGRATION_STATUS.md`, `docs/API_CONTRACT_REQUESTS.md`.
 
@@ -95,7 +95,7 @@ Sports-app-dash/
     api/dashboard/route.ts      GET /api/dashboard[?force=1]
     research/
       layout.tsx                Research shell: hero, ResearchTabs, <main id="main-content">
-      page.tsx                  Active opportunities (KPIs + table + data-source panel)
+      page.tsx                  Active opportunities (live status + KPIs + table + CLV)
       history/page.tsx          Historical opportunities
       trades/page.tsx           Demo trades
       performance/page.tsx      Performance summary + chart
@@ -113,7 +113,8 @@ Sports-app-dash/
       trades-table.tsx          CLIENT demo-trade table
       performance-chart.tsx     SVG cumulative P&L chart + table fallback
       kpi-row.tsx               KPI panels
-      data-source-panel.tsx     Fixtures vs live API, health, contract-request pointer
+      live-status.tsx           Live/Stale/Unavailable, "updated Xs ago", market-data age
+      section.tsx               Shared section frame and empty state
       status-chip.tsx           Shared status chip
   config/
     tracked-teams.ts            Source of truth for tracked teams: key, names, league, order,
@@ -133,8 +134,8 @@ Sports-app-dash/
     types.ts                    API DTOs (contract field names) + UI view models
     client.ts                   Server-side HTTP client for /api/v1 (envelope parsing, timeouts)
     adapter.ts                  DTO → view model: percentages, ET, labels, filters, sorting
-    fixtures.ts                 Deterministic API-shaped synthetic payloads
-    service.ts                  fixtures ⇄ python-api selection (single entry point for pages)
+    fixtures.ts                 Test-only copies of the backend's pinned API examples
+    service.ts                  live API reads, paging, last-good cache (single entry point)
   data/manual-overrides.json    Hand-maintained broadcast overrides
   tests/                        Vitest suites (see "Testing")
   scripts/verify-ui.mjs         Headless-Chromium CDP probe: DOM facts, console, network, screenshots
@@ -209,9 +210,9 @@ is reported as degraded rather than silently ignored.
 ## Data flow (research section)
 
 ```text
-Python read API (contract v1)                     deterministic fixtures (default)
-        ↓ lib/research/client.ts                          ↓
-        └──────────────→ lib/research/service.ts ←────────┘
+Python read API (contract v1, live rows only)
+        ↓ lib/research/client.ts   (15 s timeout, one retry on 502/503/504)
+lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
                                   ↓
                         lib/research/adapter.ts   (DTO → view model)
                                   ↓
@@ -220,12 +221,16 @@ Python read API (contract v1)                     deterministic fixtures (defaul
               components/research/** (client: tables, filters, chart)
 ```
 
-- `RESEARCH_API_BASE_URL` (server-only) selects the live API; unset → fixtures.
-- `RESEARCH_API_ENVIRONMENT` (server-only, default `live`) selects which API rows are requested
-  (`live` | `synthetic` | `all`); the API's own default is `live`, which hides seeded rows.
-- If the API is configured but unreachable, the service falls back to fixtures **and** surfaces the
-  error in the data-source panel rather than pretending data is live.
-- Components import view models only; they never import fixtures or DTOs.
+- `RESEARCH_API_BASE_URL` (server-only) overrides the hosted API URL. Only `live` rows are read.
+- There is **no synthetic fallback**. On failure a getter returns the last good response this
+  server process holds (`source: "stale"`, with `fetchedAt`) or `data: null` (`unavailable`).
+  `components/research/live-status.tsx` shows Live/Stale/Unavailable and the data's age.
+- List getters page through the API (`fetchAllPages`) and counts use the envelope `total`, never
+  `items.length` (the API caps a page at 200; production exceeded it on 2026-11-14).
+- `components/research/research-auto-refresh.tsx` calls `router.refresh()` every 30 s while the
+  tab is visible, so server components re-fetch without losing client state.
+- Fixtures (`lib/research/fixtures/*.json`) are byte-identical copies of the backend's pinned
+  examples, used only by tests. Components import view models only; never fixtures or DTOs.
 - The frontend contains no quantitative logic: probabilities are decimals in `[0,1]` formatted for
   display, and `expected_return`/`net_pnl`/`return_fraction` are rendered exactly as received.
 
@@ -271,9 +276,8 @@ Python read API (contract v1)                     deterministic fixtures (defaul
 ## Environment and configuration
 
 - **Board: no environment variables.** All board sources are keyless.
-- **Research: `RESEARCH_API_BASE_URL`** and **`RESEARCH_API_ENVIRONMENT`** (both server-only,
-  optional). When the base URL is set the research section reads the Python API; when unset it runs
-  on fixtures. Never prefix them with `NEXT_PUBLIC_`.
+- **Research: `RESEARCH_API_BASE_URL`** (server-only, optional) overrides the hosted API URL.
+  Never prefix it with `NEXT_PUBLIC_`.
 - No `.env`, `.env.local` or `.env.example` is committed. No `vercel.json`.
 - Code-level configuration: `config/tracked-teams.ts`, `data/manual-overrides.json`,
   60s TTL in `lib/sports/service.ts`, timeouts in `lib/sports/fetch-utils.ts` and
@@ -353,7 +357,7 @@ at the repo root and is not gitignored.
 | Research history | `/research/history` | `opportunities-table.tsx` (history mode) | same | service | `adapter.ts` |
 | Demo trades | `/research/trades` | `trades-table.tsx` | client filter/order | service | `adapter.ts` |
 | Simulated performance | `/research/performance` | `performance-chart.tsx`, `kpi-row.tsx` | — | service | `adapter.toPerformanceView` |
-| Data provenance labelling | `/research/*` | `data-source-panel.tsx` | — | service `source`/`error` | `lib/research/client.ts` |
+| Data freshness labelling | `/research/*` | `live-status.tsx` | — | service `source`/`error` | `lib/research/client.ts` |
 
 ---
 
@@ -364,7 +368,7 @@ configuration and verification, not design:
 
 1. Backend ships its FastAPI read surface (`src/nfr/api`) and deterministic seed data.
 2. Set `RESEARCH_API_BASE_URL` (server-only) and open `/research`.
-3. The data-source panel switches to "Python API" and shows health/ingest timestamps.
+3. The live-status bar shows "Live" with the update and market-data ages.
 4. Record the result in `docs/INTEGRATION_STATUS.md`.
 
 Supporting documents:
@@ -398,9 +402,8 @@ Never re-derive quantitative values in JavaScript, and never call the Python API
    rewrite or retirement (backlog B-1).
 4. **Research production depends on one hosted API.** Since 2026-11-14 the read-only API is hosted at
    `https://162-243-122-231.sslip.io`. On Vercel, `lib/research/service.ts` falls back to that URL
-   when `RESEARCH_API_BASE_URL` is unset. If the API is down or slow (6 s client timeout), list
-   pages fall back to the labelled synthetic fixtures. Monitoring and closing-line evidence show
-   `unavailable` instead, and realized-P&L KPIs say "Unavailable" rather than showing fixture P&L.
+   when `RESEARCH_API_BASE_URL` is unset. If the API is down or slow (15 s timeout, one retry),
+   pages show the last good data labelled Stale, or Unavailable; never synthetic fixtures.
 
 **Medium impact**
 
