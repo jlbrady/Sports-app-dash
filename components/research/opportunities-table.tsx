@@ -63,6 +63,10 @@ export function OpportunitiesTable({
     () => Array.from(new Set(opportunities.map((item) => item.league))).sort(),
     [opportunities]
   );
+  const sports = useMemo(
+    () => Array.from(new Set(opportunities.map((item) => item.sport))).sort(),
+    [opportunities]
+  );
 
   const rows = useMemo(() => {
     const scoped = mode === "active" ? opportunities : opportunities;
@@ -105,6 +109,23 @@ export function OpportunitiesTable({
         </Box>
 
         <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+          <TextField
+            label="Sport"
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, sport: event.target.value }))
+            }
+            select
+            size="small"
+            sx={{ minWidth: 150 }}
+            value={filters.sport}
+          >
+            <MenuItem value="ALL">All sports</MenuItem>
+            {sports.map((sport) => (
+              <MenuItem key={sport} value={sport}>
+                {sport}
+              </MenuItem>
+            ))}
+          </TextField>
           <TextField
             label="League"
             onChange={(event) =>
@@ -267,7 +288,16 @@ export function OpportunitiesTable({
                         {row.modelLabel}
                       </Typography>
                     </TableCell>
-                    <TableCell>{row.selectionLabel}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2">{row.selectionLabel}</Typography>
+                      <Chip
+                        color={row.environment === "synthetic" ? "warning" : "default"}
+                        label={row.environmentLabel}
+                        size="small"
+                        sx={{ mt: 0.5 }}
+                        variant="outlined"
+                      />
+                    </TableCell>
                     <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
                       {row.marketPricePercent}
                     </TableCell>
@@ -292,9 +322,16 @@ export function OpportunitiesTable({
                       {row.expectedReturnPercent}
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2">{row.detectedAtEt}</Typography>
+                      <Typography variant="body2">Quote {row.quoteObservedAtEt}</Typography>
                       <Typography color="text.secondary" variant="caption">
-                        {row.quoteAge}
+                        {row.quoteSource} · {row.quoteAge}
+                      </Typography>
+                      <Typography
+                        color="text.secondary"
+                        sx={{ display: "block" }}
+                        variant="caption"
+                      >
+                        Detected {row.detectedAtEt}
                       </Typography>
                     </TableCell>
                     <TableCell>

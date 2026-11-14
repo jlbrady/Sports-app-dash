@@ -1,4 +1,5 @@
 import type {
+  DataEnvironment,
   DemoTradeDto,
   DemoTradeStatus,
   HealthDto,
@@ -144,6 +145,17 @@ export function formatLiquidity(value: number | null | undefined) {
   }
 
   return `${value.toLocaleString("en-US", { maximumFractionDigits: 0 })} contracts available`;
+}
+
+export function formatEnvironment(value: DataEnvironment | null | undefined) {
+  const labels: Record<DataEnvironment, string> = {
+    live: "Live",
+    synthetic: "Synthetic",
+    mixed: "Mixed live + synthetic",
+    none: "No data"
+  };
+
+  return value ? labels[value] ?? value : "Provenance unknown";
 }
 
 /** Market label from contract fields: type, strike and period. */
@@ -306,6 +318,8 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     bestEdgePoints: formatEdgePoints(dto.best_probability_edge ?? null),
     bestObservedAtEt: formatEtDateTime(dto.best_observed_at ?? null),
     detectedAtEt: formatEtDateTime(dto.last_detected_at),
+    quoteObservedAtEt: formatEtDateTime(latest?.observed_at),
+    quoteSource: latest?.source ?? "Source not recorded",
     lastDetectedAtIso: dto.last_detected_at,
     status: dto.status,
     statusLabel: status.label,
@@ -316,17 +330,41 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     tradeCount: dto.trade_count ?? 0,
     statusReason: dto.status_reason ?? null,
     observations,
-    environment: dto.data_environment
+    environment: dto.data_environment,
+    environmentLabel: formatEnvironment(dto.data_environment)
   };
 }
 
 export function toTradeView(dto: DemoTradeDto): TradeView {
   const status = tradeStatusCopy[dto.status] ?? { label: dto.status, tone: "idle" as const };
+  const settlementStatus = dto.settlement_status ?? (dto.status === "open" ? "pending" : "resolved");
+  const settlementStatusLabel =
+    settlementStatus === "resolved"
+      ? "Resolved"
+      : settlementStatus === "unresolved"
+        ? "Unresolved"
+        : "Pending";
+  const executionAssumptionLabel =
+    dto.execution_assumption === "assumed_taker_fill_at_observed_ask"
+      ? "Assumed taker fill at observed ask"
+      : dto.execution_assumption ?? "Legacy demo entry (assumption not recorded)";
+  const settlementLabel =
+    settlementStatus === "unresolved"
+      ? "unresolved — no authoritative result"
+      : dto.settlement_price === null
+        ? "pending"
+        : dto.settlement_price === 1
+          ? "settled 1 (won)"
+          : dto.settlement_price === 0
+            ? "settled 0 (lost)"
+            : dto.settlement_price.toFixed(4);
 
   return {
     id: dto.demo_trade_id,
     strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
+    sport: dto.event?.sport ?? "unknown",
+    league: dto.event?.league ?? "unknown",
     marketLabel: formatMarketLabel(dto.market),
     selectionLabel: formatSelectionLabel(dto.selection, dto.market),
     status: dto.status,
@@ -335,14 +373,7 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     stakeLabel: formatCurrency(dto.stake),
     entryPricePercent: formatPercentFromDecimal(dto.entry_price, 1),
     entryExpectedReturnPercent: formatSignedPercentFromDecimal(dto.entry_expected_return),
-    settlementLabel:
-      dto.settlement_price === null
-        ? "pending"
-        : dto.settlement_price === 1
-          ? "settled 1 (won)"
-          : dto.settlement_price === 0
-            ? "settled 0 (lost)"
-            : dto.settlement_price.toFixed(4),
+    settlementLabel,
     payoutLabel: formatCurrency(dto.payout),
     grossPnlLabel: formatCurrency(dto.gross_pnl, { signed: true }),
     netPnlLabel: formatCurrency(dto.net_pnl, { signed: true }),
@@ -350,8 +381,23 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     returnPercentLabel: formatSignedPercentFromDecimal(dto.return_fraction),
     openedAtEt: formatEtDateTime(dto.opened_at),
     closedAtEt: dto.closed_at ? formatEtDateTime(dto.closed_at) : null,
+    entrySourceLabel: dto.entry_source ?? "Source not recorded",
+    entryObservedAtEt: formatEtDateTime(dto.entry_observed_at ?? dto.opened_at),
+    entryQuoteAge: formatQuoteAge(dto.entry_quote_age_seconds),
+    entryLiquidityLabel: formatLiquidity(dto.entry_available_liquidity),
+    entryFeesLabel:
+      dto.entry_fees_total === null || dto.entry_fees_total === undefined
+        ? "Fee total not recorded"
+        : `${formatCurrency(dto.entry_fees_total)} total`,
+    executionAssumptionLabel,
+    settlementStatus,
+    settlementStatusLabel,
+    settlementSourceLabel: dto.settlement_source ?? "Settlement source not recorded",
+    settlementObservedAtEt: formatEtDateTime(dto.settlement_observed_at ?? dto.closed_at),
+    settlementNote: dto.settlement_note ?? null,
     isSimulated: dto.is_simulated,
-    environment: dto.data_environment
+    environment: dto.data_environment,
+    environmentLabel: formatEnvironment(dto.data_environment)
   };
 }
 
@@ -373,7 +419,22 @@ export function toPerformanceView(
     void: summary.voids,
     settledTrades,
     windowLabel: `${formatEtDateLong(summary.since)} → ${formatEtDateLong(summary.until)}`,
-    series: series.map(toPerformancePointView)
+    series: series.map(toPerformancePointView),
+    breakdownByLeague: (summary.breakdown_by_league ?? []).map((row) => ({
+      sport: row.sport,
+      league: row.league,
+      totalTrades: row.total_trades,
+      openTrades: row.open_trades,
+      closedTrades: row.closed_trades,
+      wins: row.wins,
+      losses: row.losses,
+      pushes: row.pushes,
+      voids: row.voids,
+      totalStakeLabel: formatCurrency(row.total_staked),
+      realizedNetPnlLabel: formatCurrency(row.realized_net_pnl, { signed: true }),
+      realizedNetPnlValue: row.realized_net_pnl,
+      returnPercentLabel: formatSignedPercentFromDecimal(row.realized_return_fraction)
+    }))
   };
 }
 
@@ -392,7 +453,7 @@ export function toHealthView(dto: HealthDto): HealthView {
   const environmentLabel: Record<string, string> = {
     live: "Live data",
     synthetic: "Synthetic seed data",
-    mixed: "Mixed live + synthetic data",
+    mixed: "Store contains live + synthetic",
     none: "No data ingested yet"
   };
 
@@ -442,6 +503,7 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
     dto.runner.stale ||
     dto.runner.status === "budget_exhausted" ||
     dto.runner.consecutive_failures > 0;
+  const coverage = dto.paper_coverage;
 
   return {
     status: dto.runner.status,
@@ -482,7 +544,29 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
         tone: drawdown > 0 ? "negative" : "neutral"
       }
     ],
-    generatedAtLabel: formatEtDateTime(dto.generated_at)
+    generatedAtLabel: formatEtDateTime(dto.generated_at),
+    coverageGeneratedAtLabel: formatEtDateTime(coverage?.generated_at),
+    coverageRows: (coverage?.leagues ?? []).map((row) => ({
+      sport: row.sport,
+      league: row.league,
+      events: row.events,
+      observations: row.observations,
+      freshEligibleMarkets: row.fresh_eligible_markets,
+      positiveNetEvCandidates: row.positive_net_ev_candidates,
+      paperEntries: row.paper_entries,
+      rejectionSummary:
+        row.rejection_reasons.length > 0
+          ? row.rejection_reasons
+              .slice(0, 3)
+              .map((reason) => `${reason.count}× ${reason.reason}`)
+              .join("; ")
+          : "none recorded",
+      settlementCoverageLabel: row.settlement_coverage.replaceAll("_", " "),
+      coverageGap: row.coverage_gap
+    })),
+    unsupportedCoverage: (coverage?.unsupported ?? []).map(
+      (row) => `${row.sport}${row.league ? ` · ${row.league}` : ""}: ${row.reason}`
+    )
   };
 }
 
@@ -498,6 +582,7 @@ export function toProspectiveDecisionView(dto: ProspectiveDecisionDto): Prospect
 }
 
 export interface OpportunityFilters {
+  sport: string | "ALL";
   league: string | "ALL";
   /** null means "no threshold" — the backend can return cost-negative rows that are still useful. */
   minExpectedReturn: number | null;
@@ -505,6 +590,7 @@ export interface OpportunityFilters {
 }
 
 export const defaultOpportunityFilters: OpportunityFilters = {
+  sport: "ALL",
   league: "ALL",
   minExpectedReturn: null,
   status: "ALL"
@@ -512,6 +598,10 @@ export const defaultOpportunityFilters: OpportunityFilters = {
 
 export function filterOpportunities(views: OpportunityView[], filters: OpportunityFilters) {
   return views.filter((view) => {
+    if (filters.sport !== "ALL" && view.sport !== filters.sport) {
+      return false;
+    }
+
     if (filters.league !== "ALL" && view.league !== filters.league) {
       return false;
     }

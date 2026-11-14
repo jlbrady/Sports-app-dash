@@ -108,7 +108,9 @@ describe("research view models", () => {
       expectedReturnPercent: `-${Math.abs(latest.expected_return! * 100).toFixed(1)}%`,
       observationCount: dto.observation_count,
       tradeCount: dto.trade_count,
-      statusReason: dto.status_reason
+      statusReason: dto.status_reason,
+      quoteSource: latest.source,
+      environmentLabel: "Synthetic"
     });
     expect(view.expectedReturn).toBe(latest.expected_return);
     expect(view.bestExpectedReturnPercent).toBe(
@@ -129,6 +131,47 @@ describe("research view models", () => {
       isSimulated: true
     });
     expect(view.netPnlValue).toBe(won.net_pnl);
+    expect(view.sport).toBe(won.event?.sport);
+    expect(view.league).toBe(won.event?.league);
+  });
+
+  it("labels observed quotes separately from assumed paper fills and settlement evidence", () => {
+    const trade = fixtureTrades[0];
+    const view = toTradeView({
+      ...trade,
+      entry_source: "owls_insight",
+      entry_observed_at: "2026-09-18T12:05:30Z",
+      entry_quote_age_seconds: 12,
+      entry_available_liquidity: 640,
+      entry_fees_total: 1.25,
+      execution_assumption: "assumed_taker_fill_at_observed_ask",
+      settlement_status: "unresolved",
+      settlement_source: "kalshi_market_result",
+      settlement_observed_at: null,
+      settlement_note: "authoritative result unavailable"
+    });
+
+    expect(view.entrySourceLabel).toBe("owls_insight");
+    expect(view.entryObservedAtEt).toContain("ET");
+    expect(view.entryQuoteAge).toBe("12s old");
+    expect(view.entryLiquidityLabel).toContain("640 contracts");
+    expect(view.entryFeesLabel).toBe("$1.25 total");
+    expect(view.executionAssumptionLabel).toBe("Assumed taker fill at observed ask");
+    expect(view.settlementStatusLabel).toBe("Unresolved");
+    expect(view.settlementLabel).toContain("no authoritative result");
+    expect(view.settlementNote).toBe("authoritative result unavailable");
+  });
+
+  it("keeps legacy demo entries honest when execution provenance is absent", () => {
+    const view = toTradeView({
+      ...fixtureTrades[0],
+      entry_source: null,
+      execution_assumption: null
+    });
+
+    expect(view.executionAssumptionLabel).toContain("assumption not recorded");
+    expect(view.entrySourceLabel).toBe("Source not recorded");
+    expect(view.settlementStatus).toBe("resolved");
   });
 
   it("builds a performance view from the canonical summary and series", () => {
@@ -142,6 +185,10 @@ describe("research view models", () => {
     expect(view.series.at(-1)?.cumulativeValue).toBe(
       fixturePerformanceSeries.at(-1)?.cumulative_realized_net_pnl
     );
+    expect(view.breakdownByLeague[0]).toMatchObject({
+      league: "MLB",
+      realizedNetPnlValue: fixturePerformanceSummary.breakdown_by_league?.[0].realized_net_pnl
+    });
   });
 });
 
@@ -170,6 +217,12 @@ describe("research filtering and sorting", () => {
   it("filters by league and status", () => {
     const mlb = filterOpportunities(views, { ...defaultOpportunityFilters, league: "MLB" });
     expect(mlb).toHaveLength(views.length);
+
+    const baseball = filterOpportunities(views, {
+      ...defaultOpportunityFilters,
+      sport: "baseball"
+    });
+    expect(baseball).toHaveLength(views.length);
 
     const activeOnly = filterOpportunities(views, {
       ...defaultOpportunityFilters,

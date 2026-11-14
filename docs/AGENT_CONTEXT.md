@@ -221,7 +221,7 @@ Python read API (contract v1)                     deterministic fixtures (defaul
 ```
 
 - `RESEARCH_API_BASE_URL` (server-only) selects the live API; unset → fixtures.
-- `RESEARCH_API_ENVIRONMENT` (server-only, default `all`) selects which API rows are requested
+- `RESEARCH_API_ENVIRONMENT` (server-only, default `live`) selects which API rows are requested
   (`live` | `synthetic` | `all`); the API's own default is `live`, which hides seeded rows.
 - If the API is configured but unreachable, the service falls back to fixtures **and** surfaces the
   error in the data-source panel rather than pretending data is live.

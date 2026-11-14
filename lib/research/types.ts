@@ -139,6 +139,17 @@ export interface DemoTradeDto {
   return_fraction: number | null;
   is_simulated: boolean;
   data_environment: DataEnvironment;
+  /** Additive paper-demo provenance. Older API/fixture payloads may omit these fields. */
+  entry_source?: string | null;
+  entry_observed_at?: string | null;
+  entry_quote_age_seconds?: number | null;
+  entry_available_liquidity?: number | null;
+  entry_fees_total?: number | null;
+  execution_assumption?: string | null;
+  settlement_status?: "pending" | "resolved" | "unresolved";
+  settlement_source?: string | null;
+  settlement_observed_at?: string | null;
+  settlement_note?: string | null;
   event?: EventDto | null;
   market?: MarketDto | null;
 }
@@ -164,6 +175,22 @@ export interface PerformanceSummaryDto {
   average_entry_probability_edge?: number | null;
   first_opened_at?: string | null;
   last_closed_at?: string | null;
+  breakdown_by_league?: LeaguePerformanceDto[];
+}
+
+export interface LeaguePerformanceDto {
+  sport: string;
+  league: string;
+  total_trades: number;
+  open_trades: number;
+  closed_trades: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  voids: number;
+  total_staked: number;
+  realized_net_pnl: number;
+  realized_return_fraction: number;
 }
 
 export interface PerformancePointDto {
@@ -238,6 +265,8 @@ export interface OpportunityView {
   bestEdgePoints: string;
   bestObservedAtEt: string;
   detectedAtEt: string;
+  quoteObservedAtEt: string;
+  quoteSource: string;
   lastDetectedAtIso: string;
   status: OpportunityStatus;
   statusLabel: string;
@@ -249,12 +278,15 @@ export interface OpportunityView {
   statusReason: string | null;
   observations: ObservationView[];
   environment: DataEnvironment;
+  environmentLabel: string;
 }
 
 export interface TradeView {
   id: string;
   strategyLabel: string;
   eventName: string;
+  sport: string;
+  league: string;
   marketLabel: string;
   selectionLabel: string;
   status: DemoTradeStatus;
@@ -271,8 +303,20 @@ export interface TradeView {
   returnPercentLabel: string;
   openedAtEt: string;
   closedAtEt: string | null;
+  entrySourceLabel: string;
+  entryObservedAtEt: string;
+  entryQuoteAge: string;
+  entryLiquidityLabel: string;
+  entryFeesLabel: string;
+  executionAssumptionLabel: string;
+  settlementStatus: "pending" | "resolved" | "unresolved";
+  settlementStatusLabel: string;
+  settlementSourceLabel: string;
+  settlementObservedAtEt: string;
+  settlementNote: string | null;
   isSimulated: boolean;
   environment: DataEnvironment;
+  environmentLabel: string;
 }
 
 export interface PerformancePointView {
@@ -297,6 +341,23 @@ export interface PerformanceView {
   settledTrades: number;
   windowLabel: string;
   series: PerformancePointView[];
+  breakdownByLeague: LeaguePerformanceView[];
+}
+
+export interface LeaguePerformanceView {
+  sport: string;
+  league: string;
+  totalTrades: number;
+  openTrades: number;
+  closedTrades: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  voids: number;
+  totalStakeLabel: string;
+  realizedNetPnlLabel: string;
+  realizedNetPnlValue: number;
+  returnPercentLabel: string;
 }
 
 export interface HealthView {
@@ -361,7 +422,28 @@ export interface ProspectiveDecisionDto {
 export interface MonitoringDto {
   runner: RunnerHealthDto;
   prospective: ProspectiveSummaryDto;
+  paper_coverage?: PaperCoverageDto;
   generated_at: string;
+}
+
+export interface PaperCoverageLeagueDto {
+  sport: string;
+  league: string;
+  events: number;
+  observations: number;
+  fresh_eligible_markets: number;
+  positive_net_ev_candidates: number;
+  paper_entries: number;
+  paper_duplicates?: number;
+  rejection_reasons: Array<{ reason: string; count: number }>;
+  settlement_coverage: string;
+  coverage_gap: string | null;
+}
+
+export interface PaperCoverageDto {
+  generated_at: string | null;
+  leagues: PaperCoverageLeagueDto[];
+  unsupported: Array<{ sport: string; league: string | null; reason: string }>;
 }
 
 /** View model: formatting only, never a re-derivation of a backend quantity. */
@@ -389,6 +471,22 @@ export interface MonitoringView {
   paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];
   prospectiveDecisions: ProspectiveDecisionView[];
   generatedAtLabel: string;
+  coverageGeneratedAtLabel: string;
+  coverageRows: PaperCoverageView[];
+  unsupportedCoverage: string[];
+}
+
+export interface PaperCoverageView {
+  sport: string;
+  league: string;
+  events: number;
+  observations: number;
+  freshEligibleMarkets: number;
+  positiveNetEvCandidates: number;
+  paperEntries: number;
+  rejectionSummary: string;
+  settlementCoverageLabel: string;
+  coverageGap: string | null;
 }
 
 export interface ProspectiveDecisionView {

@@ -146,12 +146,20 @@ export function ObservationsTable({
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Chip
-                    color={row.scopeLabel === "Census" ? "warning" : "default"}
-                    label={row.scopeLabel}
-                    size="small"
-                    variant="outlined"
-                  />
+                  <Stack alignItems="flex-start" spacing={0.5}>
+                    <Chip
+                      color={row.scopeLabel === "Census" ? "warning" : "default"}
+                      label={row.scopeLabel}
+                      size="small"
+                      variant="outlined"
+                    />
+                    <Chip
+                      color={row.environment === "synthetic" ? "warning" : "default"}
+                      label={row.environment === "synthetic" ? "Synthetic" : "Live"}
+                      size="small"
+                      variant="outlined"
+                    />
+                  </Stack>
                 </TableCell>
                 <TableCell>{row.decisionLabel}</TableCell>
                 <TableCell>{row.researchDecisionLabel}</TableCell>

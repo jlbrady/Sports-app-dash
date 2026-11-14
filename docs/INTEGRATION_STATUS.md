@@ -50,7 +50,8 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 
 - The API's list endpoints default to `environment=live`; seeded/paper rows are invisible unless
   `environment=all|synthetic` is passed. The service now sends
-  `RESEARCH_API_ENVIRONMENT` (default `all`) and the UI labels each row's environment.
+  `RESEARCH_API_ENVIRONMENT` (default `live`) so official paper-demo aggregates exclude synthetic
+  baseline rows; the UI labels each row's environment when the operator explicitly requests all.
 - Contract names replaced the provisional fixture names: `status` (+ `status_reason`),
   `selection_label`, `best_expected_return` / `best_probability_edge` / `best_observed_at`,
   `realized_net_pnl` / `total_staked` / `realized_return_fraction`, `wins/losses/pushes/voids`,

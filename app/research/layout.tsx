@@ -1,4 +1,4 @@
-import { Box, Chip, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Chip, Paper, Stack, Typography } from "@mui/material";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -28,7 +28,7 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
             <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
               <Chip color="primary" label="Quantitative research" />
               <Chip label="◎ Read-only" variant="outlined" />
-              <Chip label="Paper trades only" variant="outlined" />
+              <Chip color="warning" label="Paper Trading / Demo" />
             </Stack>
             <Typography color="text.secondary" variant="overline">
               Market research
@@ -42,6 +42,12 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
               edge, expected return, settlement and P&amp;L — and this dashboard presents them
               read-only. Nothing here places a wager.
             </Typography>
+            <Alert severity="warning" variant="outlined">
+              <strong>Paper Trading / Demo.</strong> Entries are simulated at an observed market
+              quote and labelled as assumed taker fills. No real-money order is submitted. Estimated
+              EV is not realized performance, and live, synthetic and mixed data are always labelled
+              separately.
+            </Alert>
           </Stack>
         </Paper>
 

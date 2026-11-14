@@ -1,0 +1,5 @@
+.next
+node_modules
+tmp-ui-verify
+tsconfig.tsbuildinfo
+.git

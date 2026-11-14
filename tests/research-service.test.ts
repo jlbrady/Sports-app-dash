@@ -147,6 +147,22 @@ describe("research service seam", () => {
     expect(historyObservations.data).toHaveLength(3);
   });
 
+  it("uses the read-only HTTPS API on Vercel when no environment override is set", () => {
+    const originalVercel = process.env.VERCEL;
+    delete process.env.RESEARCH_API_BASE_URL;
+    process.env.VERCEL = "1";
+
+    try {
+      expect(getResearchDataSource()).toBe("python-api");
+    } finally {
+      if (originalVercel === undefined) {
+        delete process.env.VERCEL;
+      } else {
+        process.env.VERCEL = originalVercel;
+      }
+    }
+  });
+
   it("reads the same getters from a live API when the base URL is set", async () => {
     process.env.RESEARCH_API_BASE_URL = baseUrl;
 

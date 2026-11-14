@@ -41,8 +41,22 @@ export interface ResearchResult<T> {
   generatedAt: string;
 }
 
+/**
+ * The Vercel project has no CLI/env token in the integration environment. This public,
+ * read-only endpoint is used only when Vercel is serving the app; local development remains
+ * fixture-first unless RESEARCH_API_BASE_URL is explicitly supplied.
+ */
+export const DEPLOYED_RESEARCH_API_BASE_URL = "https://162-243-122-231.sslip.io";
+
+function configuredResearchBaseUrl() {
+  return (
+    process.env.RESEARCH_API_BASE_URL ??
+    (process.env.VERCEL ? DEPLOYED_RESEARCH_API_BASE_URL : undefined)
+  );
+}
+
 export function getResearchDataSource(): ResearchDataSource {
-  return process.env.RESEARCH_API_BASE_URL ? "python-api" : "fixtures";
+  return configuredResearchBaseUrl() ? "python-api" : "fixtures";
 }
 
 /**
@@ -84,16 +98,16 @@ export async function getMonitoring(): Promise<ResearchResult<MonitoringDto | nu
 }
 
 /**
- * The API's list endpoints default to `environment=live`, which hides seeded/lab rows.
- * The dashboard shows everything by default (each row carries its own `data_environment`)
- * and the filter can be pinned with RESEARCH_API_ENVIRONMENT=live|synthetic|all.
+ * Official paper-demo reads default to `live`, so seeded/demo-baseline rows cannot contaminate
+ * aggregate performance. Synthetic/history review remains explicit via
+ * RESEARCH_API_ENVIRONMENT=synthetic|all.
  */
 export function getResearchEnvironment() {
-  return process.env.RESEARCH_API_ENVIRONMENT ?? "all";
+  return process.env.RESEARCH_API_ENVIRONMENT ?? "live";
 }
 
 function getClient(): ResearchClient | null {
-  const baseUrl = process.env.RESEARCH_API_BASE_URL;
+  const baseUrl = configuredResearchBaseUrl();
 
   return baseUrl ? createResearchClient(baseUrl) : null;
 }

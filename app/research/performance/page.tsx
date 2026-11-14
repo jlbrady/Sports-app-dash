@@ -3,6 +3,7 @@ import { Box, Paper, Stack, Typography } from "@mui/material";
 import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { PerformanceChart } from "@/components/research/performance-chart";
+import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
 import { toHealthView, toPerformanceView } from "@/lib/research/adapter";
 import { getHealth, getPerformanceSeries, getPerformanceSummary } from "@/lib/research/service";
 
@@ -23,9 +24,9 @@ export default async function ResearchPerformancePage() {
       <KpiRow
         items={[
           {
-            label: "Total net P&L",
+            label: "Realized paper net P&L",
             value: view.totalNetPnlLabel,
-            detail: `Simulated stake deployed: ${view.totalStakeLabel}`,
+            detail: `Settled simulated stake: ${view.totalStakeLabel}; estimated entry EV is excluded.`,
             tone: view.totalNetPnlValue >= 0 ? "positive" : "negative"
           },
           {
@@ -57,6 +58,7 @@ export default async function ResearchPerformancePage() {
       >
         <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
           <PerformanceChart points={view.series} />
+          <PerformanceBreakdown rows={view.breakdownByLeague} />
 
           <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
             <Typography color="text.secondary" variant="overline">
@@ -72,7 +74,8 @@ export default async function ResearchPerformancePage() {
             </Stack>
             <Typography color="text.secondary" sx={{ lineHeight: 1.7, mt: 1.25 }} variant="body2">
               P&amp;L, return and settlement values are computed by the Python backend. The dashboard
-              sorts and formats them only — it never re-derives trade maths.
+              sorts and formats them only — it never re-derives trade maths. Realized paper results
+              are shown separately from estimates, and a winning sample does not validate an edge.
             </Typography>
           </Paper>
         </Box>

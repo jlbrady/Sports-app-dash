@@ -64,13 +64,14 @@ const scenarios = {
       steps: [
         { action: "goto", url: `${base}/research` },
         { action: "expandFirstRow", label: "expand-row" },
-        { action: "selectOption", fieldIndex: 2, optionText: "Active", label: "status-filter" },
-        { action: "selectOption", fieldIndex: 1, optionText: "≥ 3% EV", label: "min-ev-filter" },
+        { action: "selectOption", fieldIndex: 3, optionText: "Active", label: "status-filter" },
+        { action: "selectOption", fieldIndex: 2, optionText: "≥ 3% EV", label: "min-ev-filter" },
+        { action: "selectOption", fieldIndex: 1, optionText: "NHL", label: "league-filter" },
         { action: "click", selector: 'a[href="/research/history"]', label: "tab-history" },
         { action: "wait", ms: 2500 },
         { action: "click", selector: 'a[href="/research/trades"]', label: "tab-trades" },
         { action: "wait", ms: 2500 },
-        { action: "selectOption", fieldIndex: 0, optionText: "Won", label: "trade-status-filter" },
+        { action: "selectOption", fieldIndex: 2, optionText: "Won", label: "trade-status-filter" },
         { action: "click", selector: 'a[href="/research/performance"]', label: "tab-performance" },
         { action: "wait", ms: 2500 }
       ]

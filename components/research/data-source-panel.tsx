@@ -3,6 +3,7 @@ import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
 import { Alert, Chip, Divider, Paper, Stack, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
+import { formatEtDateTime } from "@/lib/research/adapter";
 import type { HealthView, ResearchDataSource } from "@/lib/research/types";
 
 /**
@@ -23,15 +24,21 @@ export function DataSourcePanel({
   health: HealthView | null;
 }) {
   const fixturesOnly = source === "fixtures";
+  const unavailable = source === "unavailable";
   const host = baseUrl ? safeHost(baseUrl) : null;
+  const sourceLabel = fixturesOnly
+    ? "Synthetic fixtures"
+    : unavailable
+      ? "API unavailable"
+      : "Python API";
 
   return (
     <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
       <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
         <Chip
-          color={fixturesOnly ? "warning" : "primary"}
+          color={fixturesOnly ? "warning" : unavailable ? "error" : "primary"}
           icon={fixturesOnly ? <ScienceRoundedIcon /> : <SensorsRoundedIcon />}
-          label={fixturesOnly ? "Synthetic fixtures" : "Python API"}
+          label={sourceLabel}
         />
         <Chip
           label={health ? health.environmentLabel : fixturesOnly ? "Deterministic demo data" : "Live environment"}
@@ -46,12 +53,15 @@ export function DataSourcePanel({
       <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.7 }} variant="body2">
         {fixturesOnly
           ? "This section is running on deterministic synthetic fixtures that mirror the backend contract exactly. No quantitative value here is live or tradeable."
-          : "This section is reading the Python research backend over its read-only v1 API."}
+          : unavailable
+            ? "Operational data is unavailable because no reachable backend was configured."
+            : "This section is reading the Python research backend over its read-only v1 API."}
       </Typography>
 
       {error ? (
         <Alert severity="warning" sx={{ mt: 1.5 }} variant="outlined">
-          {error} — showing synthetic fixtures instead.
+          {error}
+          {fixturesOnly ? " — showing synthetic fixtures instead." : " — no live state is implied."}
         </Alert>
       ) : null}
 
@@ -63,7 +73,7 @@ export function DataSourcePanel({
             Fetched
           </Typography>
           <Typography sx={{ fontFamily: "var(--font-mono)" }} variant="caption">
-            {generatedAt}
+            {formatEtDateTime(generatedAt)}
           </Typography>
         </Stack>
         {health ? (

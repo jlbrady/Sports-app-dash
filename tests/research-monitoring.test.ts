@@ -133,6 +133,41 @@ describe("toMonitoringView", () => {
     expect(view.statusTone).toBe("neutral");
   });
 
+  it("surfaces persisted per-league coverage and explicit gaps", () => {
+    const view = toMonitoringView({
+      ...dto(),
+      paper_coverage: {
+        generated_at: "2026-11-14T03:37:36Z",
+        leagues: [
+          {
+            sport: "icehockey",
+            league: "NHL",
+            events: 15,
+            observations: 90,
+            fresh_eligible_markets: 44,
+            positive_net_ev_candidates: 0,
+            paper_entries: 0,
+            rejection_reasons: [{ reason: "net edge below threshold", count: 44 }],
+            settlement_coverage: "supported_full_game_binary",
+            coverage_gap: "Kalshi discovery pagination incomplete"
+          }
+        ],
+        unsupported: [
+          { sport: "soccer", league: "EPL", reason: "three-way moneyline not modeled" }
+        ]
+      }
+    });
+
+    expect(view.coverageRows[0]).toMatchObject({
+      league: "NHL",
+      freshEligibleMarkets: 44,
+      positiveNetEvCandidates: 0,
+      coverageGap: "Kalshi discovery pagination incomplete"
+    });
+    expect(view.coverageRows[0].rejectionSummary).toContain("net edge below threshold");
+    expect(view.unsupportedCoverage[0]).toContain("three-way moneyline");
+  });
+
   it("says never rather than implying activity when nothing has run", () => {
     const view = toMonitoringView(
       dto(

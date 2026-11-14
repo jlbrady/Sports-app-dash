@@ -24,13 +24,29 @@ import { StatusChip } from "@/components/research/status-chip";
 
 export function TradesTable({ trades }: { trades: TradeView[] }) {
   const [status, setStatus] = useState<DemoTradeStatus | "ALL">("ALL");
+  const [sport, setSport] = useState("ALL");
+  const [league, setLeague] = useState("ALL");
   const [direction, setDirection] = useState<"asc" | "desc">("desc");
 
   const rows = useMemo(() => {
-    const filtered = status === "ALL" ? trades : trades.filter((trade) => trade.status === status);
+    const filtered = trades.filter(
+      (trade) =>
+        (status === "ALL" || trade.status === status) &&
+        (sport === "ALL" || trade.sport === sport) &&
+        (league === "ALL" || trade.league === league)
+    );
 
     return sortTrades(filtered, direction);
-  }, [trades, status, direction]);
+  }, [trades, status, sport, league, direction]);
+
+  const sports = Array.from(new Set(trades.map((trade) => trade.sport))).sort();
+  const leagues = Array.from(
+    new Set(
+      trades
+        .filter((trade) => sport === "ALL" || trade.sport === sport)
+        .map((trade) => trade.league)
+    )
+  ).sort();
 
   const openRisk = trades
     .filter((trade) => trade.status === "open")
@@ -46,18 +62,54 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
       >
         <Stack spacing={0.75}>
           <Typography color="text.secondary" variant="overline">
-            Demo trades
+            Paper trades · Demo
           </Typography>
           <Typography variant="h6">
             {rows.length} of {trades.length} trades
           </Typography>
           <Typography color="text.secondary" sx={{ maxWidth: 640 }} variant="body2">
-            Paper trades only. Stake, payout, gross and net P&amp;L are computed by the research
-            backend; the dashboard formats them and never re-derives them.
+            Simulated positions only. Entry EV is an estimate made from an observed quote; realized
+            P&amp;L appears only after authoritative settlement. The backend owns stake, fees,
+            payout and P&amp;L.
           </Typography>
         </Stack>
 
         <Stack direction={{ xs: "column", sm: "row" }} gap={1.5} sx={{ alignSelf: { lg: "flex-start" } }}>
+          <TextField
+            label="Sport"
+            onChange={(event) => {
+              setSport(event.target.value);
+              setLeague("ALL");
+            }}
+            select
+            size="small"
+            sx={{ minWidth: 150 }}
+            value={sport}
+          >
+            <MenuItem value="ALL">All sports</MenuItem>
+            {sports.map((value) => (
+              <MenuItem key={value} value={value}>
+                {value}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            label="League"
+            onChange={(event) => setLeague(event.target.value)}
+            select
+            size="small"
+            sx={{ minWidth: 140 }}
+            value={league}
+          >
+            <MenuItem value="ALL">All leagues</MenuItem>
+            {leagues.map((value) => (
+              <MenuItem key={value} value={value}>
+                {value}
+              </MenuItem>
+            ))}
+          </TextField>
+
           <TextField
             label="Status"
             onChange={(event) => setStatus(event.target.value as DemoTradeStatus | "ALL")}
@@ -90,8 +142,9 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
       </Stack>
 
       <Alert severity="info" sx={{ borderRadius: 0 }} variant="outlined">
-        Simulated only — {openRisk > 0 ? `$${openRisk.toLocaleString("en-US")} of paper stake is currently open. ` : ""}
-        No real money, no venue orders, no wagering.
+        Paper Trading / Demo — {openRisk > 0 ? `$${openRisk.toLocaleString("en-US")} of paper stake is currently open. ` : ""}
+        An observed quote is not a confirmed fill; entries use the execution assumption shown below.
+        No real money, venue orders or wagering.
       </Alert>
 
       <TableContainer sx={{ maxHeight: 720 }}>
@@ -99,13 +152,12 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
           <TableHead>
             <TableRow>
               <TableCell>Trade</TableCell>
-              <TableCell>Event</TableCell>
-              <TableCell>Market</TableCell>
-              <TableCell align="right">Stake</TableCell>
-              <TableCell align="right">Entry price</TableCell>
-              <TableCell align="right">Entry EV</TableCell>
-              <TableCell align="right">Settlement</TableCell>
-              <TableCell align="right">Net P&amp;L</TableCell>
+              <TableCell>Market / event</TableCell>
+              <TableCell>Observed entry</TableCell>
+              <TableCell>Assumed fill</TableCell>
+              <TableCell align="right">Est. EV at entry</TableCell>
+              <TableCell>Settlement evidence</TableCell>
+              <TableCell align="right">Realized paper P&amp;L</TableCell>
               <TableCell align="right">Return</TableCell>
               <TableCell>Status</TableCell>
             </TableRow>
@@ -118,26 +170,85 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
                     {trade.id}
                   </Typography>
                   <Typography color="text.secondary" variant="caption">
-                    {trade.strategyLabel} · {trade.openedAtEt}
+                    {trade.strategyLabel} · opened {trade.openedAtEt}
+                  </Typography>
+                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
+                    {trade.sport} · {trade.league} · {trade.environmentLabel} data
                   </Typography>
                 </TableCell>
-                <TableCell sx={{ minWidth: 200 }}>{trade.eventName}</TableCell>
-                <TableCell>
+                <TableCell sx={{ minWidth: 220 }}>
+                  <Typography variant="body2">{trade.eventName}</Typography>
                   <Typography variant="body2">{trade.marketLabel}</Typography>
                   <Typography color="text.secondary" variant="caption">
                     {trade.selectionLabel}
                   </Typography>
                 </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {trade.stakeLabel}
+                <TableCell sx={{ minWidth: 190 }}>
+                  <Typography variant="body2">{trade.entryObservedAtEt}</Typography>
+                  <Typography color="text.secondary" variant="caption">
+                    {trade.entrySourceLabel} · {trade.entryQuoteAge}
+                  </Typography>
+                  <Typography
+                    color="text.secondary"
+                    sx={{ display: "block" }}
+                    variant="caption"
+                  >
+                    {trade.entryLiquidityLabel}
+                  </Typography>
                 </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                  {trade.entryPricePercent}
+                <TableCell sx={{ minWidth: 210 }}>
+                  <Typography variant="body2">
+                    {trade.stakeLabel} at {trade.entryPricePercent}
+                  </Typography>
+                  <Typography color="text.secondary" variant="caption">
+                    {trade.executionAssumptionLabel}
+                  </Typography>
+                  <Typography
+                    color="text.secondary"
+                    sx={{ display: "block" }}
+                    variant="caption"
+                  >
+                    {trade.entryFeesLabel}
+                  </Typography>
                 </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                <TableCell
+                  align="right"
+                  sx={{ fontFamily: "var(--font-mono)", minWidth: 130 }}
+                >
                   {trade.entryExpectedReturnPercent}
+                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
+                    estimate
+                  </Typography>
                 </TableCell>
-                <TableCell align="right">{trade.settlementLabel}</TableCell>
+                <TableCell sx={{ minWidth: 220 }}>
+                  <Chip
+                    color={
+                      trade.settlementStatus === "resolved"
+                        ? "success"
+                        : trade.settlementStatus === "unresolved"
+                          ? "error"
+                          : "default"
+                    }
+                    label={trade.settlementStatusLabel}
+                    size="small"
+                    variant="outlined"
+                  />
+                  <Typography sx={{ mt: 0.5 }} variant="body2">
+                    {trade.settlementLabel}
+                  </Typography>
+                  <Typography color="text.secondary" variant="caption">
+                    {trade.settlementSourceLabel} · {trade.settlementObservedAtEt}
+                  </Typography>
+                  {trade.settlementNote ? (
+                    <Typography
+                      color="text.secondary"
+                      sx={{ display: "block" }}
+                      variant="caption"
+                    >
+                      {trade.settlementNote}
+                    </Typography>
+                  ) : null}
+                </TableCell>
                 <TableCell
                   align="right"
                   sx={{
@@ -151,6 +262,9 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
                   }}
                 >
                   {trade.netPnlLabel}
+                  <Typography color="text.secondary" variant="caption" sx={{ display: "block" }}>
+                    {trade.settlementStatus === "resolved" ? "after settlement" : "not realized"}
+                  </Typography>
                 </TableCell>
                 <TableCell
                   align="right"

@@ -66,9 +66,9 @@ export default async function ResearchActivePage() {
             tone: (averageExpectedReturn ?? 0) >= 0 ? "positive" : "negative"
           },
           {
-            label: "Simulated net P&L",
+            label: "Realized paper net P&L",
             value: formatCurrency(summary.realized_net_pnl, { signed: true }),
-            detail: `Across ${summary.closed_trades} settled paper trades.`,
+            detail: `Realized across ${summary.closed_trades} settled paper trades; separate from estimated entry EV.`,
             tone: summary.realized_net_pnl >= 0 ? "positive" : "negative"
           },
           {
@@ -81,7 +81,7 @@ export default async function ResearchActivePage() {
 
       {noPositiveNetEv ? (
         <Alert severity="info" variant="outlined">
-          No positive net-EV opportunity is present. {views.length} active raw-edge row
+          Paper Trading / Demo: no positive net-EV opportunity is present. {views.length} active raw-edge row
           {views.length === 1 ? "" : "s"} remain visible so the cost-negative result is explicit
           rather than looking like an empty or broken page.
         </Alert>
