@@ -200,7 +200,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 aria-live="polite"
                 sx={{
                   backgroundColor: alpha("#3a4a60", 0.04),
-                  borderRadius: "16px",
+                  borderRadius: "8px",
                   minWidth: { xs: 0, xl: 280 },
                   p: 1.75
                 }}
@@ -262,7 +262,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           </Box>
         </Paper>
 
-        <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+        <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
           <Stack
             direction={{ xs: "column", lg: "row" }}
             gap={2}
@@ -293,7 +293,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 flexWrap: "wrap",
                 gap: 1,
                 "& .MuiToggleButton-root.Mui-focusVisible": {
-                  outline: `2px solid ${alpha("#6a9ee8", 0.85)}`,
+                  outline: `2px solid ${alpha("#2f5b9a", 0.85)}`,
                   outlineOffset: 2
                 }
               }}
@@ -362,7 +362,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               <Paper
                 sx={{
                   backgroundColor: alpha("#3a4a60", 0.04),
-                  borderRadius: "20px",
+                  borderRadius: "8px",
                   gridColumn: { md: "1 / -1" },
                   p: 3,
                   textAlign: "center"
@@ -398,7 +398,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           </Box>
 
           <Stack spacing={2.5}>
-            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Attention queue
               </Typography>
@@ -428,8 +428,8 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                         size="small"
                         sx={{
                           alignSelf: "flex-start",
-                          backgroundColor: alpha(team.state === "source-error" ? "#d98a94" : "#dda45c", 0.16),
-                          borderColor: alpha(team.state === "source-error" ? "#d98a94" : "#dda45c", 0.3)
+                          backgroundColor: alpha(team.state === "source-error" ? "#b3363a" : "#a86512", 0.16),
+                          borderColor: alpha(team.state === "source-error" ? "#b3363a" : "#a86512", 0.3)
                         }}
                         variant="outlined"
                       />
@@ -443,7 +443,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               </Stack>
             </Paper>
 
-            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Source ladder
               </Typography>
@@ -469,7 +469,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
 
             <SourceHealthPanel health={data.sourceHealth ?? []} />
 
-            <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
               <Typography color="text.secondary" variant="overline">
                 Operator notes
               </Typography>
@@ -507,7 +507,7 @@ function SummaryPanel({
     <Paper
       sx={{
         backgroundColor: alpha("#3a4a60", 0.04),
-        borderRadius: "16px",
+        borderRadius: "8px",
         p: 2
       }}
       variant="outlined"
@@ -539,7 +539,7 @@ function SourceRule({
     <Paper
       sx={{
         backgroundColor: alpha("#3a4a60", 0.04),
-        borderRadius: "16px",
+        borderRadius: "8px",
         p: 1.6
       }}
       variant="outlined"

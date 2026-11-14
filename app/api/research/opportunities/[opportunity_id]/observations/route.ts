@@ -12,7 +12,7 @@ export async function GET(
 ) {
   const { opportunity_id: opportunityId } = await context.params;
   const result = await getOpportunityObservations(opportunityId);
-  const items = result.data.map(toObservationView);
+  const items = (result.data ?? []).map(toObservationView);
 
   return NextResponse.json({
     items,

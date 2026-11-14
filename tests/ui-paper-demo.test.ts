@@ -42,40 +42,71 @@ const trade: TradeView = {
   settlementNote: "No authoritative venue result yet.",
   isSimulated: true,
   environment: "live",
-  environmentLabel: "Live"
+  environmentLabel: "Live",
+  lineSourceLabel: "Alternate line",
+  entryAskLabel: "45¢",
+  quantityLabel: "22.22",
+  feePerContractLabel: "1.76¢",
+  evPerContractLabel: "+0.45¢",
+  evPerContractValue: 0.0045,
+  expectedPnlLabel: "+$0.10",
+  expectedPnlValue: 0.1,
+  startsAtEt: "Nov 14, 7:00 PM ET",
+  startsAtIso: "2026-11-15T00:00:00Z",
+  openedAtIso: "2026-11-13T23:00:00Z"
 };
 
 describe("paper demo presentation", () => {
-  it("keeps a persistent paper-demo label on every research route", () => {
+  it("labels every research route as simulated", () => {
     const markup = renderToStaticMarkup(
       createElement(ResearchLayout, { children: createElement("div", null, "content") })
     );
 
-    expect(markup).toContain("Paper Trading / Demo");
-    expect(markup).toContain("No real-money order is submitted");
-    expect(markup).toContain("Stored data updates every 60 seconds");
+    expect(markup).toContain("Simulated · no real orders");
+    expect(markup).toContain("Positions are simulated $10 taker");
   });
 
-  it("separates observed entry, assumed fill, estimates and settlement evidence", () => {
-    const markup = renderToStaticMarkup(createElement(TradesTable, { trades: [trade] }));
+  it("separates open estimates from settled results and shows the reference line", () => {
+    const settled: TradeView = {
+      ...trade,
+      id: "trd_settled",
+      status: "won",
+      statusLabel: "Won",
+      netPnlLabel: "+$12.03",
+      netPnlValue: 12.03,
+      closedAtEt: "Nov 14, 10:00 PM ET",
+      settlementStatus: "resolved"
+    };
+    const markup = renderToStaticMarkup(createElement(TradesTable, { trades: [trade, settled] }));
 
-    expect(markup).toContain("Observed entry");
-    expect(markup).toContain("Assumed fill");
-    expect(markup).toContain("Assumed taker fill at observed ask");
-    expect(markup).toContain("Est. EV at entry");
-    expect(markup).toContain("Settlement evidence");
+    expect(markup).toContain("Open positions (1)");
+    expect(markup).toContain("Settled (1)");
+    expect(markup).toContain("EV / ct");
+    expect(markup).toContain("+0.45¢");
+    expect(markup).toContain("Exp. P&amp;L");
+    expect(markup).toContain("Alternate line");
     expect(markup).toContain("Unresolved");
-    expect(markup).toContain("Realized paper P&amp;L");
-    expect(markup).toContain("not realized");
+    expect(markup).toContain("Realized P&amp;L");
+    expect(markup).toContain("+$12.03");
+    expect(markup).toContain("model estimates, not results");
   });
 
-  it("renders backend-computed sport and league performance without merging it into totals", () => {
+  it("shows an honest empty state when no trade exists", () => {
+    const markup = renderToStaticMarkup(createElement(TradesTable, { trades: [] }));
+
+    expect(markup).toContain("No open positions");
+    expect(markup).toContain("No settled trades yet");
+  });
+
+  it("renders a per-group breakdown with realized P&L only for settled rows", () => {
     const markup = renderToStaticMarkup(
       createElement(PerformanceBreakdown, {
+        title: "By reference line",
+        groupHeader: "Reference line",
         rows: [
           {
-            sport: "icehockey",
-            league: "NHL",
+            sport: "",
+            league: "Main line",
             totalTrades: 2,
             openTrades: 1,
             closedTrades: 1,
@@ -87,14 +118,30 @@ describe("paper demo presentation", () => {
             realizedNetPnlLabel: "+$4.00",
             realizedNetPnlValue: 4,
             returnPercentLabel: "+40.0%"
+          },
+          {
+            sport: "",
+            league: "Alternate line",
+            totalTrades: 1,
+            openTrades: 1,
+            closedTrades: 0,
+            wins: 0,
+            losses: 0,
+            pushes: 0,
+            voids: 0,
+            totalStakeLabel: "$0.00",
+            realizedNetPnlLabel: "$0.00",
+            realizedNetPnlValue: 0,
+            returnPercentLabel: "0.0%"
           }
         ]
       })
     );
 
-    expect(markup).toContain("Paper results by sport and league");
-    expect(markup).toContain("NHL");
+    expect(markup).toContain("By reference line");
+    expect(markup).toContain("Main line");
     expect(markup).toContain("+$4.00");
-    expect(markup).toContain("Open positions are shown separately");
+    // An unsettled group shows a dash, never a fake $0.00 result.
+    expect(markup).not.toContain("$0.00");
   });
 });

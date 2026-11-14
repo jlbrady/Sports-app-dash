@@ -1,45 +1,27 @@
-import { Box, Paper, Typography } from "@mui/material";
+import { Box } from "@mui/material";
 
-import { DataSourcePanel } from "@/components/research/data-source-panel";
+import { LiveStatus } from "@/components/research/live-status";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
-import { toHealthView, toOpportunityView } from "@/lib/research/adapter";
+import { toOpportunityView } from "@/lib/research/adapter";
 import { getHealth, getHistoricalOpportunities } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchHistoryPage() {
   const [history, health] = await Promise.all([getHistoricalOpportunities(), getHealth()]);
-  const views = history.data.map(toOpportunityView);
+  const views = (history.data?.items ?? []).map(toOpportunityView);
 
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gap: 3,
-        gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
-      }}
-    >
-      <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
-        <Paper component="details" sx={{ borderRadius: 2, p: 2 }} variant="outlined">
-          <Typography component="summary" sx={{ cursor: "pointer", fontWeight: 600 }} variant="body2">
-            How completed opportunities are shown
-          </Typography>
-          <Typography color="text.secondary" sx={{ lineHeight: 1.7, mt: 1.25 }} variant="body2">
-            Completed signals keep their observation history. The backend supplies the lifecycle
-            reason shown with each row.
-          </Typography>
-        </Paper>
-
-        <OpportunitiesTable mode="history" opportunities={views} />
-      </Box>
-
-      <DataSourcePanel
-        baseUrl={history.baseUrl}
+    <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+      <LiveStatus
         error={history.error}
-        generatedAt={history.generatedAt}
-        health={health.data ? toHealthView(health.data) : null}
+        fetchedAt={history.fetchedAt}
+        marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
         source={history.source}
       />
+      {history.data ? (
+        <OpportunitiesTable mode="history" opportunities={views} total={history.data.total} />
+      ) : null}
     </Box>
   );
 }

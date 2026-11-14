@@ -21,7 +21,7 @@ export function ResearchTabs() {
 
   return (
     <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-      <Tabs aria-label="Research sections" scrollButtons="auto" value={activeIndex} variant="scrollable">
+      <Tabs aria-label="Research sections" scrollButtons={false} value={activeIndex} variant="scrollable">
         {tabs.map((tab) => (
           <Tab
             component={Link}

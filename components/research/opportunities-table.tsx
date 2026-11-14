@@ -7,6 +7,7 @@ import {
   Collapse,
   IconButton,
   MenuItem,
+  Button,
   Paper,
   Stack,
   Table,
@@ -36,22 +37,26 @@ import type { OpportunityView, ResearchDataSource } from "@/lib/research/types";
 import { StatusChip } from "@/components/research/status-chip";
 
 const minReturnOptions = [
-  { value: "any", label: "Any expected return" },
-  { value: "-1", label: "Cost-negative included only" },
-  { value: "0", label: "≥ 0% EV" },
-  { value: "0.01", label: "≥ 1% EV" },
-  { value: "0.02", label: "≥ 2% EV" },
-  { value: "0.03", label: "≥ 3% EV" },
-  { value: "0.04", label: "≥ 4% EV" }
+  { value: "any", label: "Any EV" },
+  { value: "0.000001", label: "EV > 0 (would trade)" },
+  { value: "0.005", label: "EV ≥ 0.5¢" },
+  { value: "0.01", label: "EV ≥ 1¢" },
+  { value: "0.02", label: "EV ≥ 2¢" }
 ];
+
+const PAGE = 50;
 
 export function OpportunitiesTable({
   opportunities,
-  mode
+  mode,
+  total
 }: {
   opportunities: OpportunityView[];
   mode: "active" | "history";
+  /** Rows the API holds (envelope `total`); may exceed the rows loaded. */
+  total?: number;
 }) {
+  const [visible, setVisible] = useState(PAGE);
   const [sortKey, setSortKey] = useState<OpportunitySortKey>(
     mode === "active" ? "expectedReturn" : "detected"
   );
@@ -86,22 +91,24 @@ export function OpportunitiesTable({
   };
 
   return (
-    <Paper sx={{ minWidth: 0, borderRadius: "8px", overflow: "hidden" }}>
+    <Paper sx={{ minWidth: 0, overflow: "hidden" }}>
       <Stack
         direction="column"
-        gap={2}
+        gap={1.5}
         justifyContent="space-between"
-        sx={{ p: 2.25 }}
+        sx={{ borderBottom: 1, borderColor: "divider", px: { xs: 2, md: 2.5 }, py: 1.75 }}
       >
         <Box>
-          <Typography color="text.secondary" variant="overline">
-            {mode === "active" ? "Active opportunities" : "Historical opportunities"}
+          <Typography component="h2" sx={{ fontWeight: 600 }} variant="subtitle1">
+            {mode === "active" ? "Active opportunities" : "Completed opportunities"} (
+            {rows.length === (total ?? opportunities.length)
+              ? rows.length
+              : `${rows.length} of ${total ?? opportunities.length}`}
+            )
           </Typography>
-          <Typography sx={{ mt: 0.4 }} variant="h6">
-            {rows.length} of {opportunities.length} shown
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
-            Net EV is the estimated return after costs, per $1 payout. Expand a row for details and price history.
+          <Typography color="text.secondary" sx={{ mt: 0.25 }} variant="body2">
+            Prices and EV in cents per $1-payout contract. EV after fee = fair − ask − fee at the
+            $10 paper size. Expand a row for its price history.
           </Typography>
         </Box>
 
@@ -223,15 +230,15 @@ export function OpportunitiesTable({
               </TableCell>
               <TableCell>Market</TableCell>
               <TableCell>Selection</TableCell>
-              <TableCell align="right">Market price</TableCell>
-              <TableCell align="right">Fair prob.</TableCell>
+              <TableCell align="right">Ask</TableCell>
+              <TableCell align="right">Fair</TableCell>
               <TableCell align="right">
                 <TableSortLabel
                   active={sortKey === "edge"}
                   direction={sortKey === "edge" ? sortDirection : "asc"}
                   onClick={() => handleSort("edge")}
                 >
-                  Edge
+                  Raw edge
                 </TableSortLabel>
               </TableCell>
               <TableCell align="right">
@@ -240,7 +247,7 @@ export function OpportunitiesTable({
                   direction={sortKey === "expectedReturn" ? sortDirection : "asc"}
                   onClick={() => handleSort("expectedReturn")}
                 >
-                  Expected return
+                  EV after fee
                 </TableSortLabel>
               </TableCell>
               <TableCell>
@@ -249,7 +256,7 @@ export function OpportunitiesTable({
                   direction={sortKey === "detected" ? sortDirection : "asc"}
                   onClick={() => handleSort("detected")}
                 >
-                  Last detected
+                  Last quote
                 </TableSortLabel>
               </TableCell>
               <TableCell>Status</TableCell>
@@ -266,7 +273,7 @@ export function OpportunitiesTable({
               </TableRow>
             ) : null}
 
-            {rows.map((row) => {
+            {rows.slice(0, visible).map((row) => {
               const expanded = expandedId === row.id;
 
               return (
@@ -286,33 +293,24 @@ export function OpportunitiesTable({
                       </IconButton>
                     </TableCell>
                     <TableCell sx={{ minWidth: 220 }}>
-                      <Typography variant="body2">{row.eventName}</Typography>
+                      <Typography sx={{ fontWeight: 600 }} variant="body2">{row.eventName}</Typography>
                       <Typography color="text.secondary" variant="caption">
                         {row.league} · {row.startsAtEt}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2">{row.marketLabel}</Typography>
+                      <Typography sx={{ whiteSpace: "nowrap" }} variant="body2">{row.marketLabel}</Typography>
 
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{row.selectionLabel}</Typography>
-                      <Chip
-                        color={row.environment === "synthetic" ? "warning" : "default"}
-                        label={row.environmentLabel}
-                        size="small"
-                        sx={{ mt: 0.5 }}
-                        variant="outlined"
-                      />
                     </TableCell>
-                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                      {row.marketPricePercent}
+                    <TableCell align="right">{row.marketPriceCents}</TableCell>
+                    <TableCell align="right" sx={{ }}>
+                      {row.fairProbabilityCents}
                     </TableCell>
-                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                      {row.fairProbabilityPercent}
-                    </TableCell>
-                    <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
-                      {row.edgePoints}
+                    <TableCell align="right" sx={{ }}>
+                      {row.edgeCents}
                     </TableCell>
                     <TableCell
                       align="right"
@@ -323,22 +321,16 @@ export function OpportunitiesTable({
                             : (row.expectedReturn ?? 0) < 0
                               ? "error.main"
                               : "text.primary",
-                        fontFamily: "var(--font-mono)"
+                        fontWeight: 600,
+                        whiteSpace: "nowrap"
                       }}
                     >
-                      {row.expectedReturnPercent}
+                      {row.expectedReturnCents}
                     </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">Quote {row.quoteObservedAtEt}</Typography>
+                    <TableCell sx={{ whiteSpace: "nowrap" }}>
+                      <Typography variant="body2">{row.quoteObservedAtEt}</Typography>
                       <Typography color="text.secondary" variant="caption">
-                        {row.quoteSource} · {row.quoteAge}
-                      </Typography>
-                      <Typography
-                        color="text.secondary"
-                        sx={{ display: "block" }}
-                        variant="caption"
-                      >
-                        Detected {row.detectedAtEt}
+                        Quote {row.quoteAge}
                       </Typography>
                     </TableCell>
                     <TableCell>
@@ -359,6 +351,21 @@ export function OpportunitiesTable({
           </TableBody>
         </Table>
       </TableContainer>
+      {rows.length > visible ? (
+        <Stack alignItems="center" direction="row" justifyContent="space-between" sx={{ borderTop: 1, borderColor: "divider", px: 2.5, py: 1.25 }}>
+          <Typography color="text.secondary" variant="caption">
+            Showing {visible} of {rows.length}
+          </Typography>
+          <Button onClick={() => setVisible((current) => current + PAGE)} size="small" variant="outlined">
+            Show {Math.min(PAGE, rows.length - visible)} more
+          </Button>
+        </Stack>
+      ) : null}
+      {total !== undefined && total > opportunities.length ? (
+        <Typography color="text.secondary" sx={{ display: "block", px: 2.5, py: 1 }} variant="caption">
+          Only the newest {opportunities.length} of {total} are loaded.
+        </Typography>
+      ) : null}
     </Paper>
   );
 }
@@ -404,7 +411,9 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
         setObservations(payload.items as OpportunityView["observations"]);
         setError(payload.error ?? null);
         setSource(
-          payload.source === "fixtures" || payload.source === "python-api" ? payload.source : null
+          payload.source === "python-api" || payload.source === "stale" || payload.source === "unavailable"
+            ? payload.source
+            : null
         );
       })
       .catch((reason) => {
@@ -421,13 +430,15 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
       });
 
     return () => controller.abort();
-  }, [row.id, row.observations]);
+    // Background refreshes create new row objects; refetch only when the row itself changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row.id]);
 
   return (
     <Box
       sx={{
         backgroundColor: alpha("#3a4a60", 0.04),
-        borderTop: `1px solid ${alpha("#243040", 0.08)}`,
+        borderTop: `1px solid ${alpha("#1b2533", 0.08)}`,
         p: 2
       }}
     >
@@ -476,16 +487,16 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
                 <TableRow key={observation.id}>
                   <TableCell>{observation.observedAtEt}</TableCell>
                   <TableCell>{observation.source}</TableCell>
-                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  <TableCell align="right" sx={{ }}>
                     {observation.marketPricePercent}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  <TableCell align="right" sx={{ }}>
                     {observation.fairProbabilityPercent}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  <TableCell align="right" sx={{ }}>
                     {observation.edgePoints}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                  <TableCell align="right" sx={{ }}>
                     {observation.expectedReturnPercent}
                   </TableCell>
                   <TableCell>{observation.quoteAge}</TableCell>

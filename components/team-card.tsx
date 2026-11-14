@@ -161,7 +161,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
       >
         <Paper
           sx={{
-            borderRadius: "16px",
+            borderRadius: "8px",
             p: 2,
             backgroundColor: alpha("#3a4a60", 0.04)
           }}
@@ -179,7 +179,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
 
         <Paper
           sx={{
-            borderRadius: "16px",
+            borderRadius: "8px",
             display: "grid",
             gap: 1.5,
             p: 2,
@@ -343,7 +343,7 @@ function SeasonContextPanel({
   }
 
   return (
-    <Paper sx={{ backgroundColor: alpha("#3a4a60", 0.04), borderRadius: "16px", p: 2 }} variant="outlined">
+    <Paper sx={{ backgroundColor: alpha("#3a4a60", 0.04), borderRadius: "8px", p: 2 }} variant="outlined">
       <Typography color="text.secondary" variant="overline">
         Season context
       </Typography>
@@ -407,21 +407,21 @@ function getStateTone(team: DashboardTeam) {
   if (team.state === "live") {
     return {
       contrast: "#2f6b50",
-      main: "#58ab84"
+      main: "#1f7a4d"
     };
   }
 
   if (team.state === "upcoming") {
     return {
       contrast: "#8a5a1a",
-      main: "#dda45c"
+      main: "#a86512"
     };
   }
 
   if (team.state === "source-error") {
     return {
       contrast: "#8c3a44",
-      main: "#d98a94"
+      main: "#b3363a"
     };
   }
 

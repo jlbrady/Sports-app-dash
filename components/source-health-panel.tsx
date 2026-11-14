@@ -10,17 +10,17 @@ import type { SourceHealth, SourceHealthStatus } from "@/lib/sports/types";
 const statusCopy: Record<SourceHealthStatus, { label: string; tone: string; icon: ReactNode }> = {
   ok: {
     label: "Healthy",
-    tone: "#58ab84",
+    tone: "#1f7a4d",
     icon: <CheckCircleRoundedIcon fontSize="inherit" />
   },
   degraded: {
     label: "Degraded",
-    tone: "#dda45c",
+    tone: "#a86512",
     icon: <ReportProblemRoundedIcon fontSize="inherit" />
   },
   error: {
     label: "Unavailable",
-    tone: "#d98a94",
+    tone: "#b3363a",
     icon: <ErrorOutlineRoundedIcon fontSize="inherit" />
   }
 };
@@ -33,7 +33,7 @@ export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
   const degraded = health.filter((source) => source.status !== "ok").length;
 
   return (
-    <Paper sx={{ borderRadius: "20px", p: 2.25 }}>
+    <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
       <Typography color="text.secondary" variant="overline">
         Provider health
       </Typography>
@@ -82,7 +82,7 @@ export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
                   alignSelf: "flex-start",
                   backgroundColor: alpha(copy.tone, 0.16),
                   borderColor: alpha(copy.tone, 0.36),
-                  color: "#232c38",
+                  color: "#1b2533",
                   "& .MuiChip-icon": { color: copy.tone }
                 }}
                 variant="outlined"

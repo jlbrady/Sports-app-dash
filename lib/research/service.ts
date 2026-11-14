@@ -2,251 +2,196 @@ import {
   createResearchClient,
   type ResearchClient
 } from "@/lib/research/client";
-import {
-  fixtureHealth,
-  fixtureObservationItems,
-  fixtureOpportunityObservations,
-  fixtureOpportunities,
-  fixturePerformanceSeries,
-  fixturePerformanceSummary,
-  fixtureTrades
-} from "@/lib/research/fixtures";
 import type {
   ClosingLineReportDto,
+  DemoTradeDto,
   HealthDto,
+  ListEnvelope,
   MonitoringDto,
   ObservationDto,
   ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
-  ResearchDataSource,
-  DemoTradeDto
+  ResearchDataSource
 } from "@/lib/research/types";
 
 /**
  * Single data-access boundary for the research section.
  *
- * With `RESEARCH_API_BASE_URL` set (server-only) the section is driven by the Python API;
- * otherwise it is driven by deterministic fixtures. Pages and components never know which.
- * If the API is configured but unreachable, the section falls back to fixtures **and** reports
- * the failure so the UI can say so instead of pretending the data is live.
+ * Every page reads the live Python API. There is deliberately no synthetic fallback: a
+ * fixture shown when the API is slow is indistinguishable from a result. When a request fails
+ * the service returns the last successful response held by this server process, labelled
+ * `stale` with the time it was fetched. With no previous response it returns
+ * `unavailable` and `data: null`. Test fixtures live under `lib/research/fixtures` and are
+ * used only by tests.
  */
 
 export interface ResearchResult<T> {
-  data: T;
+  data: T | null;
   source: ResearchDataSource;
-  /** Present when the live API was configured but failed; data then comes from fixtures. */
+  /** Why the live request failed; null when `source` is `python-api`. */
   error: string | null;
-  baseUrl: string | null;
-  generatedAt: string;
+  baseUrl: string;
+  /** When the data shown was fetched from the API (now for live data, earlier for stale). */
+  fetchedAt: string | null;
 }
 
-/**
- * The Vercel project has no CLI/env token in the integration environment. This public,
- * read-only endpoint is used only when Vercel is serving the app; local development remains
- * fixture-first unless RESEARCH_API_BASE_URL is explicitly supplied.
- */
+/** Public, read-only API. `RESEARCH_API_BASE_URL` (server-only) overrides it, e.g. locally. */
 export const DEPLOYED_RESEARCH_API_BASE_URL = "https://162-243-122-231.sslip.io";
+/** One request page; the API caps `limit` at 200. */
+export const PAGE_SIZE = 200;
+/** Upper bound on rows assembled from pages, protecting page weight if a table explodes. */
+export const MAX_ROWS = 2_000;
 
-function configuredResearchBaseUrl() {
-  return (
-    process.env.RESEARCH_API_BASE_URL ??
-    (process.env.VERCEL ? DEPLOYED_RESEARCH_API_BASE_URL : undefined)
-  );
+export function researchBaseUrl() {
+  return process.env.RESEARCH_API_BASE_URL || DEPLOYED_RESEARCH_API_BASE_URL;
 }
 
-export function getResearchDataSource(): ResearchDataSource {
-  return configuredResearchBaseUrl() ? "python-api" : "fixtures";
-}
-
-/**
- * Operational monitoring is deliberately not fixture-backed: "is the runner alive and how
- * much budget has it spent" has no honest synthetic equivalent, so when the API is absent or
- * failing this reports `unavailable` with the reason instead of inventing a healthy system.
- */
-export async function getMonitoring(): Promise<ResearchResult<MonitoringDto | null>> {
-  const generatedAt = new Date().toISOString();
-  const client = getClient();
-
-  if (!client) {
-    return {
-      data: null,
-      source: "unavailable",
-      error: "Operational monitoring requires the Python API; fixtures carry no operational state.",
-      baseUrl: null,
-      generatedAt
-    };
-  }
-
-  try {
-    return {
-      data: await client.getMonitoring(),
-      source: "python-api",
-      error: null,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
-  } catch (error) {
-    return {
-      data: null,
-      source: "unavailable",
-      error: `Monitoring: ${error instanceof Error ? error.message : "request failed"}`,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
-  }
-}
-
-/**
- * Official paper-demo reads default to `live`, so seeded/demo-baseline rows cannot contaminate
- * aggregate performance. Synthetic/history review remains explicit via
- * RESEARCH_API_ENVIRONMENT=synthetic|all.
- */
+/** Paper-trading reads are live-only; synthetic rows are not part of the product. */
 export function getResearchEnvironment() {
-  return process.env.RESEARCH_API_ENVIRONMENT ?? "live";
+  return "live";
 }
 
-function getClient(): ResearchClient | null {
-  const baseUrl = configuredResearchBaseUrl();
-
-  return baseUrl ? createResearchClient(baseUrl) : null;
+function getClient(): ResearchClient {
+  return createResearchClient(researchBaseUrl());
 }
 
-async function load<T>(label: string, fixture: T, fetcher: (client: ResearchClient) => Promise<T>): Promise<ResearchResult<T>> {
-  const generatedAt = new Date().toISOString();
+const lastGood = new Map<string, { data: unknown; fetchedAt: string }>();
+
+/** Test hook: forget cached responses between cases. */
+export function resetResearchCache() {
+  lastGood.clear();
+}
+
+async function load<T>(
+  key: string,
+  label: string,
+  fetcher: (client: ResearchClient) => Promise<T>
+): Promise<ResearchResult<T>> {
   const client = getClient();
 
-  if (!client) {
-    return { data: fixture, source: "fixtures", error: null, baseUrl: null, generatedAt };
-  }
-
   try {
-    return {
-      data: await fetcher(client),
-      source: "python-api",
-      error: null,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
+    const data = await fetcher(client);
+    const fetchedAt = new Date().toISOString();
+    lastGood.set(key, { data, fetchedAt });
+    return { data, source: "python-api", error: null, baseUrl: client.baseUrl, fetchedAt };
   } catch (error) {
-    return {
-      data: fixture,
-      source: "fixtures",
-      error: `${label}: ${error instanceof Error ? error.message : "request failed"}`,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
+    const reason = `${label}: ${error instanceof Error ? error.message : "request failed"}`;
+    const cached = lastGood.get(key);
+
+    if (cached) {
+      return {
+        data: cached.data as T,
+        source: "stale",
+        error: reason,
+        baseUrl: client.baseUrl,
+        fetchedAt: cached.fetchedAt
+      };
+    }
+
+    return { data: null, source: "unavailable", error: reason, baseUrl: client.baseUrl, fetchedAt: null };
   }
 }
 
-export async function getActiveOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
-  return load("Active opportunities", fixtureOpportunities.filter((item) => item.status === "active"), (client) =>
-    client
-      .getOpportunities({ status: "active", environment: getResearchEnvironment(), limit: 200 })
-      .then((envelope) => envelope.items)
+/**
+ * Read every page of a list endpoint. The first page reports `total`; the remaining pages are
+ * fetched in parallel. Counts must come from `total`, never from `items.length`.
+ */
+export async function fetchAllPages<T>(
+  fetchPage: (offset: number, limit: number) => Promise<ListEnvelope<T>>,
+  maxRows = MAX_ROWS
+): Promise<ListEnvelope<T>> {
+  const first = await fetchPage(0, PAGE_SIZE);
+  const wanted = Math.min(first.total, maxRows);
+  const offsets: number[] = [];
+
+  for (let offset = first.items.length; offset < wanted; offset += PAGE_SIZE) {
+    offsets.push(offset);
+  }
+
+  const rest = await Promise.all(offsets.map((offset) => fetchPage(offset, PAGE_SIZE)));
+  const items = [...first.items, ...rest.flatMap((page) => page.items)].slice(0, wanted);
+
+  return { items, total: first.total, limit: items.length, offset: 0 };
+}
+
+export async function getActiveOpportunities(): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
+  return load("opportunities:active", "Active opportunities", (client) =>
+    fetchAllPages((offset, limit) =>
+      client.getOpportunities({ status: "active", environment: getResearchEnvironment(), limit, offset })
+    )
   );
 }
 
-export async function getHistoricalOpportunities(): Promise<ResearchResult<OpportunityDto[]>> {
-  return load(
-    "Historical opportunities",
-    fixtureOpportunities.filter((item) => item.status !== "active"),
-    (client) =>
-      client
-        .getOpportunities({
+export async function getHistoricalOpportunities(): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
+  return load("opportunities:history", "Historical opportunities", (client) =>
+    fetchAllPages(
+      (offset, limit) =>
+        client.getOpportunities({
           status: "expired,event_started,settled,invalidated",
           environment: getResearchEnvironment(),
-          limit: 200
-        })
-        .then((envelope) => envelope.items)
+          limit,
+          offset
+        }),
+      // History grows without bound; the newest rows are what a person reviews.
+      PAGE_SIZE * 2
+    )
   );
 }
 
-export async function getOpportunityDetail(opportunityId: string): Promise<ResearchResult<OpportunityDto | null>> {
-  const fixture = fixtureOpportunities.find((item) => item.opportunity_id === opportunityId) ?? null;
-
-  return load("Opportunity detail", fixture, (client) => client.getOpportunity(opportunityId));
+export async function getOpportunityDetail(opportunityId: string): Promise<ResearchResult<OpportunityDto>> {
+  return load(`opportunity:${opportunityId}`, "Opportunity detail", (client) =>
+    client.getOpportunity(opportunityId)
+  );
 }
 
 export async function getOpportunityObservations(
   opportunityId: string
 ): Promise<ResearchResult<ObservationDto[]>> {
-  const fixture = fixtureOpportunityObservations.filter(
-    (observation) => observation.opportunity_id === opportunityId
-  );
-
-  return load("Observation history", fixture, (client) =>
-    client
-      .getOpportunityObservations(opportunityId, { limit: 200 })
-      .then((envelope) => envelope.items)
+  return load(`opportunity-observations:${opportunityId}`, "Observation history", (client) =>
+    client.getOpportunityObservations(opportunityId, { limit: PAGE_SIZE }).then((envelope) => envelope.items)
   );
 }
 
-export async function getObservations(): Promise<ResearchResult<ObservationListItemDto[]>> {
-  return load("Observations", fixtureObservationItems, (client) =>
-    client
-      .getObservations({ environment: getResearchEnvironment(), limit: 200 })
-      .then((envelope) => envelope.items)
+/** The newest page only: the observation log grows by thousands of rows an hour. */
+export async function getObservations(): Promise<ResearchResult<ListEnvelope<ObservationListItemDto>>> {
+  return load("observations", "Observations", (client) =>
+    client.getObservations({ environment: getResearchEnvironment(), limit: PAGE_SIZE })
   );
 }
 
-export async function getDemoTrades(): Promise<ResearchResult<DemoTradeDto[]>> {
-  return load("Demo trades", fixtureTrades, (client) =>
-    client.getTrades({ environment: getResearchEnvironment(), limit: 200 }).then((envelope) => envelope.items)
+export async function getDemoTrades(): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
+  return load("trades", "Paper trades", (client) =>
+    fetchAllPages((offset, limit) =>
+      client.getTrades({ environment: getResearchEnvironment(), limit, offset })
+    )
   );
 }
 
 export async function getPerformanceSummary(): Promise<ResearchResult<PerformanceSummaryDto>> {
-  return load("Performance summary", fixturePerformanceSummary, (client) =>
+  return load("performance:summary", "Performance summary", (client) =>
     client.getPerformanceSummary({ environment: getResearchEnvironment() })
   );
 }
 
 export async function getPerformanceSeries(): Promise<ResearchResult<PerformancePointDto[]>> {
-  return load("Performance series", fixturePerformanceSeries, (client) =>
+  return load("performance:series", "Performance series", (client) =>
     client.getPerformanceSeries({ bucket: "day", environment: getResearchEnvironment() })
   );
 }
 
 export async function getHealth(): Promise<ResearchResult<HealthDto>> {
-  return load("Health", fixtureHealth, (client) => client.getHealth());
+  return load("health", "Health", (client) => client.getHealth());
 }
 
-/**
- * Closing-line evidence (`clv-v1`). Like monitoring, it is deliberately not fixture-backed:
- * a synthetic CLV result would be indistinguishable from evidence, so without a working API the
- * panel reports `unavailable` with the reason.
- */
-export async function getClosingLine(): Promise<ResearchResult<ClosingLineReportDto | null>> {
-  const generatedAt = new Date().toISOString();
-  const client = getClient();
+export async function getMonitoring(): Promise<ResearchResult<MonitoringDto>> {
+  return load("monitoring", "Monitoring", (client) => client.getMonitoring());
+}
 
-  if (!client) {
-    return {
-      data: null,
-      source: "unavailable",
-      error: "Closing-line evidence requires the Python API; fixtures carry no measured evidence.",
-      baseUrl: null,
-      generatedAt
-    };
-  }
-
-  try {
-    return {
-      data: await client.getClosingLine({ environment: getResearchEnvironment(), limit: 50 }),
-      source: "python-api",
-      error: null,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
-  } catch (error) {
-    return {
-      data: null,
-      source: "unavailable",
-      error: `Closing-line evidence: ${error instanceof Error ? error.message : "request failed"}`,
-      baseUrl: client.baseUrl,
-      generatedAt
-    };
-  }
+/** Closing-line evidence (`clv-v1`): evidence about the method, never P&L. */
+export async function getClosingLine(): Promise<ResearchResult<ClosingLineReportDto>> {
+  return load("closing-line", "Closing-line evidence", (client) =>
+    client.getClosingLine({ environment: getResearchEnvironment(), limit: 100 })
+  );
 }

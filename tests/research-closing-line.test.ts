@@ -114,24 +114,89 @@ describe("toClosingLineView", () => {
 });
 
 describe("toRealizedPnlKpi", () => {
-  it("never presents fixture P&L as a result", () => {
-    const kpi = toRealizedPnlKpi({ realizedNetPnl: 54.6, closedTrades: 4, source: "fixtures", environment: "live" });
+  it("shows Unavailable rather than any number when the API failed", () => {
+    const kpi = toRealizedPnlKpi({ realizedNetPnl: null, closedTrades: 0, source: "unavailable" });
 
     expect(kpi.value).toBe("Unavailable");
-    expect(kpi.detail).toContain("synthetic");
     expect(kpi.tone).toBe("warning");
   });
 
   it("distinguishes an empty live ledger from break-even", () => {
-    const kpi = toRealizedPnlKpi({ realizedNetPnl: 0, closedTrades: 0, source: "python-api", environment: "live" });
+    const kpi = toRealizedPnlKpi({ realizedNetPnl: 0, closedTrades: 0, source: "python-api" });
 
-    expect(kpi.value).toBe("No settled trades");
+    expect(kpi.value).toBe("None settled");
   });
 
   it("formats settled live results", () => {
-    const kpi = toRealizedPnlKpi({ realizedNetPnl: -3.5, closedTrades: 2, source: "python-api", environment: "live" });
+    const kpi = toRealizedPnlKpi({ realizedNetPnl: -3.5, closedTrades: 2, source: "python-api" });
 
     expect(kpi.value).toBe("-$3.50");
     expect(kpi.tone).toBe("negative");
+  });
+});
+
+describe("strategy 2.0.0 presentation", () => {
+  it("shows trade EV in cents and expected P&L as contracts × EV", async () => {
+    const { toTradeView } = await import("@/lib/research/adapter");
+    const view = toTradeView({
+      demo_trade_id: "trd_1",
+      opportunity_id: "opp_1",
+      event_id: "evt_1",
+      market_id: "mkt_1",
+      selection: "OVER",
+      strategy_id: "ssd-paper-ev",
+      strategy_version: "2.0.0",
+      status: "open",
+      opened_at: "2026-11-14T10:00:00Z",
+      closed_at: null,
+      stake: 10,
+      quantity: 24.390243,
+      entry_price: 0.41,
+      entry_fair_probability: 0.4317,
+      entry_probability_edge: 0.0217,
+      entry_expected_return: 0.0045,
+      entry_fee_per_contract: 0.0172,
+      settlement_price: null,
+      payout: null,
+      gross_pnl: null,
+      net_pnl: null,
+      return_fraction: null,
+      is_simulated: true,
+      data_environment: "live",
+      entry_line_source: "alternate"
+    });
+
+    expect(view.entryAskLabel).toBe("41¢");
+    expect(view.evPerContractLabel).toBe("+0.45¢");
+    expect(view.feePerContractLabel).toBe("1.72¢");
+    expect(view.expectedPnlLabel).toBe("+$0.11");
+    expect(view.lineSourceLabel).toBe("Alternate line");
+  });
+
+  it("splits closing-line evidence by reference line", () => {
+    const cohort = {
+      candidates: 3,
+      awaiting_close: 0,
+      censored: 0,
+      closed: 3,
+      closed_events: 2,
+      mean_net_clv_by_event: -0.012,
+      standard_error_by_event: 0.004,
+      mean_net_clv: -0.01,
+      median_net_clv: -0.01,
+      positive_share: 0.33,
+      mean_entry_raw_edge: 0.025,
+      mean_fair_move: -0.01,
+      sample_sufficient: false
+    };
+    const view = toClosingLineView({
+      ...report(),
+      by_line_source: { alternate: cohort, main: { ...cohort, mean_net_clv_by_event: 0.003 } }
+    });
+
+    expect(view.byLineSource.map((row) => row.label)).toEqual(["Alternate line", "Main line"]);
+    expect(view.byLineSource[0].meanLabel).toBe("-1.20¢");
+    // Small samples are never coloured as a result.
+    expect(view.byLineSource[0].tone).toBe("neutral");
   });
 });

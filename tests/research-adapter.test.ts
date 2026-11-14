@@ -253,22 +253,15 @@ describe("observation history copy", () => {
     expect(formatObservationCount(3)).toBe("3 observations");
   });
 
-  it("names the fixture payload's limit instead of claiming there is no history", () => {
-    const fixtures = describeMissingObservationHistory({ observationCount: 2, source: "fixtures" });
-
-    expect(fixtures).toContain("Synthetic fixture mode");
-    expect(fixtures).not.toContain("No observation rows");
-  });
-
   it("reports an empty live result, a genuinely empty record and a failure distinctly", () => {
     expect(describeMissingObservationHistory({ observationCount: 2, source: "python-api" })).toBe(
       "No observation rows were returned for this record."
     );
-    expect(describeMissingObservationHistory({ observationCount: 0, source: "fixtures" })).toBe(
+    expect(describeMissingObservationHistory({ observationCount: 0, source: "stale" })).toBe(
       "No observation rows were returned for this record."
     );
     expect(
-      describeMissingObservationHistory({ observationCount: 2, source: "fixtures", error: "boom" })
+      describeMissingObservationHistory({ observationCount: 2, source: "unavailable", error: "boom" })
     ).toBe("Observation history is unavailable: boom.");
   });
 });

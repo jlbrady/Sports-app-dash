@@ -40,7 +40,7 @@ export function ObservationsTable({
   );
 
   return (
-    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
+    <Paper sx={{ borderRadius: "8px", overflow: "hidden" }}>
       <Stack
         direction={{ xs: "column", lg: "row" }}
         gap={2}

@@ -150,6 +150,9 @@ export interface DemoTradeDto {
   settlement_source?: string | null;
   settlement_observed_at?: string | null;
   settlement_note?: string | null;
+  /** "main" | "alternate" Pinnacle reference line (strategy 2.0.0+); null for older trades. */
+  entry_line_source?: string | null;
+  entry_observation_id?: string | null;
   event?: EventDto | null;
   market?: MarketDto | null;
 }
@@ -176,6 +179,25 @@ export interface PerformanceSummaryDto {
   first_opened_at?: string | null;
   last_closed_at?: string | null;
   breakdown_by_league?: LeaguePerformanceDto[];
+  breakdown_by_line_source?: LineSourcePerformanceDto[];
+  /** Estimates (quantity × entry EV per contract), never realized results. */
+  open_staked?: number;
+  open_expected_net_pnl?: number | null;
+  settled_expected_net_pnl?: number | null;
+}
+
+export interface LineSourcePerformanceDto {
+  line_source: string;
+  total_trades: number;
+  open_trades: number;
+  closed_trades: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  voids: number;
+  total_staked: number;
+  realized_net_pnl: number;
+  realized_return_fraction: number;
 }
 
 export interface LeaguePerformanceDto {
@@ -258,6 +280,11 @@ export interface OpportunityView {
   fairProbabilityPercent: string;
   edgePoints: string;
   expectedReturnPercent: string;
+  /** EV after fee per $1-payout contract, in cents (e.g. "+0.40¢"). */
+  expectedReturnCents: string;
+  marketPriceCents: string;
+  fairProbabilityCents: string;
+  edgeCents: string;
   /** Raw decimal expected return, used for sorting and filtering. */
   expectedReturn: number | null;
   edgeDecimal: number | null;
@@ -317,6 +344,19 @@ export interface TradeView {
   isSimulated: boolean;
   environment: DataEnvironment;
   environmentLabel: string;
+  /** Strategy 2.0.0 presentation: prices and EV in cents per $1-payout contract. */
+  lineSourceLabel: string;
+  entryAskLabel: string;
+  quantityLabel: string;
+  feePerContractLabel: string;
+  evPerContractLabel: string;
+  evPerContractValue: number | null;
+  /** Estimate: quantity × EV per contract. Never a realized result. */
+  expectedPnlLabel: string;
+  expectedPnlValue: number | null;
+  startsAtEt: string;
+  startsAtIso: string | null;
+  openedAtIso: string;
 }
 
 export interface PerformancePointView {
@@ -342,6 +382,12 @@ export interface PerformanceView {
   windowLabel: string;
   series: PerformancePointView[];
   breakdownByLeague: LeaguePerformanceView[];
+  breakdownByLineSource: LeaguePerformanceView[];
+  openStakedLabel: string;
+  openExpectedPnlLabel: string;
+  openExpectedPnlValue: number | null;
+  settledExpectedPnlLabel: string;
+  settledExpectedPnlValue: number | null;
 }
 
 export interface LeaguePerformanceView {
@@ -368,7 +414,7 @@ export interface HealthView {
   lastIngest: Array<{ source: string; atEt: string }>;
 }
 
-export type ResearchDataSource = "fixtures" | "python-api" | "unavailable";
+export type ResearchDataSource = "python-api" | "stale" | "unavailable";
 
 export interface BudgetStatusDto {
   limits: Record<string, number>;
@@ -534,6 +580,8 @@ export interface ClosingLineItemDto {
   venue_ticker: string | null;
   scheduled_start: string;
   data_environment: string;
+  /** "main" | "alternate" | "unknown" (rows scored before v2). */
+  line_source?: string;
   status: ClosingLineStatus;
   entry_observation_id: string;
   entry_observed_at: string;
@@ -565,6 +613,7 @@ export interface ClosingLineReportDto {
   summary: ClosingLineCohortDto;
   by_league: Record<string, ClosingLineCohortDto>;
   by_family: Record<string, ClosingLineCohortDto>;
+  by_line_source?: Record<string, ClosingLineCohortDto>;
   items: ClosingLineItemDto[];
 }
 
@@ -583,6 +632,18 @@ export interface ClosingLineItemView {
   closeFairLabel: string;
   netClvLabel: string;
   netClvTone: "positive" | "negative" | "neutral";
+  lineSourceLabel: string;
+}
+
+export interface ClosingLineCohortView {
+  key: string;
+  label: string;
+  candidates: number;
+  closed: number;
+  closedEvents: number;
+  meanLabel: string;
+  tone: "positive" | "negative" | "neutral";
+  sampleSufficient: boolean;
 }
 
 export interface ClosingLineView {
@@ -597,5 +658,6 @@ export interface ClosingLineView {
   positiveShareLabel: string;
   sampleSufficient: boolean;
   sampleLabel: string;
+  byLineSource: ClosingLineCohortView[];
   items: ClosingLineItemView[];
 }

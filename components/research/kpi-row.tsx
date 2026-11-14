@@ -1,5 +1,4 @@
-import { Box, Paper, Stack, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Box, Paper, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 
 export interface Kpi {
@@ -8,58 +7,74 @@ export interface Kpi {
   detail: string;
   tone?: "default" | "positive" | "negative" | "warning";
   icon?: ReactNode;
+  /** "estimate" values are model expectations, visually distinct from realized results. */
+  kind?: "estimate" | "realized";
 }
 
 const toneColour: Record<NonNullable<Kpi["tone"]>, string> = {
-  default: "#232c38",
-  positive: "#58ab84",
-  negative: "#d98a94",
-  warning: "#dda45c"
+  default: "text.primary",
+  positive: "success.main",
+  negative: "error.main",
+  warning: "warning.main"
 };
 
 export function KpiRow({ items }: { items: Kpi[] }) {
   return (
-    <Box
+    <Paper
       sx={{
+        bgcolor: "divider",
         display: "grid",
-        gap: 2,
+        // 1px gaps over the divider colour draw clean grid lines at every breakpoint.
+        gap: "1px",
         gridTemplateColumns: {
-          xs: "1fr",
-          sm: "repeat(2, minmax(0, 1fr))",
-          md: "repeat(3, minmax(0, 1fr))",
-          lg: "repeat(auto-fit, minmax(200px, 1fr))"
-        }
+          xs: "repeat(2, minmax(0, 1fr))",
+          md: `repeat(${Math.min(items.length, 3)}, minmax(0, 1fr))`,
+          lg: `repeat(${items.length}, minmax(0, 1fr))`
+        },
+        overflow: "hidden"
       }}
     >
-      {items.map((item) => (
-        <Paper
+      {items.map((item, index) => (
+        <Box
           key={item.label}
-          sx={{ backgroundColor: alpha("#3a4a60", 0.04), borderRadius: "16px", p: 2 }}
-          variant="outlined"
+          sx={{
+            bgcolor: "background.paper",
+            // An odd last cell spans the row instead of leaving an empty hole.
+            gridColumn: {
+              xs: items.length % 2 === 1 && index === items.length - 1 ? "1 / -1" : "auto",
+              md: items.length > 3 && items.length % 3 !== 0 && index === items.length - 1 ? "auto / -1" : "auto",
+              lg: "auto"
+            },
+            minWidth: 0,
+            px: { xs: 1.75, md: 2.25 },
+            py: 1.75
+          }}
         >
-          <Stack alignItems="center" direction="row" justifyContent="space-between">
-            <Typography color="text.secondary" variant="overline">
-              {item.label}
-            </Typography>
-            {item.icon ? (
-              <Box sx={{ color: "primary.main", display: "grid", placeItems: "center" }}>{item.icon}</Box>
-            ) : null}
-          </Stack>
+          <Typography
+            color="text.secondary"
+            sx={{ display: "block", lineHeight: 1.4 }}
+            variant="overline"
+          >
+            {item.label}
+            {item.kind === "estimate" ? " · est." : ""}
+          </Typography>
           <Typography
             sx={{
               color: toneColour[item.tone ?? "default"],
-              fontFamily: "var(--font-mono)",
-              mt: 1.4
+              fontSize: { xs: "1.25rem", md: "1.5rem" },
+              fontStyle: item.kind === "estimate" ? "italic" : "normal",
+              fontWeight: 600,
+              lineHeight: 1.3,
+              mt: 0.25
             }}
-            variant="h4"
           >
             {item.value}
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+          <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="caption">
             {item.detail}
           </Typography>
-        </Paper>
+        </Box>
       ))}
-    </Box>
+    </Paper>
   );
 }

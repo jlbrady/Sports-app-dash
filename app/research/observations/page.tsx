@@ -1,65 +1,56 @@
 import { Box } from "@mui/material";
 
-import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { KpiRow } from "@/components/research/kpi-row";
+import { LiveStatus } from "@/components/research/live-status";
 import { ObservationsTable } from "@/components/research/observations-table";
-import { toHealthView, toObservationListItemView } from "@/lib/research/adapter";
+import { toObservationListItemView } from "@/lib/research/adapter";
 import { getHealth, getObservations } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchObservationsPage() {
   const [observations, health] = await Promise.all([getObservations(), getHealth()]);
-  const views = observations.data.map(toObservationListItemView);
+  const views = (observations.data?.items ?? []).map(toObservationListItemView);
   const censusCount = views.filter((view) => view.scopeLabel === "Census").length;
-  const noResearchCount = views.filter(
-    (view) => view.researchDecisionLabel === "No research candidate"
-  ).length;
-  const diagnosticCount = views.filter((view) => view.decisionLabel === "Diagnostic only").length;
+  const attached = views.length - censusCount;
 
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gap: 3,
-        gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 2.4fr) minmax(320px, 0.75fr)" }
-      }}
-    >
-      <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
-        <KpiRow
-          items={[
-            {
-              label: "Stored observations",
-              value: String(views.length),
-              detail: "Every observation returned by the selected backend environment."
-            },
-            {
-              label: "Unattached census",
-              value: String(censusCount),
-              detail: "Rows stored without an opportunity, including rejected/scored evidence."
-            },
-            {
-              label: "No research candidate",
-              value: String(noResearchCount),
-              detail: "Backend research state on the returned observation rows."
-            },
-            {
-              label: "Diagnostic only",
-              value: String(diagnosticCount),
-              detail: "Rows observed for evidence but never eligible as a paper decision."
-            }
-          ]}
-        />
-        <ObservationsTable observations={views} />
-      </Box>
-
-      <DataSourcePanel
-        baseUrl={observations.baseUrl}
+    <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+      <LiveStatus
         error={observations.error}
-        generatedAt={observations.generatedAt}
-        health={health.data ? toHealthView(health.data) : null}
+        fetchedAt={observations.fetchedAt}
+        marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
         source={observations.source}
       />
+      {observations.data ? (
+        <>
+          <KpiRow
+            items={[
+              {
+                label: "Stored observations",
+                value: observations.data.total.toLocaleString("en-US"),
+                detail: "Every scored market side the runner has recorded."
+              },
+              {
+                label: "Shown",
+                value: String(views.length),
+                detail: "The newest page of the log."
+              },
+              {
+                label: "With positive raw edge",
+                value: String(attached),
+                detail: "Attached to an opportunity (in the rows shown)."
+              },
+              {
+                label: "Census only",
+                value: String(censusCount),
+                detail: "Scored, no positive raw edge (in the rows shown)."
+              }
+            ]}
+          />
+          <ObservationsTable observations={views} />
+        </>
+      ) : null}
     </Box>
   );
 }

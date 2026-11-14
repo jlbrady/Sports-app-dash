@@ -1,84 +1,74 @@
-import {
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography
-} from "@mui/material";
+import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 
+import { EmptyState, Section } from "@/components/research/section";
 import type { LeaguePerformanceView } from "@/lib/research/types";
 
-export function PerformanceBreakdown({ rows }: { rows: LeaguePerformanceView[] }) {
+const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
+
+export function PerformanceBreakdown({
+  rows,
+  title = "By league",
+  groupHeader = "League",
+  description
+}: {
+  rows: LeaguePerformanceView[];
+  title?: string;
+  groupHeader?: string;
+  description?: string;
+}) {
   return (
-    <Paper sx={{ borderRadius: "20px", overflow: "hidden" }}>
-      <Stack spacing={0.75} sx={{ p: 2.25 }}>
-        <Typography color="text.secondary" variant="overline">
-          Backend-computed performance
-        </Typography>
-        <Typography variant="h6">Paper results by sport and league</Typography>
-        <Typography color="text.secondary" variant="body2">
-          Open positions are shown separately from realized results. Rows exist only for leagues
-          with paper trades; no-data leagues are not interpreted as zero performance.
-        </Typography>
-      </Stack>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Sport / league</TableCell>
-            <TableCell align="right">Trades</TableCell>
-            <TableCell align="right">Open</TableCell>
-            <TableCell align="right">W / L / Push / Void</TableCell>
-            <TableCell align="right">Stake</TableCell>
-            <TableCell align="right">Realized net P&amp;L</TableCell>
-            <TableCell align="right">Return</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={7} sx={{ py: 3, textAlign: "center" }}>
-                <Typography color="text.secondary" variant="body2">
-                  No paper trades have been recorded by league yet.
-                </Typography>
-              </TableCell>
-            </TableRow>
-          ) : null}
-          {rows.map((row) => (
-            <TableRow key={`${row.sport}:${row.league}`}>
-              <TableCell>
-                <Typography variant="body2">{row.league}</Typography>
-                <Typography color="text.secondary" variant="caption">
-                  {row.sport}
-                </Typography>
-              </TableCell>
-              <TableCell align="right">{row.totalTrades}</TableCell>
-              <TableCell align="right">{row.openTrades}</TableCell>
-              <TableCell align="right">
-                {row.wins} / {row.losses} / {row.pushes} / {row.voids}
-              </TableCell>
-              <TableCell align="right">{row.totalStakeLabel}</TableCell>
-              <TableCell
-                align="right"
-                sx={{
-                  color:
-                    row.realizedNetPnlValue > 0
-                      ? "success.main"
-                      : row.realizedNetPnlValue < 0
-                        ? "error.main"
-                        : "text.primary",
-                  fontFamily: "var(--font-mono)"
-                }}
-              >
-                {row.realizedNetPnlLabel}
-              </TableCell>
-              <TableCell align="right">{row.returnPercentLabel}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Paper>
+    <Section description={description} flush title={title}>
+      {rows.length === 0 ? (
+        <EmptyState title="No paper trades recorded yet" />
+      ) : (
+        <TableContainer sx={{ overflowX: "auto" }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>{groupHeader}</TableCell>
+                <TableCell sx={NUM}>Trades</TableCell>
+                <TableCell sx={NUM}>Open</TableCell>
+                <TableCell sx={NUM}>W–L–P–V</TableCell>
+                <TableCell sx={NUM}>Settled stake</TableCell>
+                <TableCell sx={NUM}>Realized P&amp;L</TableCell>
+                <TableCell sx={NUM}>Return</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={`${row.sport}:${row.league}`}>
+                  <TableCell>
+                    <Typography sx={{ fontWeight: 600 }} variant="body2">
+                      {row.league}
+                    </Typography>
+                  </TableCell>
+                  <TableCell sx={NUM}>{row.totalTrades}</TableCell>
+                  <TableCell sx={NUM}>{row.openTrades}</TableCell>
+                  <TableCell sx={NUM}>
+                    {row.wins}–{row.losses}–{row.pushes}–{row.voids}
+                  </TableCell>
+                  <TableCell sx={NUM}>{row.closedTrades ? row.totalStakeLabel : "—"}</TableCell>
+                  <TableCell
+                    sx={{
+                      ...NUM,
+                      color:
+                        row.realizedNetPnlValue > 0
+                          ? "success.main"
+                          : row.realizedNetPnlValue < 0
+                            ? "error.main"
+                            : "text.secondary",
+                      fontWeight: 600
+                    }}
+                  >
+                    {row.closedTrades ? row.realizedNetPnlLabel : "—"}
+                  </TableCell>
+                  <TableCell sx={NUM}>{row.closedTrades ? row.returnPercentLabel : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+    </Section>
   );
 }
