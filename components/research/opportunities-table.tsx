@@ -362,7 +362,6 @@ export function OpportunitiesTable({
     </Paper>
   );
 }
-
 function ObservationTimeline({ row }: { row: OpportunityView }) {
   const [observations, setObservations] = useState(row.observations);
   const [loading, setLoading] = useState(row.observations.length === 0);

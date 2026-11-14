@@ -183,7 +183,6 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
     </Paper>
   );
 }
-
 function Field({
   label,
   value,
@@ -210,4 +209,3 @@ function Field({
     </Stack>
   );
 }
-

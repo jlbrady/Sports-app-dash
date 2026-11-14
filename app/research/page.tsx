@@ -129,4 +129,3 @@ export default async function ResearchActivePage() {
     </Box>
   );
 }
-
