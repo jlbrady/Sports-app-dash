@@ -1,5 +1,6 @@
 import { Alert, Box } from "@mui/material";
 
+import { ClosingLinePanel } from "@/components/research/closing-line-panel";
 import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { MonitoringPanel } from "@/components/research/monitoring-panel";
 import { KpiRow } from "@/components/research/kpi-row";
@@ -7,25 +8,30 @@ import { OpportunitiesTable } from "@/components/research/opportunities-table";
 import {
   countPositiveExpectedReturns,
   toHealthView,
+  toClosingLineView,
   toMonitoringView,
-  toOpportunityView
+  toOpportunityView,
+  toRealizedPnlKpi
 } from "@/lib/research/adapter";
 import {
   getActiveOpportunities,
+  getClosingLine,
   getHealth,
   getMonitoring,
-  getPerformanceSummary
+  getPerformanceSummary,
+  getResearchEnvironment
 } from "@/lib/research/service";
-import { formatCurrency, formatSignedPercentFromDecimal } from "@/lib/research/adapter";
+import { formatSignedPercentFromDecimal } from "@/lib/research/adapter";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchActivePage() {
-  const [opportunities, performance, health, monitoring] = await Promise.all([
+  const [opportunities, performance, health, monitoring, closingLine] = await Promise.all([
     getActiveOpportunities(),
     getPerformanceSummary(),
     getHealth(),
-    getMonitoring()
+    getMonitoring(),
+    getClosingLine()
   ]);
 
   const views = opportunities.data.map(toOpportunityView);
@@ -65,12 +71,12 @@ export default async function ResearchActivePage() {
             detail: "Mean backend EV across the listed opportunities (net per $1 payout).",
             tone: (averageExpectedReturn ?? 0) >= 0 ? "positive" : "negative"
           },
-          {
-            label: "Realized paper net P&L",
-            value: formatCurrency(summary.realized_net_pnl, { signed: true }),
-            detail: `Realized across ${summary.closed_trades} settled paper trades; separate from estimated entry EV.`,
-            tone: summary.realized_net_pnl >= 0 ? "positive" : "negative"
-          },
+          toRealizedPnlKpi({
+            realizedNetPnl: summary.realized_net_pnl,
+            closedTrades: summary.closed_trades,
+            source: performance.source,
+            environment: getResearchEnvironment()
+          }),
           {
             label: "Open paper trades",
             value: String(summary.open_trades),
@@ -94,7 +100,16 @@ export default async function ResearchActivePage() {
           gridTemplateColumns: { xs: "1fr", xl: "minmax(0, 1.9fr) minmax(320px, 0.75fr)" }
         }}
       >
-        <OpportunitiesTable mode="active" opportunities={views} />
+        <Box sx={{ display: "grid", gap: 3, alignContent: "start", minWidth: 0 }}>
+          <OpportunitiesTable mode="active" opportunities={views} />
+          {closingLine.data ? (
+            <ClosingLinePanel view={toClosingLineView(closingLine.data)} />
+          ) : (
+            <Alert severity="info" variant="outlined">
+              {closingLine.error ?? "Closing-line evidence is unavailable."}
+            </Alert>
+          )}
+        </Box>
 
         <Box sx={{ display: "grid", gap: 3, alignContent: "start" }}>
           {monitoring.data ? (

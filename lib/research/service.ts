@@ -12,6 +12,7 @@ import {
   fixtureTrades
 } from "@/lib/research/fixtures";
 import type {
+  ClosingLineReportDto,
   HealthDto,
   MonitoringDto,
   ObservationDto,
@@ -210,4 +211,42 @@ export async function getPerformanceSeries(): Promise<ResearchResult<Performance
 
 export async function getHealth(): Promise<ResearchResult<HealthDto>> {
   return load("Health", fixtureHealth, (client) => client.getHealth());
+}
+
+/**
+ * Closing-line evidence (`clv-v1`). Like monitoring, it is deliberately not fixture-backed:
+ * a synthetic CLV result would be indistinguishable from evidence, so without a working API the
+ * panel reports `unavailable` with the reason.
+ */
+export async function getClosingLine(): Promise<ResearchResult<ClosingLineReportDto | null>> {
+  const generatedAt = new Date().toISOString();
+  const client = getClient();
+
+  if (!client) {
+    return {
+      data: null,
+      source: "unavailable",
+      error: "Closing-line evidence requires the Python API; fixtures carry no measured evidence.",
+      baseUrl: null,
+      generatedAt
+    };
+  }
+
+  try {
+    return {
+      data: await client.getClosingLine({ environment: getResearchEnvironment(), limit: 50 }),
+      source: "python-api",
+      error: null,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  } catch (error) {
+    return {
+      data: null,
+      source: "unavailable",
+      error: `Closing-line evidence: ${error instanceof Error ? error.message : "request failed"}`,
+      baseUrl: client.baseUrl,
+      generatedAt
+    };
+  }
 }

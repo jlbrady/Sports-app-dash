@@ -22,7 +22,12 @@ import type {
   MonitoringDto,
   MonitoringView,
   ProspectiveDecisionDto,
-  ProspectiveDecisionView
+  ProspectiveDecisionView,
+  ClosingLineItemDto,
+  ClosingLineItemView,
+  ClosingLineReportDto,
+  ClosingLineStatus,
+  ClosingLineView
 } from "@/lib/research/types";
 
 const etDateTime = new Intl.DateTimeFormat("en-US", {
@@ -694,4 +699,124 @@ export function describeMissingObservationHistory(input: {
   }
 
   return "No observation rows were returned for this record.";
+}
+
+const CLOSING_LINE_STATUS_LABELS: Record<ClosingLineStatus, string> = {
+  closed: "Closed",
+  awaiting_close: "Awaiting close",
+  censored: "No near-start close"
+};
+
+function toneOf(value: number | null | undefined): "positive" | "negative" | "neutral" {
+  if (value === null || value === undefined || Number.isNaN(value) || value === 0) {
+    return "neutral";
+  }
+
+  return value > 0 ? "positive" : "negative";
+}
+
+/** Contract price in cents, e.g. 0.41 → "41.0¢". */
+export function formatCents(value: number | null | undefined, options?: { signed?: boolean }) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+
+  const cents = value * 100;
+  const sign = options?.signed && cents > 0 ? "+" : "";
+
+  return `${sign}${cents.toFixed(1)}¢`;
+}
+
+export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemView {
+  const line = dto.strike === null || dto.strike === undefined ? "" : ` ${dto.strike}`;
+
+  return {
+    id: `${dto.opportunity_id}:${dto.entry_observation_id}`,
+    eventName: dto.event_name,
+    league: dto.league,
+    marketLabel: `${dto.market_type}${line} · ${dto.selection}`,
+    startLabel: formatEtDateTime(dto.scheduled_start),
+    status: dto.status,
+    statusLabel: CLOSING_LINE_STATUS_LABELS[dto.status] ?? dto.status,
+    entryAskLabel: formatCents(dto.entry_ask),
+    entryFeeLabel: formatCents(dto.entry_fee_per_contract),
+    entryRawEdgeLabel: formatCents(dto.entry_raw_edge, { signed: true }),
+    closeFairLabel: formatCents(dto.close_fair_probability),
+    netClvLabel: formatCents(dto.net_clv, { signed: true }),
+    netClvTone: toneOf(dto.net_clv)
+  };
+}
+
+export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
+  const summary = dto.summary;
+  const mean = summary.mean_net_clv_by_event;
+  const error = summary.standard_error_by_event;
+  const meanLabel =
+    mean === null || mean === undefined
+      ? "No closed candidates yet"
+      : `${formatCents(mean, { signed: true })}${
+          error === null || error === undefined ? "" : ` ± ${formatCents(error)}`
+        } per contract`;
+
+  return {
+    methodologyVersion: dto.methodology_version,
+    generatedAtLabel: formatEtDateTime(dto.generated_at),
+    windowLabel: `Upcoming events and those that started in the last ${dto.lookback_days} days; a close must fall within ${dto.close_window_minutes} min of the start`,
+    entryRule: dto.entry_rule,
+    closeRule: dto.close_rule,
+    counts: [
+      { label: "Fee-clearing candidates", value: String(summary.candidates) },
+      { label: "Awaiting close", value: String(summary.awaiting_close) },
+      { label: "No near-start close", value: String(summary.censored) },
+      { label: "Closed", value: String(summary.closed) },
+      { label: "Closed events", value: String(summary.closed_events) }
+    ],
+    meanByEventLabel: meanLabel,
+    meanByEventTone: summary.sample_sufficient ? toneOf(mean) : "neutral",
+    positiveShareLabel:
+      summary.positive_share === null || summary.positive_share === undefined
+        ? "—"
+        : formatPercentFromDecimal(summary.positive_share, 0),
+    sampleSufficient: summary.sample_sufficient,
+    sampleLabel: summary.sample_sufficient
+      ? `${summary.closed_events} closed events (≥ ${dto.min_events_for_evidence} required)`
+      : `Insufficient sample: ${summary.closed_events} of ${dto.min_events_for_evidence} closed events. Not evidence yet.`,
+    items: dto.items.map(toClosingLineItemView)
+  };
+}
+
+/**
+ * The realized-P&L KPI must never present fixture data (synthetic, used when the API fails) or
+ * an empty ledger as a live result. Formatting only; the value comes from the backend.
+ */
+export function toRealizedPnlKpi(input: {
+  realizedNetPnl: number;
+  closedTrades: number;
+  source: ResearchDataSource;
+  environment: string;
+}): { label: string; value: string; detail: string; tone: "positive" | "negative" | "warning" | "default" } {
+  if (input.source !== "python-api") {
+    return {
+      label: "Realized paper net P&L",
+      value: "Unavailable",
+      detail: `Live API unavailable; the ${formatCurrency(input.realizedNetPnl, { signed: true })} shown in fixtures is synthetic demo data, not a result.`,
+      tone: "warning"
+    };
+  }
+
+  if (input.closedTrades === 0) {
+    return {
+      label: "Realized paper net P&L",
+      value: "No settled trades",
+      detail: `No ${input.environment} paper trade has settled yet, so there is no realized result to report.`,
+      tone: "default"
+    };
+  }
+
+  return {
+    label: "Realized paper net P&L",
+    value: formatCurrency(input.realizedNetPnl, { signed: true }),
+    detail: `Realized across ${input.closedTrades} settled ${input.environment} paper trades; separate from estimated entry EV. A short sample does not prove an edge.`,
+    tone: input.realizedNetPnl >= 0 ? "positive" : "negative"
+  };
 }
