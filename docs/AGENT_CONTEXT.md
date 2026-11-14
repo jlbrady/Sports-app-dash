@@ -287,8 +287,8 @@ Python read API (contract v1)                     deterministic fixtures (defaul
   `vercel.json`, no custom build/install/output). Vercel runs `npm install` → `next build`.
 - All six routes are dynamic Node functions; `/_not-found` is static. Nothing uses ISR.
 - Constraints: serverless instances are ephemeral (the 60s cache is best-effort); upstream calls
-  happen in the request path; a research deployment needs `RESEARCH_API_BASE_URL` configured
-  server-side (and network access to the Python host).
+  happen in the request path; research reads `RESEARCH_API_BASE_URL` (server-side), defaulting on
+  Vercel to the hosted API `https://162-243-122-231.sslip.io`.
 - `origin/codex-customizable-dashboard-preview` holds an unmerged board-preferences feature that
   touches `DashboardShell`/`tracked-teams`; reconcile before merging it.
 
@@ -396,9 +396,11 @@ Never re-derive quantitative values in JavaScript, and never call the Python API
 3. **The NCAA source is dead.** `sources/ncaa.ts` finds no embedded JSON endpoint, so it parses 0
    records. Michigan basketball/hockey are covered by ESPN + MGoBlue; the source itself needs a
    rewrite or retirement (backlog B-1).
-4. **Research production integration is unverified.** The v1 Python API works locally and the
-   frontend was browser-verified against it on 2026-09-18, but the API is not hosted and Vercel has
-   no `RESEARCH_API_BASE_URL`, so production still runs the labelled synthetic fixtures.
+4. **Research production depends on one hosted API.** Since 2026-11-14 the read-only API is hosted at
+   `https://162-243-122-231.sslip.io`. On Vercel, `lib/research/service.ts` falls back to that URL
+   when `RESEARCH_API_BASE_URL` is unset. If the API is down or slow (6 s client timeout), list
+   pages fall back to the labelled synthetic fixtures. Monitoring and closing-line evidence show
+   `unavailable` instead, and realized-P&L KPIs say "Unavailable" rather than showing fixture P&L.
 
 **Medium impact**
 

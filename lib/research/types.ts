@@ -497,3 +497,105 @@ export interface ProspectiveDecisionView {
   expectedValueLabel: string;
   executionLabel: string;
 }
+
+/**
+ * Closing-line value of fee-clearing candidates (backend methodology `clv-v1`,
+ * `GET /api/v1/evaluation/closing-line`). Evidence about the pricing method; never a trade
+ * record and never realized P&L. Mirrors `ClosingLineReportDTO` in the backend schemas.
+ */
+export type ClosingLineStatus = "closed" | "awaiting_close" | "censored";
+
+export interface ClosingLineCohortDto {
+  candidates: number;
+  awaiting_close: number;
+  censored: number;
+  closed: number;
+  closed_events: number;
+  mean_net_clv_by_event: number | null;
+  standard_error_by_event: number | null;
+  mean_net_clv: number | null;
+  median_net_clv: number | null;
+  positive_share: number | null;
+  mean_entry_raw_edge: number | null;
+  mean_fair_move: number | null;
+  sample_sufficient: boolean;
+}
+
+export interface ClosingLineItemDto {
+  opportunity_id: string;
+  event_id: string;
+  market_id: string;
+  event_name: string;
+  sport: string;
+  league: string;
+  market_type: string;
+  strike: number | null;
+  selection: string;
+  venue_ticker: string | null;
+  scheduled_start: string;
+  data_environment: string;
+  status: ClosingLineStatus;
+  entry_observation_id: string;
+  entry_observed_at: string;
+  entry_ask: number;
+  entry_fee_per_contract: number;
+  entry_fair_probability: number;
+  entry_raw_edge: number;
+  entry_net_edge: number | null;
+  close_observation_id: string | null;
+  close_observed_at: string | null;
+  close_minutes_before_start: number | null;
+  close_fair_probability: number | null;
+  close_ask: number | null;
+  gross_clv: number | null;
+  net_clv: number | null;
+  fair_move: number | null;
+  venue_move: number | null;
+}
+
+export interface ClosingLineReportDto {
+  methodology_version: string;
+  generated_at: string;
+  environment: string;
+  lookback_days: number;
+  close_window_minutes: number;
+  min_events_for_evidence: number;
+  entry_rule: string;
+  close_rule: string;
+  summary: ClosingLineCohortDto;
+  by_league: Record<string, ClosingLineCohortDto>;
+  by_family: Record<string, ClosingLineCohortDto>;
+  items: ClosingLineItemDto[];
+}
+
+/** View model: formatting only. */
+export interface ClosingLineItemView {
+  id: string;
+  eventName: string;
+  league: string;
+  marketLabel: string;
+  startLabel: string;
+  statusLabel: string;
+  status: ClosingLineStatus;
+  entryAskLabel: string;
+  entryFeeLabel: string;
+  entryRawEdgeLabel: string;
+  closeFairLabel: string;
+  netClvLabel: string;
+  netClvTone: "positive" | "negative" | "neutral";
+}
+
+export interface ClosingLineView {
+  methodologyVersion: string;
+  generatedAtLabel: string;
+  windowLabel: string;
+  entryRule: string;
+  closeRule: string;
+  counts: { label: string; value: string }[];
+  meanByEventLabel: string;
+  meanByEventTone: "positive" | "negative" | "neutral";
+  positiveShareLabel: string;
+  sampleSufficient: boolean;
+  sampleLabel: string;
+  items: ClosingLineItemView[];
+}

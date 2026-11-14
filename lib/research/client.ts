@@ -2,6 +2,7 @@ import type {
   DemoTradeDto,
   HealthDto,
   ListEnvelope,
+  ClosingLineReportDto,
   MonitoringDto,
   ObservationDto,
   ObservationListItemDto,
@@ -118,6 +119,7 @@ export interface ResearchClient {
   getPerformanceSeries(params?: { strategy_id?: string; environment?: string; since?: string; bucket?: "day" | "hour" }): Promise<PerformancePointDto[]>;
   getHealth(): Promise<HealthDto>;
   getMonitoring(): Promise<MonitoringDto>;
+  getClosingLine(params?: { environment?: string; limit?: number }): Promise<ClosingLineReportDto>;
 }
 
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
@@ -209,6 +211,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getMonitoring() {
       return request<MonitoringDto>("/api/v1/monitoring");
+    },
+    async getClosingLine(params = {}) {
+      return request<ClosingLineReportDto>("/api/v1/evaluation/closing-line", params);
     }
   };
 }

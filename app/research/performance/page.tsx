@@ -1,11 +1,16 @@
-import { Box, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Paper, Stack, Typography } from "@mui/material";
 
 import { DataSourcePanel } from "@/components/research/data-source-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { PerformanceChart } from "@/components/research/performance-chart";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
-import { toHealthView, toPerformanceView } from "@/lib/research/adapter";
-import { getHealth, getPerformanceSeries, getPerformanceSummary } from "@/lib/research/service";
+import { toHealthView, toPerformanceView, toRealizedPnlKpi } from "@/lib/research/adapter";
+import {
+  getHealth,
+  getPerformanceSeries,
+  getPerformanceSummary,
+  getResearchEnvironment
+} from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +26,24 @@ export default async function ResearchPerformancePage() {
 
   return (
     <Box sx={{ display: "grid", gap: 3 }}>
+      {summary.source !== "python-api" || series.source !== "python-api" ? (
+        <Alert severity="warning" variant="filled">
+          Synthetic fixture data: the live research API is unavailable, so every figure on this page is
+          labelled demo data and is not a paper-trading result.
+        </Alert>
+      ) : null}
       <KpiRow
         items={[
           {
-            label: "Realized paper net P&L",
-            value: view.totalNetPnlLabel,
-            detail: `Settled simulated stake: ${view.totalStakeLabel}; estimated entry EV is excluded.`,
-            tone: view.totalNetPnlValue >= 0 ? "positive" : "negative"
+            ...toRealizedPnlKpi({
+              realizedNetPnl: summary.data.realized_net_pnl,
+              closedTrades: summary.data.closed_trades,
+              source: summary.source,
+              environment: getResearchEnvironment()
+            }),
+            ...(summary.source === "python-api" && summary.data.closed_trades > 0
+              ? { detail: `Settled simulated stake: ${view.totalStakeLabel}; estimated entry EV is excluded.` }
+              : {})
           },
           {
             label: "Return on stake",
