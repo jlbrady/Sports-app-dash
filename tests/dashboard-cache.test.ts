@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
 
-import { MAX_CACHED_BOARD_AGE_MS, failedSources, isFreshEnough } from "@/lib/sports/service";
+import { MAX_CACHED_BOARD_AGE_MS, MAX_PAGE_BOARD_AGE_MS, failedSources, isFreshEnough } from "@/lib/sports/service";
 import type { DashboardPayload } from "@/lib/sports/types";
 
 const health = (source: string, status: string) =>
@@ -29,5 +29,15 @@ describe("isFreshEnough", () => {
     expect(isFreshEnough(board(new Date(now - MAX_CACHED_BOARD_AGE_MS).toISOString()), now)).toBe(true);
     expect(isFreshEnough(board(new Date(now - MAX_CACHED_BOARD_AGE_MS - 1).toISOString()), now)).toBe(false);
     expect(isFreshEnough(board("not a date"), now)).toBe(false);
+  });
+});
+
+describe("page board age", () => {
+  it("lets the page serve an older board than the API", () => {
+    const now = Date.parse("2026-11-15T07:00:00Z");
+    const board = { generatedAt: new Date(now - 10 * 60_000).toISOString(), teams: [], sourceHealth: [] } as unknown as DashboardPayload;
+    expect(isFreshEnough(board, now)).toBe(false);
+    expect(isFreshEnough(board, now, MAX_PAGE_BOARD_AGE_MS)).toBe(true);
+    expect(MAX_PAGE_BOARD_AGE_MS).toBeGreaterThan(MAX_CACHED_BOARD_AGE_MS);
   });
 });

@@ -28,6 +28,7 @@ import { TeamCard } from "@/components/team-card";
 import { SourceHealthPanel } from "@/components/source-health-panel";
 import { trackedTeamMap } from "@/config/tracked-teams";
 import type { DashboardLeague, DashboardPayload, DashboardTeam } from "@/lib/sports/types";
+import { boardNeedsRefresh } from "@/lib/sports/board-age";
 
 const updatedAtFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -83,6 +84,16 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
       setIsRefreshing(false);
     }
   });
+
+  useEffect(() => {
+    // The server renders a cached board immediately; if it is over a minute old, fetch a
+    // fresh one now rather than on the next 60 s poll. "Last sync" shows its age meanwhile.
+    if (boardNeedsRefresh(initialData.generatedAt)) {
+      void refreshData(false);
+    }
+    // Only on first open: later boards come from the poll below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
