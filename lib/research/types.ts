@@ -182,6 +182,10 @@ export interface PerformanceSummaryDto {
   last_closed_at?: string | null;
   breakdown_by_league?: LeaguePerformanceDto[];
   breakdown_by_line_source?: LineSourcePerformanceDto[];
+  breakdown_by_entry_audit?: (Omit<LineSourcePerformanceDto, "line_source"> & { entry_audit: string })[];
+  breakdown_by_strategy_version?: (Omit<LineSourcePerformanceDto, "line_source"> & {
+    strategy_version: string;
+  })[];
   /** Estimates (quantity × entry EV per contract), never realized results. */
   open_staked?: number;
   open_expected_net_pnl?: number | null;
@@ -385,6 +389,8 @@ export interface PerformanceView {
   series: PerformancePointView[];
   breakdownByLeague: LeaguePerformanceView[];
   breakdownByLineSource: LeaguePerformanceView[];
+  breakdownByEntryAudit: LeaguePerformanceView[];
+  breakdownByStrategyVersion: LeaguePerformanceView[];
   openStakedLabel: string;
   openExpectedPnlLabel: string;
   openExpectedPnlValue: number | null;
