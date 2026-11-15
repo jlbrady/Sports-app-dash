@@ -67,14 +67,10 @@ export async function getDashboardPayload(options?: { force?: boolean }) {
   });
 
   const payload = reconcileDashboard(resolvedSnapshots);
-
-  // Like the shared cache below, never pin a board with failed sources for a minute.
-  if (failedSources(payload).length === 0) {
-    dashboardCache = {
-      fetchedAt: now,
-      payload
-    };
-  }
+  dashboardCache = {
+    fetchedAt: now,
+    payload
+  };
 
   return payload;
 }
@@ -112,21 +108,31 @@ export function failedSources(payload: DashboardPayload) {
   return payload.sourceHealth.filter((health) => health.status === "error").map((health) => health.source);
 }
 
+/** Oldest shared-cache board the page will show before rebuilding it in the foreground. */
+export const MAX_CACHED_BOARD_AGE_MS = 2 * CACHE_TTL_MS;
+
 /**
- * Dashboard payload from Next's shared data cache: served instantly and revalidated in the
- * background once a minute, so a page load never waits on six upstream sports feeds. The
- * in-memory cache above only helps within one server instance.
+ * Dashboard payload from Next's shared data cache, so a page load usually skips the six
+ * upstream sports feeds. The in-memory cache above only helps within one server instance.
  *
- * A payload in which any source failed outright (typically every feed timing out on a cold
- * instance) is never stored: the throw makes the data cache keep serving the last good
- * board, instead of showing every visitor "Feed temporarily unavailable" for a minute.
+ * On Vercel the cache's background refresh has failed with every feed aborted, so it is not
+ * trusted for correctness:
+ * - a refresh in which any source failed outright is never stored (the throw keeps the last
+ *   good board), and
+ * - a cached board older than MAX_CACHED_BOARD_AGE_MS is not served; the board is rebuilt in
+ *   the foreground instead, exactly as the page did before it was cached.
  */
 const getHealthyCachedPayload = unstable_cache(
   async () => {
+    const startedAt = Date.now();
     const payload = await getDashboardPayload();
     const failed = failedSources(payload);
 
     if (failed.length > 0) {
+      const errors = payload.sourceHealth
+        .filter((health) => health.status === "error")
+        .map((health) => `${health.source}: ${health.error ?? "no data"}`);
+      console.warn(`dashboard cache refresh not stored after ${Date.now() - startedAt} ms; ${errors.join("; ")}`);
       throw new Error(`Not caching dashboard payload; failed sources: ${failed.join(", ")}`);
     }
 
@@ -136,11 +142,21 @@ const getHealthyCachedPayload = unstable_cache(
   { revalidate: CACHE_TTL_MS / 1000 }
 );
 
+export function isFreshEnough(payload: DashboardPayload, now = Date.now()) {
+  const generatedAt = Date.parse(payload.generatedAt);
+  return Number.isFinite(generatedAt) && now - generatedAt <= MAX_CACHED_BOARD_AGE_MS;
+}
+
 export async function getCachedDashboardPayload() {
   try {
-    return await getHealthyCachedPayload();
+    const cached = await getHealthyCachedPayload();
+
+    if (isFreshEnough(cached)) {
+      return cached;
+    }
   } catch {
-    // No good board cached yet: build it directly, as the page did before caching.
-    return getDashboardPayload();
+    // No good board cached yet.
   }
+
+  return getDashboardPayload();
 }
