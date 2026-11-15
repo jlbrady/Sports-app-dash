@@ -8,7 +8,8 @@ import type {
   ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
-  PerformanceSummaryDto
+  PerformanceSummaryDto,
+  TradeClosingLineReportDto
 } from "@/lib/research/types";
 
 /**
@@ -132,6 +133,7 @@ export interface ResearchClient {
   getHealth(): Promise<HealthDto>;
   getMonitoring(): Promise<MonitoringDto>;
   getClosingLine(params?: { environment?: string; limit?: number }): Promise<ClosingLineReportDto>;
+  getTradeClosingLine(params?: { environment?: string }): Promise<TradeClosingLineReportDto>;
 }
 
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
@@ -254,6 +256,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getClosingLine(params = {}) {
       return request<ClosingLineReportDto>("/api/v1/evaluation/closing-line", params);
+    },
+    async getTradeClosingLine(params = {}) {
+      return request<TradeClosingLineReportDto>("/api/v1/evaluation/closing-line/trades", params);
     }
   };
 }

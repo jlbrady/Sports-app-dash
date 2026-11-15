@@ -1,0 +1,64 @@
+import { Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
+
+import { EmptyState, Section } from "@/components/research/section";
+import type { TradeClosingLineRowView } from "@/lib/research/types";
+
+const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
+
+const toneColor = (tone: TradeClosingLineRowView["tone"]) =>
+  tone === "negative" ? "error.main" : tone === "positive" ? "success.main" : undefined;
+
+/**
+ * Closing-line value of the paper trades themselves (`clv-trades-v1`): each simulated fill
+ * scored against the last valid Pinnacle reference before the start. Available hours before
+ * settlement. All numbers come from the API.
+ */
+export function TradeClosingLinePanel({
+  rows,
+  minEvents
+}: {
+  rows: TradeClosingLineRowView[];
+  minEvents: number;
+}) {
+  return (
+    <Section
+      action={<Chip label="clv-trades-v1" size="small" variant="outlined" />}
+      description={`Did the trades we took beat the closing price? Net CLV = closing fair − entry price − fee, per contract, averaged by event (± standard error). Colour appears only from ${minEvents} closed events; below that it is not evidence. Fair move: how far Pinnacle moved from entry to close.`}
+      flush
+      title="Paper-trade closing-line value"
+    >
+      {rows.length === 0 ? (
+        <EmptyState title="No paper trades recorded yet" />
+      ) : (
+        <TableContainer sx={{ overflowX: "auto" }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>Group</TableCell>
+                <TableCell>Cohort</TableCell>
+                <TableCell sx={NUM}>Trades</TableCell>
+                <TableCell sx={NUM}>Closed events</TableCell>
+                <TableCell sx={NUM}>Awaiting</TableCell>
+                <TableCell sx={NUM}>Net CLV / contract</TableCell>
+                <TableCell sx={NUM}>Fair move</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.key}>
+                  <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{row.group}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{row.label}</TableCell>
+                  <TableCell sx={NUM}>{row.trades}</TableCell>
+                  <TableCell sx={NUM}>{row.closedEvents}</TableCell>
+                  <TableCell sx={NUM}>{row.awaiting}</TableCell>
+                  <TableCell sx={{ ...NUM, color: toneColor(row.tone), fontWeight: 600 }}>{row.meanLabel}</TableCell>
+                  <TableCell sx={NUM}>{row.fairMoveLabel}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+    </Section>
+  );
+}

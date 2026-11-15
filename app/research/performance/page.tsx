@@ -4,16 +4,23 @@ import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
 import { PerformanceChart } from "@/components/research/performance-chart";
-import { toPerformanceView, toRealizedPnlKpi } from "@/lib/research/adapter";
-import { getHealth, getPerformanceSeries, getPerformanceSummary } from "@/lib/research/service";
+import { TradeClosingLinePanel } from "@/components/research/trade-closing-line-panel";
+import { toPerformanceView, toRealizedPnlKpi, toTradeClosingLineRows } from "@/lib/research/adapter";
+import {
+  getHealth,
+  getPerformanceSeries,
+  getPerformanceSummary,
+  getTradeClosingLine
+} from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchPerformancePage() {
-  const [summary, series, health] = await Promise.all([
+  const [summary, series, health, tradeClv] = await Promise.all([
     getPerformanceSummary(),
     getPerformanceSeries(),
-    getHealth()
+    getHealth(),
+    getTradeClosingLine()
   ]);
 
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
@@ -84,6 +91,17 @@ export default async function ResearchPerformancePage() {
           </Box>
 
           <PerformanceChart points={view.series} />
+
+          {tradeClv.data ? (
+            <TradeClosingLinePanel
+              minEvents={tradeClv.data.min_events_for_evidence}
+              rows={toTradeClosingLineRows(tradeClv.data)}
+            />
+          ) : (
+            <Typography color="text.secondary" variant="body2">
+              Paper-trade closing-line value unavailable: {tradeClv.error}
+            </Typography>
+          )}
 
           <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" } }}>
             <PerformanceBreakdown

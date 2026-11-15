@@ -580,6 +580,31 @@ export interface ClosingLineCohortDto {
   sample_sufficient: boolean;
 }
 
+/** `/api/v1/evaluation/closing-line/trades` (`clv-trades-v1`): CLV of the paper trades. */
+export interface TradeClosingLineReportDto {
+  methodology_version: string;
+  generated_at: string;
+  close_window_minutes: number;
+  min_events_for_evidence: number;
+  summary: ClosingLineCohortDto;
+  clean_summary: ClosingLineCohortDto;
+  by_strategy_version: Record<string, ClosingLineCohortDto>;
+  by_entry_audit: Record<string, ClosingLineCohortDto>;
+  by_line_source: Record<string, ClosingLineCohortDto>;
+}
+
+export interface TradeClosingLineRowView {
+  key: string;
+  group: string;
+  label: string;
+  trades: number;
+  closedEvents: number;
+  awaiting: number;
+  meanLabel: string;
+  fairMoveLabel: string;
+  tone: "positive" | "negative" | "neutral";
+}
+
 export interface ClosingLineItemDto {
   opportunity_id: string;
   event_id: string;
