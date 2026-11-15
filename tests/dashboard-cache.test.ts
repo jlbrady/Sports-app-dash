@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
 
-import { MAX_CACHED_BOARD_AGE_MS, MAX_PAGE_BOARD_AGE_MS, failedSources, isFreshEnough } from "@/lib/sports/service";
+import { MAX_CACHED_BOARD_AGE_MS, MAX_PAGE_BOARD_AGE_MS, failedSources, isFreshEnough, newerBoard } from "@/lib/sports/service";
 import type { DashboardPayload } from "@/lib/sports/types";
 
 const health = (source: string, status: string) =>
@@ -39,5 +39,18 @@ describe("page board age", () => {
     expect(isFreshEnough(board, now)).toBe(false);
     expect(isFreshEnough(board, now, MAX_PAGE_BOARD_AGE_MS)).toBe(true);
     expect(MAX_PAGE_BOARD_AGE_MS).toBeGreaterThan(MAX_CACHED_BOARD_AGE_MS);
+  });
+});
+
+describe("newerBoard", () => {
+  const board = (generatedAt: string) => ({ generatedAt, teams: [], sourceHealth: [] }) as unknown as DashboardPayload;
+
+  it("prefers the more recent board and tolerates a missing one", () => {
+    const old = board("2026-11-15T07:00:00Z");
+    const recent = board("2026-11-15T07:05:00Z");
+    expect(newerBoard(old, recent)).toBe(recent);
+    expect(newerBoard(recent, old)).toBe(recent);
+    expect(newerBoard(null, old)).toBe(old);
+    expect(newerBoard(null, null)).toBeNull();
   });
 });

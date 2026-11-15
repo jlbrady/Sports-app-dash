@@ -19,6 +19,10 @@ interface CachedSource {
 }
 
 let dashboardCache: { fetchedAt: number; payload: DashboardPayload } | null = null;
+// The newest board on this server instance in which no source failed. Every browser refresh
+// through /api/dashboard renews it, so the home page can render a recent board at once even
+// though the shared data cache's background refresh does not run reliably on Vercel.
+let lastGoodBoard: DashboardPayload | null = null;
 const sourceCache = new Map<SourceName, CachedSource>();
 
 const sourceFetchers: Record<SourceName, () => Promise<SourceSnapshot>> = {
@@ -67,6 +71,9 @@ export async function getDashboardPayload(options?: { force?: boolean }) {
   });
 
   const payload = reconcileDashboard(resolvedSnapshots);
+  if (failedSources(payload).length === 0) {
+    lastGoodBoard = payload;
+  }
   dashboardCache = {
     fetchedAt: now,
     payload
@@ -154,15 +161,25 @@ export function isFreshEnough(payload: DashboardPayload, now = Date.now(), maxAg
   return Number.isFinite(generatedAt) && now - generatedAt <= maxAgeMs;
 }
 
-async function getCachedBoardNoOlderThan(maxAgeMs: number) {
-  try {
-    const cached = await getHealthyCachedPayload();
+/** The more recent of two boards (either may be missing). */
+export function newerBoard(left: DashboardPayload | null, right: DashboardPayload | null) {
+  if (!left || !right) {
+    return left ?? right;
+  }
+  return Date.parse(right.generatedAt) > Date.parse(left.generatedAt) ? right : left;
+}
 
-    if (isFreshEnough(cached, Date.now(), maxAgeMs)) {
-      return cached;
-    }
+async function getCachedBoardNoOlderThan(maxAgeMs: number) {
+  let shared: DashboardPayload | null = null;
+  try {
+    shared = await getHealthyCachedPayload();
   } catch {
-    // No good board cached yet.
+    // No good board in the shared cache yet.
+  }
+
+  const best = newerBoard(shared, lastGoodBoard);
+  if (best && isFreshEnough(best, Date.now(), maxAgeMs)) {
+    return best;
   }
 
   return getDashboardPayload();
