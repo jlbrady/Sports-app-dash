@@ -142,16 +142,23 @@ const getHealthyCachedPayload = unstable_cache(
   { revalidate: CACHE_TTL_MS / 1000 }
 );
 
-export function isFreshEnough(payload: DashboardPayload, now = Date.now()) {
+/**
+ * Oldest cached board the home page will render straight away. The page then refreshes it
+ * from the API in the browser (see `boardNeedsRefresh`), so a visitor sees a labelled board
+ * at once instead of waiting 5-9 s for six upstream feeds.
+ */
+export const MAX_PAGE_BOARD_AGE_MS = 15 * 60_000;
+
+export function isFreshEnough(payload: DashboardPayload, now = Date.now(), maxAgeMs = MAX_CACHED_BOARD_AGE_MS) {
   const generatedAt = Date.parse(payload.generatedAt);
-  return Number.isFinite(generatedAt) && now - generatedAt <= MAX_CACHED_BOARD_AGE_MS;
+  return Number.isFinite(generatedAt) && now - generatedAt <= maxAgeMs;
 }
 
-export async function getCachedDashboardPayload() {
+async function getCachedBoardNoOlderThan(maxAgeMs: number) {
   try {
     const cached = await getHealthyCachedPayload();
 
-    if (isFreshEnough(cached)) {
+    if (isFreshEnough(cached, Date.now(), maxAgeMs)) {
       return cached;
     }
   } catch {
@@ -159,4 +166,14 @@ export async function getCachedDashboardPayload() {
   }
 
   return getDashboardPayload();
+}
+
+/** For `/api/dashboard`: a board at most two minutes old, rebuilt here if needed. */
+export function getCachedDashboardPayload() {
+  return getCachedBoardNoOlderThan(MAX_CACHED_BOARD_AGE_MS);
+}
+
+/** For the home page's first render: any good board up to 15 minutes old, served at once. */
+export function getPageDashboardPayload() {
+  return getCachedBoardNoOlderThan(MAX_PAGE_BOARD_AGE_MS);
 }
