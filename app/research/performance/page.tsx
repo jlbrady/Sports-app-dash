@@ -93,6 +93,18 @@ export default async function ResearchPerformancePage() {
               title="By reference line"
             />
             <PerformanceBreakdown rows={view.breakdownByLeague} title="By league" />
+            <PerformanceBreakdown
+              description="2.0.0 used proportional de-vig (mostly longshots); 2.1.0 requires profit under three de-vig methods; 2.2.0 also subtracts 0.5¢ of measured adverse drift."
+              groupHeader="Version"
+              rows={view.breakdownByStrategyVersion}
+              title="By strategy version"
+            />
+            <PerformanceBreakdown
+              description="Entries priced from a Pinnacle line that had been withdrawn are not evidence about the strategy."
+              groupHeader="Entry"
+              rows={view.breakdownByEntryAudit}
+              title="By entry quality"
+            />
           </Box>
         </>
       ) : null}

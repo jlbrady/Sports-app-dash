@@ -14,6 +14,8 @@ import type {
   PerformancePointDto,
   PerformancePointView,
   PerformanceSummaryDto,
+  LeaguePerformanceView,
+  LineSourcePerformanceDto,
   PerformanceView,
   ResearchDataSource,
   TradeView,
@@ -437,6 +439,31 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
   };
 }
 
+type BreakdownRow = Omit<LineSourcePerformanceDto, "line_source">;
+
+function toBreakdownRow(label: string, row: BreakdownRow): LeaguePerformanceView {
+  return {
+    sport: "",
+    league: label,
+    totalTrades: row.total_trades,
+    openTrades: row.open_trades,
+    closedTrades: row.closed_trades,
+    wins: row.wins,
+    losses: row.losses,
+    pushes: row.pushes,
+    voids: row.voids,
+    totalStakeLabel: formatCurrency(row.total_staked),
+    realizedNetPnlLabel: formatCurrency(row.realized_net_pnl, { signed: true }),
+    realizedNetPnlValue: row.realized_net_pnl,
+    returnPercentLabel: formatSignedPercentFromDecimal(row.realized_return_fraction)
+  };
+}
+
+const ENTRY_AUDIT_LABEL: Record<string, string> = {
+  clean: "Valid reference",
+  withdrawn_reference_line: "Withdrawn line (invalid)"
+};
+
 export function toPerformanceView(
   summary: PerformanceSummaryDto,
   series: PerformancePointDto[]
@@ -461,6 +488,12 @@ export function toPerformanceView(
     openExpectedPnlValue: summary.open_expected_net_pnl ?? null,
     settledExpectedPnlLabel: formatOptionalCurrency(summary.settled_expected_net_pnl),
     settledExpectedPnlValue: summary.settled_expected_net_pnl ?? null,
+    breakdownByEntryAudit: (summary.breakdown_by_entry_audit ?? []).map((row) =>
+      toBreakdownRow(ENTRY_AUDIT_LABEL[row.entry_audit] ?? row.entry_audit, row)
+    ),
+    breakdownByStrategyVersion: (summary.breakdown_by_strategy_version ?? []).map((row) =>
+      toBreakdownRow(`v${row.strategy_version}`, row)
+    ),
     breakdownByLineSource: (summary.breakdown_by_line_source ?? []).map((row) => ({
       sport: "",
       league: formatLineSource(row.line_source),
