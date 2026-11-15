@@ -282,3 +282,23 @@ describe("stale reference rows", () => {
     ]);
   });
 });
+
+describe("strategy labels", () => {
+  it("marks maker paper trades and keeps taker trades as taker", async () => {
+    const { toTradeView } = await import("@/lib/research/adapter");
+    const fixture = (await import("@/lib/research/fixtures/trades.json")).default as {
+      items: Parameters<typeof toTradeView>[0][];
+    };
+    const taker = toTradeView(fixture.items[0]);
+    const maker = toTradeView({
+      ...fixture.items[0],
+      strategy_id: "ssd-paper-maker",
+      strategy_version: "1.0.0",
+      execution_assumption: "simulated_maker_fill_print_through_bid"
+    });
+
+    expect(taker.strategyKind).toBe("Taker");
+    expect(maker.strategyKind).toBe("Maker");
+    expect(maker.executionAssumptionLabel).toContain("resting bid");
+  });
+});

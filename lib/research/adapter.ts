@@ -351,6 +351,13 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
 }
 
 /** A trade priced from a Pinnacle line that had been withdrawn: not evidence about the strategy. */
+export const MAKER_STRATEGY_ID = "ssd-paper-maker";
+
+const STRATEGY_LABEL: Record<string, string> = {
+  "ssd-paper-ev": "Taker (buys at the ask)",
+  [MAKER_STRATEGY_ID]: "Maker (resting bids)"
+};
+
 export const WITHDRAWN_LINE_LABEL = "Withdrawn line";
 
 export function formatLineSource(value: string | null | undefined) {
@@ -375,7 +382,9 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
   const executionAssumptionLabel =
     dto.execution_assumption === "assumed_taker_fill_at_observed_ask"
       ? "Assumed taker fill at observed ask"
-      : dto.execution_assumption ?? "Legacy demo entry (assumption not recorded)";
+      : dto.execution_assumption === "simulated_maker_fill_print_through_bid"
+        ? "Simulated resting bid, filled when a trade printed below it"
+        : dto.execution_assumption ?? "Legacy demo entry (assumption not recorded)";
   const settlementLabel =
     settlementStatus === "unresolved"
       ? "unresolved — no authoritative result"
@@ -390,6 +399,7 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
   return {
     id: dto.demo_trade_id,
     strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
+    strategyKind: dto.strategy_id === MAKER_STRATEGY_ID ? "Maker" : "Taker",
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
@@ -494,6 +504,9 @@ export function toPerformanceView(
     settledExpectedPnlValue: summary.settled_expected_net_pnl ?? null,
     breakdownByEntryAudit: (summary.breakdown_by_entry_audit ?? []).map((row) =>
       toBreakdownRow(ENTRY_AUDIT_LABEL[row.entry_audit] ?? row.entry_audit, row)
+    ),
+    breakdownByStrategy: (summary.breakdown_by_strategy ?? []).map((row) =>
+      toBreakdownRow(STRATEGY_LABEL[row.strategy_id] ?? row.strategy_id, row)
     ),
     breakdownByStrategyVersion: (summary.breakdown_by_strategy_version ?? []).map((row) =>
       toBreakdownRow(`v${row.strategy_version}`, row)
@@ -885,6 +898,9 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
   return [
     toTradeClosingLineRow("All", "all", "All paper trades", dto.summary),
     toTradeClosingLineRow("All", "clean", "Valid entries only", dto.clean_summary),
+    ...Object.entries(dto.by_strategy ?? {}).map(([key, cohort]) =>
+      toTradeClosingLineRow("Strategy", key, STRATEGY_LABEL[key] ?? key, cohort)
+    ),
     ...Object.entries(dto.by_strategy_version).map(([key, cohort]) =>
       toTradeClosingLineRow("Version", key, `v${key}`, cohort)
     ),

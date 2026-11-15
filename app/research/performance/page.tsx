@@ -8,6 +8,7 @@ import { TradeClosingLinePanel } from "@/components/research/trade-closing-line-
 import { toPerformanceView, toRealizedPnlKpi, toTradeClosingLineRows } from "@/lib/research/adapter";
 import {
   getHealth,
+  getMakerOrders,
   getPerformanceSeries,
   getPerformanceSummary,
   getTradeClosingLine
@@ -16,12 +17,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ResearchPerformancePage() {
-  const [summary, series, health, tradeClv] = await Promise.all([
+  const [summary, series, health, tradeClv, makerOrders] = await Promise.all([
     getPerformanceSummary(),
     getPerformanceSeries(),
     getHealth(),
-    getTradeClosingLine()
+    getTradeClosingLine(),
+    getMakerOrders()
   ]);
+  const makerCounts = makerOrders.data?.counts_by_status ?? null;
 
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
@@ -70,7 +73,7 @@ export default async function ResearchPerformancePage() {
                 {
                   label: "Open positions",
                   value: String(view.openTrades),
-                  detail: `${view.openStakedLabel} simulated stake`
+                  detail: `${view.openStakedLabel} simulated stake, taker and maker`
                 },
                 {
                   label: "Expected P&L, open",
@@ -89,6 +92,53 @@ export default async function ResearchPerformancePage() {
               ]}
             />
           </Box>
+
+          <PerformanceBreakdown
+            description="Two independent experiments: the taker buys at the observed ask; the maker rests simulated bids below it and pays the lower maker fee. The headline totals above include both."
+            groupHeader="Strategy"
+            rows={view.breakdownByStrategy}
+            title="By strategy"
+          />
+
+          {makerCounts ? (
+            <Box>
+              <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
+                Maker orders (simulated, never sent to Kalshi)
+              </Typography>
+              <KpiRow
+                items={[
+                  {
+                    label: "Resting",
+                    value: String(makerCounts.resting ?? 0),
+                    detail: "Bids currently waiting below the ask."
+                  },
+                  {
+                    label: "Filled",
+                    value: String(makerCounts.filled ?? 0),
+                    detail: "A trade printed below the bid, or the ask crossed it."
+                  },
+                  {
+                    label: "Cancelled",
+                    value: String(makerCounts.cancelled ?? 0),
+                    detail: "Profit at the bid fell to the 0.5¢ margin."
+                  },
+                  {
+                    label: "Expired",
+                    value: String(makerCounts.expired ?? 0),
+                    detail: "The game started while the bid rested."
+                  },
+                  {
+                    label: "Fill rate",
+                    value:
+                      makerOrders.data?.fill_rate === null || makerOrders.data?.fill_rate === undefined
+                        ? "—"
+                        : `${(makerOrders.data.fill_rate * 100).toFixed(1)}%`,
+                    detail: "Filled ÷ (filled + cancelled + expired)."
+                  }
+                ]}
+              />
+            </Box>
+          ) : null}
 
           <PerformanceChart points={view.series} />
 

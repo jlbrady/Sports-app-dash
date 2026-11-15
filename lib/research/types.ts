@@ -183,6 +183,7 @@ export interface PerformanceSummaryDto {
   breakdown_by_league?: LeaguePerformanceDto[];
   breakdown_by_line_source?: LineSourcePerformanceDto[];
   breakdown_by_entry_audit?: (Omit<LineSourcePerformanceDto, "line_source"> & { entry_audit: string })[];
+  breakdown_by_strategy?: (Omit<LineSourcePerformanceDto, "line_source"> & { strategy_id: string })[];
   breakdown_by_strategy_version?: (Omit<LineSourcePerformanceDto, "line_source"> & {
     strategy_version: string;
   })[];
@@ -322,6 +323,8 @@ export interface OpportunityView {
 export interface TradeView {
   id: string;
   strategyLabel: string;
+  /** "Taker" (ssd-paper-ev, fills at the ask) or "Maker" (ssd-paper-maker, resting bids). */
+  strategyKind: "Taker" | "Maker";
   eventName: string;
   sport: string;
   league: string;
@@ -396,6 +399,7 @@ export interface PerformanceView {
   breakdownByLineSource: LeaguePerformanceView[];
   breakdownByEntryAudit: LeaguePerformanceView[];
   breakdownByStrategyVersion: LeaguePerformanceView[];
+  breakdownByStrategy: LeaguePerformanceView[];
   openStakedLabel: string;
   openExpectedPnlLabel: string;
   openExpectedPnlValue: number | null;
@@ -588,9 +592,19 @@ export interface TradeClosingLineReportDto {
   min_events_for_evidence: number;
   summary: ClosingLineCohortDto;
   clean_summary: ClosingLineCohortDto;
+  by_strategy?: Record<string, ClosingLineCohortDto>;
   by_strategy_version: Record<string, ClosingLineCohortDto>;
   by_entry_audit: Record<string, ClosingLineCohortDto>;
   by_line_source: Record<string, ClosingLineCohortDto>;
+}
+
+/** `/api/v1/paper/maker/orders`: simulated resting orders of ssd-paper-maker. */
+export interface MakerOrderReportDto {
+  strategy_id: string;
+  strategy_version: string;
+  margin: number;
+  counts_by_status: Record<string, number>;
+  fill_rate: number | null;
 }
 
 export interface TradeClosingLineRowView {

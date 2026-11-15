@@ -198,6 +198,9 @@ function OpenPositions({ trades }: { trades: TradeView[] }) {
                     {trade.expectedPnlLabel}
                   </TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {trade.strategyKind === "Maker" ? (
+                      <Chip color="info" label="Maker" size="small" sx={{ mr: 0.75 }} variant="outlined" />
+                    ) : null}
                     <Chip
                       color={trade.lineSourceLabel === "Withdrawn line" ? "warning" : "default"}
                       label={trade.lineSourceLabel}
@@ -313,9 +316,13 @@ function SettledTrades({ trades }: { trades: TradeView[] }) {
 export function TradesTable({ trades }: { trades: TradeView[] }) {
   const [league, setLeague] = useState("ALL");
   const [line, setLine] = useState("ALL");
+  const [strategy, setStrategy] = useState("ALL");
   const leagues = useMemo(() => Array.from(new Set(trades.map((trade) => trade.league))).sort(), [trades]);
   const filtered = trades.filter(
-    (trade) => (league === "ALL" || trade.league === league) && (line === "ALL" || trade.lineSourceLabel === line)
+    (trade) =>
+      (league === "ALL" || trade.league === league) &&
+      (line === "ALL" || trade.lineSourceLabel === line) &&
+      (strategy === "ALL" || trade.strategyKind === strategy)
   );
   const open = filtered
     .filter((trade) => trade.status === "open")
@@ -326,6 +333,11 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
 
   const filters = (
     <Stack direction="row" gap={1.5} sx={{ flexWrap: "wrap" }}>
+      <TextField label="Strategy" onChange={(event) => setStrategy(event.target.value)} select size="small" sx={{ minWidth: 150 }} value={strategy}>
+        <MenuItem value="ALL">All strategies</MenuItem>
+        <MenuItem value="Taker">Taker (buys at the ask)</MenuItem>
+        <MenuItem value="Maker">Maker (resting bids)</MenuItem>
+      </TextField>
       <TextField label="League" onChange={(event) => setLeague(event.target.value)} select size="small" sx={{ minWidth: 130 }} value={league}>
         <MenuItem value="ALL">All leagues</MenuItem>
         {leagues.map((value) => (
