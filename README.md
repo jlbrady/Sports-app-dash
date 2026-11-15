@@ -106,6 +106,15 @@ backups and restore are documented in the backend README.
 - **Freshness**: every page shows Live, Stale or Unavailable, "Updated Xs ago" and the age of the
   latest market data. Pages refresh in place every 30 s (paused while the tab is hidden)
   without losing filters or expanded rows.
+- **Speed and caching**: API reads go through Next's shared data cache for 15 s and revalidate
+  in the background (`RESEARCH_REVALIDATE_SECONDS` in `lib/research/client.ts`); the home board
+  payload is cached for 60 s. Tab switches render from cache, and "Updated Xs ago" reports
+  when the API produced the data, not when the page rendered.
+- **Stale reference**: an opportunity whose latest Pinnacle price is not current keeps its row
+  but is labelled "Stale reference", muted, sorted last and excluded from "EV > 0 after fee".
+- **Withdrawn line**: a paper trade flagged by the backend (`entry_audit`) as priced from a
+  Pinnacle alternate line that had been withdrawn. It still settles, but Results reports it
+  separately under "By entry quality"; "By strategy version" compares strategy versions.
 
 ## Troubleshooting
 
