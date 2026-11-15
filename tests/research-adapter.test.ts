@@ -265,3 +265,20 @@ describe("observation history copy", () => {
     ).toBe("Observation history is unavailable: boom.");
   });
 });
+
+describe("stale reference rows", () => {
+  const view = (referenceValid: boolean, expectedReturn: number) =>
+    ({ referenceValid, expectedReturn, eventName: "", lastDetectedAtIso: "", edgeDecimal: 0 }) as never;
+
+  it("are not counted as positive-EV opportunities and sort below current rows", async () => {
+    const { countPositiveExpectedReturns, sortOpportunities } = await import("@/lib/research/adapter");
+    const rows = [view(false, 0.2), view(true, 0.01), view(true, -0.01)];
+
+    expect(countPositiveExpectedReturns(rows)).toBe(1);
+    expect(sortOpportunities(rows, "expectedReturn", "desc").map((row) => row.referenceValid)).toEqual([
+      true,
+      true,
+      false
+    ]);
+  });
+});

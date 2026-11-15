@@ -276,6 +276,11 @@ export interface ObservationListItemView extends ObservationView {
 
 export interface OpportunityView {
   id: string;
+  /**
+   * False when the latest Pinnacle reference was stale or otherwise invalid: the fair value
+   * and edge shown are not current and the paper strategy will not act on them.
+   */
+  referenceValid: boolean;
   eventName: string;
   sport: string;
   league: string;
