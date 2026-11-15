@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
 
-import { failedSources } from "@/lib/sports/service";
+import { MAX_CACHED_BOARD_AGE_MS, failedSources, isFreshEnough } from "@/lib/sports/service";
 import type { DashboardPayload } from "@/lib/sports/types";
 
 const health = (source: string, status: string) =>
@@ -18,5 +18,16 @@ describe("failedSources", () => {
 
     expect(failedSources(payload)).toEqual(["espn"]);
     expect(failedSources({ ...payload, sourceHealth: [health("nhl", "ok")] })).toEqual([]);
+  });
+});
+
+describe("isFreshEnough", () => {
+  const board = (generatedAt: string) => ({ generatedAt, teams: [], sourceHealth: [] }) as unknown as DashboardPayload;
+  const now = Date.parse("2026-11-15T07:00:00Z");
+
+  it("serves a cached board up to the age limit and rebuilds anything older", () => {
+    expect(isFreshEnough(board(new Date(now - MAX_CACHED_BOARD_AGE_MS).toISOString()), now)).toBe(true);
+    expect(isFreshEnough(board(new Date(now - MAX_CACHED_BOARD_AGE_MS - 1).toISOString()), now)).toBe(false);
+    expect(isFreshEnough(board("not a date"), now)).toBe(false);
   });
 });
