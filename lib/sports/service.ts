@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+
 import { reconcileDashboard } from "@/lib/sports/reconcile";
 import { fetchEspnSnapshot } from "@/lib/sports/sources/espn";
 import { fetchMgoBlueSnapshot } from "@/lib/sports/sources/mgoblue";
@@ -100,3 +102,12 @@ async function getSourceSnapshot(source: SourceName, force: boolean) {
     throw error;
   }
 }
+
+/**
+ * Dashboard payload from Next's shared data cache: served instantly and revalidated in the
+ * background once a minute, so a page load never waits on six upstream sports feeds. The
+ * in-memory cache above only helps within one server instance.
+ */
+export const getCachedDashboardPayload = unstable_cache(() => getDashboardPayload(), ["dashboard-payload"], {
+  revalidate: CACHE_TTL_MS / 1000
+});

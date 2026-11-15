@@ -199,9 +199,15 @@ function OpenPositions({ trades }: { trades: TradeView[] }) {
                   </TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
                     <Chip
+                      color={trade.lineSourceLabel === "Withdrawn line" ? "warning" : "default"}
                       label={trade.lineSourceLabel}
                       size="small"
-                      variant={trade.lineSourceLabel === "Alternate line" ? "filled" : "outlined"}
+                      title={
+                        trade.lineSourceLabel === "Withdrawn line"
+                          ? "Priced from a Pinnacle line that had been withdrawn; the fair value was invalid."
+                          : undefined
+                      }
+                      variant={trade.lineSourceLabel === "Main line" ? "outlined" : "filled"}
                     />
                   </TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
@@ -332,6 +338,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
         <MenuItem value="ALL">All lines</MenuItem>
         <MenuItem value="Main line">Main line</MenuItem>
         <MenuItem value="Alternate line">Alternate line</MenuItem>
+        <MenuItem value="Withdrawn line">Withdrawn line (invalid)</MenuItem>
       </TextField>
     </Stack>
   );

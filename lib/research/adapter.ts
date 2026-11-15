@@ -344,6 +344,9 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
   };
 }
 
+/** A trade priced from a Pinnacle line that had been withdrawn: not evidence about the strategy. */
+export const WITHDRAWN_LINE_LABEL = "Withdrawn line";
+
 export function formatLineSource(value: string | null | undefined) {
   if (value === "main") return "Main line";
   if (value === "alternate") return "Alternate line";
@@ -417,7 +420,10 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     isSimulated: dto.is_simulated,
     environment: dto.data_environment,
     environmentLabel: formatEnvironment(dto.data_environment),
-    lineSourceLabel: formatLineSource(dto.entry_line_source),
+    lineSourceLabel:
+      dto.entry_audit === "withdrawn_reference_line"
+        ? WITHDRAWN_LINE_LABEL
+        : formatLineSource(dto.entry_line_source),
     entryAskLabel: formatCents(dto.entry_price, { digits: 0 }),
     quantityLabel: dto.quantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
     feePerContractLabel: formatCents(dto.entry_fee_per_contract, { digits: 2 }),

@@ -1,11 +1,11 @@
 import { DashboardShell } from "@/components/dashboard-shell";
-import { getDashboardPayload } from "@/lib/sports/service";
+import { getCachedDashboardPayload } from "@/lib/sports/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const initialData = await getDashboardPayload();
+  const initialData = await getCachedDashboardPayload();
 
   return <DashboardShell initialData={initialData} />;
 }

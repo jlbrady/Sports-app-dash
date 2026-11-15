@@ -152,6 +152,8 @@ export interface DemoTradeDto {
   settlement_note?: string | null;
   /** "main" | "alternate" Pinnacle reference line (strategy 2.0.0+); null for older trades. */
   entry_line_source?: string | null;
+  /** Post-hoc data-quality flag, e.g. "withdrawn_reference_line"; null when clean. */
+  entry_audit?: string | null;
   entry_observation_id?: string | null;
   event?: EventDto | null;
   market?: MarketDto | null;
