@@ -26,7 +26,7 @@ export default async function ResearchTradesPage() {
           {
             label: "Open positions",
             value: s ? String(s.open_trades) : "—",
-            detail: s ? `${formatCurrency(s.open_staked ?? 0)} simulated stake` : "Unavailable"
+            detail: s ? `${formatCurrency(s.open_staked ?? 0)} simulated stake, taker and maker` : "Unavailable"
           },
           {
             label: "Expected P&L, open",

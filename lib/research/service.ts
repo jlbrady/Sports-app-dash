@@ -13,6 +13,7 @@ import type {
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
+  MakerOrderReportDto,
   ResearchDataSource,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
@@ -202,5 +203,12 @@ export async function getClosingLine(): Promise<ResearchResult<ClosingLineReport
 export async function getTradeClosingLine(): Promise<ResearchResult<TradeClosingLineReportDto>> {
   return load("closing-line:trades", "Paper-trade closing-line value", (client) =>
     client.getTradeClosingLine({ environment: getResearchEnvironment() })
+  );
+}
+
+/** Simulated resting orders of the maker paper strategy (counts only; limit 1 item). */
+export async function getMakerOrders(): Promise<ResearchResult<MakerOrderReportDto>> {
+  return load("maker-orders", "Maker orders", (client) =>
+    client.getMakerOrders({ environment: getResearchEnvironment(), limit: 1 })
   );
 }

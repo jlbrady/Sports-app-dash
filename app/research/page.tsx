@@ -62,7 +62,7 @@ export default async function ResearchActivePage() {
           {
             label: "Open positions",
             value: summary ? String(summary.open_trades) : "—",
-            detail: summary ? `${formatCurrency(summary.open_staked ?? 0)} simulated stake` : "Unavailable"
+            detail: summary ? `${formatCurrency(summary.open_staked ?? 0)} simulated stake, taker and maker` : "Unavailable"
           },
           {
             label: "Expected P&L, open",

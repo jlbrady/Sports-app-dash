@@ -8,6 +8,7 @@ import type {
   ObservationListItemDto,
   OpportunityDto,
   PerformancePointDto,
+  MakerOrderReportDto,
   PerformanceSummaryDto,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
@@ -134,6 +135,7 @@ export interface ResearchClient {
   getMonitoring(): Promise<MonitoringDto>;
   getClosingLine(params?: { environment?: string; limit?: number }): Promise<ClosingLineReportDto>;
   getTradeClosingLine(params?: { environment?: string }): Promise<TradeClosingLineReportDto>;
+  getMakerOrders(params?: { environment?: string; limit?: number }): Promise<MakerOrderReportDto>;
 }
 
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
@@ -259,6 +261,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getTradeClosingLine(params = {}) {
       return request<TradeClosingLineReportDto>("/api/v1/evaluation/closing-line/trades", params);
+    },
+    async getMakerOrders(params = {}) {
+      return request<MakerOrderReportDto>("/api/v1/paper/maker/orders", params);
     }
   };
 }
