@@ -355,10 +355,12 @@ export const MAKER_STRATEGY_ID = "ssd-paper-maker";
 
 const STRATEGY_LABEL: Record<string, string> = {
   "ssd-paper-ev": "Taker (buys at the ask)",
-  [MAKER_STRATEGY_ID]: "Maker (resting bids)"
+  [MAKER_STRATEGY_ID]: "Maker (resting bids, retired)"
 };
 
 export const WITHDRAWN_LINE_LABEL = "Withdrawn line";
+/** A retired-maker fill on a bid no fresh Pinnacle price had confirmed for over 120 s. */
+export const STALE_FILL_LABEL = "Stale-reference fill";
 
 export function formatLineSource(value: string | null | undefined) {
   if (value === "main") return "Main line";
@@ -439,7 +441,9 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     lineSourceLabel:
       dto.entry_audit === "withdrawn_reference_line"
         ? WITHDRAWN_LINE_LABEL
-        : formatLineSource(dto.entry_line_source),
+        : dto.entry_audit === "stale_reference_fill"
+          ? STALE_FILL_LABEL
+          : formatLineSource(dto.entry_line_source),
     entryAskLabel: formatCents(dto.entry_price, { digits: 0 }),
     quantityLabel: dto.quantity.toLocaleString("en-US", { maximumFractionDigits: 2 }),
     feePerContractLabel: formatCents(dto.entry_fee_per_contract, { digits: 2 }),
@@ -475,7 +479,8 @@ function toBreakdownRow(label: string, row: BreakdownRow): LeaguePerformanceView
 
 const ENTRY_AUDIT_LABEL: Record<string, string> = {
   clean: "Valid reference",
-  withdrawn_reference_line: "Withdrawn line (invalid)"
+  withdrawn_reference_line: "Withdrawn line (invalid)",
+  stale_reference_fill: "Stale-reference fill (invalid)"
 };
 
 export function toPerformanceView(
@@ -861,7 +866,8 @@ export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemV
 
 const TRADE_AUDIT_LABEL: Record<string, string> = {
   clean: "Valid reference",
-  withdrawn_reference_line: "Withdrawn line (invalid)"
+  withdrawn_reference_line: "Withdrawn line (invalid)",
+  stale_reference_fill: "Stale-reference fill (invalid)"
 };
 
 function toTradeClosingLineRow(

@@ -5,7 +5,13 @@ import { LiveStatus } from "@/components/research/live-status";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
 import { PerformanceChart } from "@/components/research/performance-chart";
 import { TradeClosingLinePanel } from "@/components/research/trade-closing-line-panel";
-import { toPerformanceView, toRealizedPnlKpi, toTradeClosingLineRows } from "@/lib/research/adapter";
+import {
+  formatCurrency,
+  formatSignedPercentFromDecimal,
+  toPerformanceView,
+  toRealizedPnlKpi,
+  toTradeClosingLineRows
+} from "@/lib/research/adapter";
 import {
   getHealth,
   getMakerOrders,
@@ -25,6 +31,8 @@ export default async function ResearchPerformancePage() {
     getMakerOrders()
   ]);
   const makerCounts = makerOrders.data?.counts_by_status ?? null;
+  const makerRetired = makerOrders.data?.active === false;
+  const taker = summary.data?.breakdown_by_strategy?.find((row) => row.strategy_id === "ssd-paper-ev") ?? null;
 
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
@@ -39,9 +47,36 @@ export default async function ResearchPerformancePage() {
 
       {view && summary.data ? (
         <>
+          {taker ? (
+            <Box>
+              <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
+                Taker strategy (active) — realized
+              </Typography>
+              <KpiRow
+                items={[
+                  {
+                    label: "Realized net P&L",
+                    value: taker.closed_trades ? formatCurrency(taker.realized_net_pnl, { signed: true }) : "—",
+                    detail: `${taker.closed_trades} settled · ${taker.open_trades} open`,
+                    tone: !taker.closed_trades ? "default" : taker.realized_net_pnl >= 0 ? "positive" : "negative"
+                  },
+                  {
+                    label: "Return on settled stake",
+                    value: taker.closed_trades ? formatSignedPercentFromDecimal(taker.realized_return_fraction) : "—",
+                    detail: "Noise until about 100 settled trades; closing-line value is the evidence."
+                  },
+                  {
+                    label: "Record",
+                    value: `${taker.wins}W – ${taker.losses}L`,
+                    detail: `${taker.pushes} push · ${taker.voids} void`
+                  }
+                ]}
+              />
+            </Box>
+          ) : null}
           <Box>
             <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
-              Realized (settled by Kalshi)
+              {makerRetired ? "All paper trades, taker and retired maker — realized" : "Realized (settled by Kalshi)"}
             </Typography>
             <KpiRow
               items={[
@@ -94,7 +129,11 @@ export default async function ResearchPerformancePage() {
           </Box>
 
           <PerformanceBreakdown
-            description="Two independent experiments: the taker buys at the observed ask; the maker rests simulated bids below it and pays the lower maker fee. The headline totals above include both."
+            description={
+              makerRetired
+                ? "The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
+                : "Two independent experiments: the taker buys at the observed ask; the maker rests simulated bids below it and pays the lower maker fee. The headline totals above include both."
+            }
             groupHeader="Strategy"
             rows={view.breakdownByStrategy}
             title="By strategy"
@@ -103,8 +142,17 @@ export default async function ResearchPerformancePage() {
           {makerCounts ? (
             <Box>
               <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
-                Maker orders (simulated, never sent to Kalshi)
+                {makerRetired
+                  ? "Maker orders — retired 2026-11-15 (simulated, never sent to Kalshi)"
+                  : "Maker orders (simulated, never sent to Kalshi)"}
               </Typography>
+              {makerRetired ? (
+                <Typography color="text.secondary" sx={{ mb: 1.5 }} variant="body2">
+                  Retired because bids kept resting after their Pinnacle line stopped updating, and
+                  those were the bids that filled. With stale bids cancelled, the simulated edge is
+                  about zero. No new bids are placed; filled trades settle as recorded.
+                </Typography>
+              ) : null}
               <KpiRow
                 items={[
                   {
@@ -120,7 +168,9 @@ export default async function ResearchPerformancePage() {
                   {
                     label: "Cancelled",
                     value: String(makerCounts.cancelled ?? 0),
-                    detail: "Profit at the bid fell to the 0.5¢ margin."
+                    detail: makerRetired
+                      ? `${makerOrders.data?.retired_cancelled ?? 0} at retirement; the rest when profit at the bid fell to the 0.5¢ margin.`
+                      : "Profit at the bid fell to the 0.5¢ margin."
                   },
                   {
                     label: "Expired",
@@ -133,7 +183,9 @@ export default async function ResearchPerformancePage() {
                       makerOrders.data?.fill_rate === null || makerOrders.data?.fill_rate === undefined
                         ? "—"
                         : `${(makerOrders.data.fill_rate * 100).toFixed(1)}%`,
-                    detail: "Filled ÷ (filled + cancelled + expired)."
+                    detail: makerRetired
+                      ? "Filled ÷ (filled + cancelled + expired), excluding retirement cancels."
+                      : "Filled ÷ (filled + cancelled + expired)."
                   }
                 ]}
               />

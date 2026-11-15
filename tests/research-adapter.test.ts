@@ -301,4 +301,18 @@ describe("strategy labels", () => {
     expect(maker.strategyKind).toBe("Maker");
     expect(maker.executionAssumptionLabel).toContain("resting bid");
   });
+
+  it("labels a retired-maker stale-reference fill as invalid", async () => {
+    const { STALE_FILL_LABEL, toTradeView } = await import("@/lib/research/adapter");
+    const fixture = (await import("@/lib/research/fixtures/trades.json")).default as {
+      items: Parameters<typeof toTradeView>[0][];
+    };
+    const stale = toTradeView({
+      ...fixture.items[0],
+      strategy_id: "ssd-paper-maker",
+      entry_audit: "stale_reference_fill"
+    });
+
+    expect(stale.lineSourceLabel).toBe(STALE_FILL_LABEL);
+  });
 });
