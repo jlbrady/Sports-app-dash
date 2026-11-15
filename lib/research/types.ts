@@ -605,6 +605,11 @@ export interface MakerOrderReportDto {
   margin: number;
   counts_by_status: Record<string, number>;
   fill_rate: number | null;
+  /** False once the strategy is retired (it places nothing and checks no fills). */
+  active?: boolean;
+  retirement_reason?: string | null;
+  /** Resting orders cancelled by the retirement itself; excluded from fill_rate. */
+  retired_cancelled?: number;
 }
 
 export interface TradeClosingLineRowView {

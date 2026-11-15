@@ -23,6 +23,13 @@ import { Fragment, useMemo, useState } from "react";
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeView } from "@/lib/research/types";
 
+/** Entries flagged invalid after the fact (entry_audit), with the reason shown on hover. */
+const INVALID_ENTRY_NOTE: Record<string, string | undefined> = {
+  "Withdrawn line": "Priced from a Pinnacle line that had been withdrawn; the fair value was invalid.",
+  "Stale-reference fill":
+    "Retired maker strategy: the bid had gone over 120 s without a fresh Pinnacle price when it filled."
+};
+
 const NUM = { fontVariantNumeric: "tabular-nums", textAlign: "right", whiteSpace: "nowrap" } as const;
 
 function toneColor(value: number | null) {
@@ -202,14 +209,10 @@ function OpenPositions({ trades }: { trades: TradeView[] }) {
                       <Chip color="info" label="Maker" size="small" sx={{ mr: 0.75 }} variant="outlined" />
                     ) : null}
                     <Chip
-                      color={trade.lineSourceLabel === "Withdrawn line" ? "warning" : "default"}
+                      color={INVALID_ENTRY_NOTE[trade.lineSourceLabel] ? "warning" : "default"}
                       label={trade.lineSourceLabel}
                       size="small"
-                      title={
-                        trade.lineSourceLabel === "Withdrawn line"
-                          ? "Priced from a Pinnacle line that had been withdrawn; the fair value was invalid."
-                          : undefined
-                      }
+                      title={INVALID_ENTRY_NOTE[trade.lineSourceLabel]}
                       variant={trade.lineSourceLabel === "Main line" ? "outlined" : "filled"}
                     />
                   </TableCell>
@@ -351,6 +354,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
         <MenuItem value="Main line">Main line</MenuItem>
         <MenuItem value="Alternate line">Alternate line</MenuItem>
         <MenuItem value="Withdrawn line">Withdrawn line (invalid)</MenuItem>
+        <MenuItem value="Stale-reference fill">Stale-reference fill (invalid)</MenuItem>
       </TextField>
     </Stack>
   );
