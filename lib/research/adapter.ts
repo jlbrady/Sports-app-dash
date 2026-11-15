@@ -27,7 +27,10 @@ import type {
   ProspectiveDecisionView,
   ClosingLineItemDto,
   ClosingLineItemView,
+  ClosingLineCohortDto,
   ClosingLineReportDto,
+  TradeClosingLineReportDto,
+  TradeClosingLineRowView,
   ClosingLineStatus,
   ClosingLineView
 } from "@/lib/research/types";
@@ -841,6 +844,57 @@ export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemV
     netClvTone: toneOf(dto.net_clv),
     lineSourceLabel: formatLineSource(dto.line_source)
   };
+}
+
+const TRADE_AUDIT_LABEL: Record<string, string> = {
+  clean: "Valid reference",
+  withdrawn_reference_line: "Withdrawn line (invalid)"
+};
+
+function toTradeClosingLineRow(
+  group: string,
+  key: string,
+  label: string,
+  cohort: ClosingLineCohortDto
+): TradeClosingLineRowView {
+  const mean = cohort.mean_net_clv_by_event;
+  const error = cohort.standard_error_by_event;
+  return {
+    key: `${group}:${key}`,
+    group,
+    label,
+    trades: cohort.candidates,
+    closedEvents: cohort.closed_events,
+    awaiting: cohort.awaiting_close,
+    meanLabel:
+      mean === null || mean === undefined
+        ? "—"
+        : `${formatCents(mean, { signed: true, digits: 2 })}${
+            error === null || error === undefined ? "" : ` ± ${formatCents(error, { digits: 2 })}`
+          }`,
+    fairMoveLabel:
+      cohort.mean_fair_move === null || cohort.mean_fair_move === undefined
+        ? "—"
+        : formatCents(cohort.mean_fair_move, { signed: true, digits: 2 }),
+    tone: cohort.sample_sufficient ? toneOf(mean) : "neutral"
+  };
+}
+
+/** Rows for the paper-trade CLV table: overall, valid entries, then each split. */
+export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClosingLineRowView[] {
+  return [
+    toTradeClosingLineRow("All", "all", "All paper trades", dto.summary),
+    toTradeClosingLineRow("All", "clean", "Valid entries only", dto.clean_summary),
+    ...Object.entries(dto.by_strategy_version).map(([key, cohort]) =>
+      toTradeClosingLineRow("Version", key, `v${key}`, cohort)
+    ),
+    ...Object.entries(dto.by_line_source).map(([key, cohort]) =>
+      toTradeClosingLineRow("Reference line", key, formatLineSource(key), cohort)
+    ),
+    ...Object.entries(dto.by_entry_audit).map(([key, cohort]) =>
+      toTradeClosingLineRow("Entry", key, TRADE_AUDIT_LABEL[key] ?? key, cohort)
+    )
+  ];
 }
 
 export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {

@@ -13,7 +13,8 @@ import type {
   OpportunityDto,
   PerformancePointDto,
   PerformanceSummaryDto,
-  ResearchDataSource
+  ResearchDataSource,
+  TradeClosingLineReportDto
 } from "@/lib/research/types";
 
 /**
@@ -194,5 +195,12 @@ export async function getMonitoring(): Promise<ResearchResult<MonitoringDto>> {
 export async function getClosingLine(): Promise<ResearchResult<ClosingLineReportDto>> {
   return load("closing-line", "Closing-line evidence", (client) =>
     client.getClosingLine({ environment: getResearchEnvironment(), limit: 100 })
+  );
+}
+
+/** Closing-line value of the paper trades themselves (`clv-trades-v1`); evidence, not P&L. */
+export async function getTradeClosingLine(): Promise<ResearchResult<TradeClosingLineReportDto>> {
+  return load("closing-line:trades", "Paper-trade closing-line value", (client) =>
+    client.getTradeClosingLine({ environment: getResearchEnvironment() })
   );
 }

@@ -200,3 +200,46 @@ describe("strategy 2.0.0 presentation", () => {
     expect(view.byLineSource[0].tone).toBe("neutral");
   });
 });
+
+describe("paper-trade closing-line rows", () => {
+  it("lists overall, valid-only and each split with signed cents and standard error", async () => {
+    const { toTradeClosingLineRows } = await import("@/lib/research/adapter");
+    const cohort = (mean: number | null, se: number | null, events: number) => ({
+      candidates: events + 1,
+      awaiting_close: 1,
+      censored: 0,
+      closed: events,
+      closed_events: events,
+      mean_net_clv_by_event: mean,
+      standard_error_by_event: se,
+      mean_net_clv: mean,
+      median_net_clv: mean,
+      positive_share: null,
+      mean_entry_raw_edge: null,
+      mean_fair_move: -0.0096,
+      sample_sufficient: events >= 30
+    });
+    const rows = toTradeClosingLineRows({
+      methodology_version: "clv-trades-v1",
+      generated_at: "2026-11-15T02:00:00Z",
+      close_window_minutes: 30,
+      min_events_for_evidence: 30,
+      summary: cohort(-0.0002, 0.0035, 29),
+      clean_summary: cohort(-0.0025, 0.004, 22),
+      by_strategy_version: { "2.1.0": cohort(null, null, 0) },
+      by_entry_audit: { withdrawn_reference_line: cohort(0.0073, 0.0069, 7) },
+      by_line_source: { main: cohort(-0.0067, 0.0062, 13) }
+    });
+
+    expect(rows.map((row) => row.label)).toEqual([
+      "All paper trades",
+      "Valid entries only",
+      "v2.1.0",
+      "Main line",
+      "Withdrawn line (invalid)"
+    ]);
+    expect(rows[1].meanLabel).toContain("±");
+    expect(rows[2].meanLabel).toBe("—");
+    expect(rows.every((row) => row.tone === "neutral")).toBe(true);
+  });
+});
