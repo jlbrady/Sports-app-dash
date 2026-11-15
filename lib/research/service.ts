@@ -73,7 +73,8 @@ async function load<T>(
 
   try {
     const data = await fetcher(client);
-    const fetchedAt = new Date().toISOString();
+    // A cached response reports when the API produced it, never the render time.
+    const fetchedAt = client.oldestResponseAt() ?? new Date().toISOString();
     lastGood.set(key, { data, fetchedAt });
     return { data, source: "python-api", error: null, baseUrl: client.baseUrl, fetchedAt };
   } catch (error) {

@@ -3,6 +3,7 @@
 import { Box, Tab, Tabs } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const tabs = [
   { href: "/research", label: "Opportunities" },
@@ -14,14 +15,23 @@ const tabs = [
 
 export function ResearchTabs() {
   const pathname = usePathname() ?? "/research";
-  const activeIndex = Math.max(
+  const routeIndex = Math.max(
     0,
     tabs.findIndex((tab) => tab.href === pathname)
   );
+  // Highlight the clicked tab immediately; the route catches up when the page has rendered.
+  const [activeIndex, setActiveIndex] = useState(routeIndex);
+  useEffect(() => setActiveIndex(routeIndex), [routeIndex]);
 
   return (
     <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-      <Tabs aria-label="Research sections" scrollButtons={false} value={activeIndex} variant="scrollable">
+      <Tabs
+        aria-label="Research sections"
+        onChange={(_, index: number) => setActiveIndex(index)}
+        scrollButtons={false}
+        value={activeIndex}
+        variant="scrollable"
+      >
         {tabs.map((tab) => (
           <Tab
             component={Link}

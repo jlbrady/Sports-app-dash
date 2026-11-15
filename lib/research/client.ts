@@ -18,9 +18,17 @@ import type {
  * the server-only `RESEARCH_API_BASE_URL` env var and must never reach the browser.
  */
 
-// Server-side reads only. The slowest endpoint (closing-line evaluation) takes ~3 s; a 200-row
-// opportunity page is ~450 KB. 15 s tolerates a slow moment without hanging a render.
+// Server-side reads only. A 200-row opportunity page can take several seconds while the
+// runner is writing; 15 s tolerates a slow moment without hanging a render.
 const DEFAULT_TIMEOUT_MS = 15_000;
+
+/**
+ * Responses are kept in Next's shared data cache for this long and then revalidated in the
+ * background (stale-while-revalidate), so switching tabs renders from cache instead of
+ * waiting on the API. The runner writes once a minute, so 15 s adds little staleness, and
+ * each page reports the API's own response time, not the render time.
+ */
+export const RESEARCH_REVALIDATE_SECONDS = 15;
 
 export class ResearchApiError extends Error {
   constructor(
@@ -75,6 +83,8 @@ export function parseListEnvelope<T>(payload: unknown, label: string): ListEnvel
 
 export interface ResearchClient {
   baseUrl: string;
+  /** Oldest API `Date` header seen by this client: when the data shown was produced. */
+  oldestResponseAt(): string | null;
   getOpportunities(params?: {
     status?: string;
     sport?: string;
@@ -126,6 +136,7 @@ export interface ResearchClient {
 
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
   const normalizedBase = baseUrl.replace(/\/$/, "");
+  let oldestResponseMs: number | null = null;
 
   /** One retry for a transient gateway error or dropped connection (e.g. an API restart). */
   async function request<T>(path: string, query: Record<string, QueryValue> = {}): Promise<T> {
@@ -153,12 +164,17 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     try {
       const response = await fetch(`${normalizedBase}${path}${buildQuery(query)}`, {
         headers: { accept: "application/json" },
-        cache: "no-store",
+        next: { revalidate: RESEARCH_REVALIDATE_SECONDS },
         signal: controller.signal
       });
 
       if (!response.ok) {
         throw new ResearchApiError(`${path} responded ${response.status}`, response.status);
+      }
+
+      const produced = Date.parse(response.headers?.get?.("date") ?? "");
+      if (Number.isFinite(produced)) {
+        oldestResponseMs = oldestResponseMs === null ? produced : Math.min(oldestResponseMs, produced);
       }
 
       return (await response.json()) as T;
@@ -177,6 +193,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
 
   return {
     baseUrl: normalizedBase,
+    oldestResponseAt() {
+      return oldestResponseMs === null ? null : new Date(oldestResponseMs).toISOString();
+    },
     async getOpportunities(params = {}) {
       return parseListEnvelope<OpportunityDto>(
         await request("/api/v1/opportunities", params),
