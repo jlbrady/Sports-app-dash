@@ -309,6 +309,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
 
   return {
     id: dto.opportunity_id,
+    referenceValid: latest?.allowances?.fair_valid !== false,
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
@@ -712,7 +713,10 @@ export function filterOpportunities(views: OpportunityView[], filters: Opportuni
 }
 
 export function countPositiveExpectedReturns(views: OpportunityView[]) {
-  return views.filter((view) => view.expectedReturn !== null && view.expectedReturn > 0).length;
+  // Only rows with a current reference: a stale fair value is not an opportunity.
+  return views.filter(
+    (view) => view.referenceValid && view.expectedReturn !== null && view.expectedReturn > 0
+  ).length;
 }
 
 export type OpportunitySortKey = "expectedReturn" | "edge" | "detected" | "event";
@@ -736,6 +740,10 @@ export function sortOpportunities(
       case "event":
         return left.eventName.localeCompare(right.eventName) * factor;
       default:
+        // Rows with a stale reference always sort below current ones.
+        if (left.referenceValid !== right.referenceValid) {
+          return left.referenceValid ? -1 : 1;
+        }
         return ((left.expectedReturn ?? -1) - (right.expectedReturn ?? -1)) * factor;
     }
   });

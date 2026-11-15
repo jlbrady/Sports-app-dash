@@ -315,8 +315,9 @@ export function OpportunitiesTable({
                     <TableCell
                       align="right"
                       sx={{
-                        color:
-                          (row.expectedReturn ?? 0) > 0
+                        color: !row.referenceValid
+                          ? "text.disabled"
+                          : (row.expectedReturn ?? 0) > 0
                             ? "success.main"
                             : (row.expectedReturn ?? 0) < 0
                               ? "error.main"
@@ -334,7 +335,17 @@ export function OpportunitiesTable({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <StatusChip label={row.statusLabel} tone={row.statusTone} />
+                      {row.referenceValid ? (
+                        <StatusChip label={row.statusLabel} tone={row.statusTone} />
+                      ) : (
+                        <Chip
+                          color="warning"
+                          label="Stale reference"
+                          size="small"
+                          title="Pinnacle's price for this line is not current, so the fair value and edge are not tradeable."
+                          variant="outlined"
+                        />
+                      )}
 
                     </TableCell>
                   </TableRow>
