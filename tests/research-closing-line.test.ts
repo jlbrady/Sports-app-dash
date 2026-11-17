@@ -243,3 +243,25 @@ describe("paper-trade closing-line rows", () => {
     expect(rows.every((row) => row.tone === "neutral")).toBe(true);
   });
 });
+
+describe("closing-line spread labels", () => {
+  it("shows an AWAY spread candidate with the away side's line (bug hunt H10)", async () => {
+    const { toClosingLineItemView } = await import("@/lib/research/adapter");
+    const view = toClosingLineItemView({
+      opportunity_id: "o",
+      entry_observation_id: "e",
+      event_name: "Kansas City Chiefs at Detroit Lions",
+      league: "NFL",
+      market_type: "SPREAD",
+      strike: 1.5,
+      selection: "AWAY",
+      scheduled_start: "2026-11-22T18:00:00Z",
+      status: "closed",
+      entry_ask: 0.5,
+      entry_fee_per_contract: 0.0175,
+      entry_raw_edge: 0.02
+    } as never);
+    expect(view.marketLabel).toBe("SPREAD -1.5 · AWAY");
+  });
+});
+

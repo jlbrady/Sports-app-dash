@@ -229,7 +229,10 @@ export function formatPeriodLabel(period: string | null | undefined) {
  * The spread line from the selected side's point of view: HOME holds the stored
  * (home-anchored) strike and AWAY its negation. `null` for anything but a HOME/AWAY spread.
  */
-export function spreadSideLine(market: MarketDto | null | undefined, selection?: string | null) {
+export function spreadSideLine(
+  market: Pick<MarketDto, "market_type" | "strike"> | null | undefined,
+  selection?: string | null
+) {
   if (market?.market_type !== "SPREAD" || market.strike === null || market.strike === undefined) {
     return null;
   }
@@ -885,7 +888,17 @@ function formatOptionalCurrency(value: number | null | undefined) {
 }
 
 export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemView {
-  const line = dto.strike === null || dto.strike === undefined ? "" : ` ${dto.strike}`;
+  // Spread strikes are home-anchored: show the selected side's own line (bug hunt H10).
+  const sideLine =
+    dto.market_type === "SPREAD" && dto.strike !== null && dto.strike !== undefined
+      ? spreadSideLine({ market_type: "SPREAD", strike: String(dto.strike) }, dto.selection)
+      : null;
+  const line =
+    sideLine !== null
+      ? ` ${formatSignedLine(sideLine)}`
+      : dto.strike === null || dto.strike === undefined
+        ? ""
+        : ` ${dto.strike}`;
 
   return {
     id: `${dto.opportunity_id}:${dto.entry_observation_id}`,
