@@ -43,6 +43,12 @@ describe("TeamCard", () => {
     expect(getTeamInitials("   ")).toBe("—");
   });
 
+  it("renders an unparseable start time as pending instead of throwing (bug hunt M15)", () => {
+    const markup = render(makeTeam({ startTime: "7:00 PM ET" }));
+
+    expect(markup).toContain("Schedule pending");
+  });
+
   it("renders the base card without any season context", () => {
     const markup = render(makeTeam());
 

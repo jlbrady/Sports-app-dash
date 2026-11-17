@@ -241,7 +241,7 @@ export function TeamCard({ team }: { team: DashboardTeam }) {
         <TelemetryRow
           icon={<AccessTimeRoundedIcon fontSize="small" />}
           label="Clock"
-          value={team.startTime ? `${gameTimeFormatter.format(new Date(team.startTime))} ET` : "Schedule pending"}
+          value={formatGameTime(team.startTime) ?? "Schedule pending"}
         />
         <TelemetryRow
           icon={<LiveTvRoundedIcon fontSize="small" />}
@@ -397,6 +397,16 @@ function formatResult(result: SeasonResult) {
   return `${result.outcome} ${result.teamScore}-${result.opponentScore} ${prefix} ${result.opponent}`;
 }
 
+/** "Sat, Nov 21, 7:30 PM ET", or `null` for a missing or unparseable time (never throws). */
+function formatGameTime(startTime: string | null | undefined) {
+  if (!startTime) {
+    return null;
+  }
+  const parsed = new Date(startTime);
+
+  return Number.isNaN(parsed.getTime()) ? null : `${gameTimeFormatter.format(parsed)} ET`;
+}
+
 function formatResultDate(date: string) {
   const parsed = new Date(date);
 
@@ -487,8 +497,9 @@ function getDetailLabel(team: DashboardTeam) {
     return `Current score: ${team.score.team}-${team.score.opponent}. Watch and source panels stay in sync during the live window.`;
   }
 
-  if (team.state === "upcoming" && team.startTime) {
-    return `Next scheduled window opens ${gameTimeFormatter.format(new Date(team.startTime))} ET.`;
+  const startLabel = formatGameTime(team.startTime);
+  if (team.state === "upcoming" && startLabel) {
+    return `Next scheduled window opens ${startLabel}.`;
   }
 
   if (team.state === "season-complete") {
