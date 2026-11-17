@@ -22,6 +22,7 @@ import { Fragment, useMemo, useState } from "react";
 
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeView } from "@/lib/research/types";
+import { sortTrades } from "@/lib/research/adapter";
 
 /** Entries flagged invalid after the fact (entry_audit), with the reason shown on hover. */
 const INVALID_ENTRY_NOTE: Record<string, string | undefined> = {
@@ -330,9 +331,9 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
   const open = filtered
     .filter((trade) => trade.status === "open")
     .sort((a, b) => (a.startsAtIso ?? "").localeCompare(b.startsAtIso ?? ""));
-  const settled = filtered
-    .filter((trade) => trade.status !== "open")
-    .sort((a, b) => (b.closedAtEt ?? "").localeCompare(a.closedAtEt ?? ""));
+  // Newest settlement first, by timestamp (bug hunt M10: the ET display text sorted
+  // "Nov 9" after "Nov 30").
+  const settled = sortTrades(filtered.filter((trade) => trade.status !== "open"), "desc");
 
   const filters = (
     <Stack direction="row" gap={1.5} sx={{ flexWrap: "wrap" }}>

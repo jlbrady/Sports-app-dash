@@ -376,6 +376,8 @@ export interface TradeView {
   startsAtEt: string;
   startsAtIso: string | null;
   openedAtIso: string;
+  /** Sort key: the display strings ("Nov 9, …") do not order chronologically. */
+  closedAtIso: string | null;
 }
 
 export interface PerformancePointView {

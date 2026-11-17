@@ -489,7 +489,8 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     expectedPnlValue: expectedPnl,
     startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
     startsAtIso: dto.event?.scheduled_start ?? null,
-    openedAtIso: dto.opened_at
+    openedAtIso: dto.opened_at,
+    closedAtIso: dto.closed_at ?? null
   };
 }
 
@@ -810,8 +811,8 @@ export function sortTrades(views: TradeView[], direction: "asc" | "desc" = "desc
   const factor = direction === "asc" ? 1 : -1;
 
   return [...views].sort((left, right) => {
-    const leftDate = new Date(left.closedAtEt ?? left.openedAtEt).getTime();
-    const rightDate = new Date(right.closedAtEt ?? right.openedAtEt).getTime();
+    const leftDate = new Date(left.closedAtIso ?? left.openedAtIso).getTime();
+    const rightDate = new Date(right.closedAtIso ?? right.openedAtIso).getTime();
 
     if (Number.isNaN(leftDate) || Number.isNaN(rightDate)) {
       return left.id.localeCompare(right.id) * factor;

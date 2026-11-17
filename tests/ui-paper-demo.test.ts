@@ -53,7 +53,8 @@ const trade: TradeView = {
   expectedPnlValue: 0.1,
   startsAtEt: "Nov 14, 7:00 PM ET",
   startsAtIso: "2026-11-15T00:00:00Z",
-  openedAtIso: "2026-11-13T23:00:00Z"
+  openedAtIso: "2026-11-13T23:00:00Z",
+  closedAtIso: null
 };
 
 describe("paper demo presentation", () => {
@@ -75,6 +76,7 @@ describe("paper demo presentation", () => {
       netPnlLabel: "+$12.03",
       netPnlValue: 12.03,
       closedAtEt: "Nov 14, 10:00 PM ET",
+      closedAtIso: "2026-11-15T03:00:00Z",
       settlementStatus: "resolved"
     };
     const markup = renderToStaticMarkup(createElement(TradesTable, { trades: [trade, settled] }));
@@ -89,6 +91,31 @@ describe("paper demo presentation", () => {
     expect(markup).toContain("Realized P&amp;L");
     expect(markup).toContain("+$12.03");
     expect(markup).toContain("model estimates, not results");
+  });
+
+  it("lists settled trades newest first by time, not by display text (bug hunt M10)", () => {
+    const closed = (id: string, et: string, iso: string): TradeView => ({
+      ...trade,
+      id,
+      eventName: id,
+      status: "won",
+      statusLabel: "Won",
+      closedAtEt: et,
+      closedAtIso: iso,
+      settlementStatus: "resolved"
+    });
+    const markup = renderToStaticMarkup(
+      createElement(TradesTable, {
+        trades: [
+          closed("game-nov9", "Nov 9, 10:00 PM ET", "2026-11-10T03:00:00Z"),
+          closed("game-nov30", "Nov 30, 1:00 PM ET", "2026-11-30T18:00:00Z"),
+          closed("game-oct31", "Oct 31, 9:00 PM ET", "2026-11-01T01:00:00Z")
+        ]
+      })
+    );
+    const order = ["game-nov30", "game-nov9", "game-oct31"].map((id) => markup.indexOf(id));
+    expect(order.every((position) => position >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it("shows an honest empty state when no trade exists", () => {
