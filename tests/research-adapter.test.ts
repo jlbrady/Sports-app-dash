@@ -77,6 +77,18 @@ describe("research formatting (contract units → display)", () => {
     const view = toOpportunityView(fixtureOpportunities[0]);
     expect(view.selectionLabel).toBe(fixtureOpportunities[0].selection_label);
   });
+
+  it("shows a spread with the selected side's own signed line (bug hunt H10)", () => {
+    // Strikes are home-anchored: +1.5 with AWAY selected means the away team at -1.5.
+    const spread: MarketDto = { ...totalMarket, market_type: "SPREAD", strike: "1.5" };
+    const teams = { home_participant: "Detroit Lions", away_participant: "Kansas City Chiefs" };
+
+    expect(formatMarketLabel(spread, "AWAY")).toBe("Spread");
+    expect(formatSelectionLabel("AWAY", spread, teams)).toBe("Kansas City Chiefs -1.5");
+    expect(formatSelectionLabel("HOME", spread, teams)).toBe("Detroit Lions +1.5");
+    expect(formatSelectionLabel("HOME", { ...spread, strike: "-4.5" }, teams)).toBe("Detroit Lions -4.5");
+    expect(formatMarketLabel(spread)).toBe("Spread 1.5"); // no side known: the stored strike
+  });
 });
 
 describe("research view models", () => {

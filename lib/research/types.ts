@@ -90,8 +90,10 @@ export interface OpportunityDto {
   event_id?: string;
   market_id?: string;
   selection: string;
-  /** Backend-computed display label (participant name or "Over 48.5"). */
+  /** Backend-computed display label (participant name, "Over 48.5", or "Chiefs -1.5"). */
   selection_label?: string | null;
+  /** Spread line from the selected side's point of view (AWAY = -strike); null otherwise. */
+  selection_line?: number | null;
   model_id: string;
   model_version: string;
   first_detected_at: string;
@@ -115,6 +117,9 @@ export interface OpportunityDto {
 }
 
 export interface DemoTradeDto {
+  /** Display-ready selection (backend >= 2026-11-16); older payloads omit it. */
+  selection_label?: string | null;
+  selection_line?: number | null;
   demo_trade_id: string;
   opportunity_id: string;
   event_id: string;
