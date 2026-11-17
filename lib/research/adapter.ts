@@ -1011,6 +1011,16 @@ export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
  * The realized-P&L KPI never presents an empty ledger or missing data as a result. Formatting
  * only; the value comes from the backend.
  */
+/**
+ * The least fresh of a page's data sources: a page whose KPIs come from a stale fetch must
+ * not show a green "Live" because its main list loaded (bug hunt M8).
+ */
+export function worstSource(...sources: ResearchDataSource[]): ResearchDataSource {
+  if (sources.includes("unavailable")) return "unavailable";
+  if (sources.includes("stale")) return "stale";
+  return "python-api";
+}
+
 export function toRealizedPnlKpi(input: {
   realizedNetPnl: number | null;
   closedTrades: number;
@@ -1031,6 +1041,15 @@ export function toRealizedPnlKpi(input: {
       value: "None settled",
       detail: "No paper trade has settled yet.",
       tone: "default"
+    };
+  }
+
+  if (input.source === "stale") {
+    return {
+      label: "Realized P&L",
+      value: formatCurrency(input.realizedNetPnl, { signed: true }),
+      detail: `Last value received; the research API is not responding (${input.closedTrades} settled).`,
+      tone: "warning"
     };
   }
 

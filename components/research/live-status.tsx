@@ -3,7 +3,7 @@
 import { Alert, Box, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 
-import type { ResearchDataSource } from "@/lib/research/types";
+import type { HealthDto, ResearchDataSource } from "@/lib/research/types";
 
 function ago(iso: string | null | undefined, now: number) {
   if (!iso) {
@@ -43,13 +43,16 @@ export function LiveStatus({
   source,
   fetchedAt,
   marketDataAt,
-  error
+  error,
+  health
 }: {
   source: ResearchDataSource;
   fetchedAt: string | null;
   /** Latest provider ingest recorded by the backend (when the runner last stored data). */
   marketDataAt?: string | null;
   error?: string | null;
+  /** Backend health: "degraded" means the API answers but its data stopped advancing. */
+  health?: HealthDto | null;
 }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -60,6 +63,11 @@ export function LiveStatus({
 
   const updated = ago(fetchedAt, now);
   const market = ago(marketDataAt, now);
+  // A responsive API over data that stopped advancing is not "Live" (bug hunt M8).
+  const degraded = source === "python-api" && health?.status === "degraded";
+  const reasons = health?.degraded_reasons?.length
+    ? health.degraded_reasons.join("; ")
+    : "the backend reports degraded health";
 
   return (
     <Stack spacing={1}>
@@ -72,10 +80,10 @@ export function LiveStatus({
         <Stack alignItems="center" direction="row" spacing={0.75}>
           <Box
             aria-hidden
-            sx={{ bgcolor: DOT[source], borderRadius: "50%", height: 8, width: 8 }}
+            sx={{ bgcolor: degraded ? DOT.stale : DOT[source], borderRadius: "50%", height: 8, width: 8 }}
           />
           <Typography sx={{ color: "text.primary", fontWeight: 600 }} variant="body2">
-            {LABEL[source]}
+            {degraded ? "Data not advancing" : LABEL[source]}
           </Typography>
         </Stack>
         <Typography suppressHydrationWarning variant="body2">
@@ -88,6 +96,11 @@ export function LiveStatus({
         ) : null}
         <Typography variant="body2">Refreshes every 30 s</Typography>
       </Stack>
+      {degraded ? (
+        <Alert severity="warning" variant="outlined">
+          The research API responds, but its data is not current: {reasons}.
+        </Alert>
+      ) : null}
       {source !== "python-api" ? (
         <Alert severity={source === "stale" ? "warning" : "error"} variant="outlined">
           {source === "stale"

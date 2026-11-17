@@ -11,7 +11,8 @@ import {
   toClosingLineView,
   toMonitoringView,
   toOpportunityView,
-  toRealizedPnlKpi
+  toRealizedPnlKpi,
+  worstSource
 } from "@/lib/research/adapter";
 import {
   getActiveOpportunities,
@@ -42,8 +43,9 @@ export default async function ResearchActivePage() {
       <LiveStatus
         error={opportunities.error}
         fetchedAt={opportunities.fetchedAt}
+        health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={opportunities.source}
+        source={worstSource(opportunities.source, performance.source)}
       />
 
       <KpiRow

@@ -3,7 +3,7 @@ import { Box } from "@mui/material";
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
 import { TradesTable } from "@/components/research/trades-table";
-import { formatCurrency, toRealizedPnlKpi, toTradeView } from "@/lib/research/adapter";
+import { formatCurrency, toRealizedPnlKpi, toTradeView, worstSource } from "@/lib/research/adapter";
 import { getDemoTrades, getHealth, getPerformanceSummary } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,9 @@ export default async function ResearchTradesPage() {
       <LiveStatus
         error={trades.error}
         fetchedAt={trades.fetchedAt}
+        health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={trades.source}
+        source={worstSource(trades.source, summary.source)}
       />
       <KpiRow
         items={[

@@ -248,6 +248,12 @@ export interface HealthDto {
   opportunities?: number;
   observations?: number;
   trades?: number;
+  /** Freshness (backend >= 2026-11-16): "degraded" when ingest stops or the runner is stale. */
+  ingest_age_seconds?: number | null;
+  max_ingest_age_seconds?: number;
+  runner_status?: string | null;
+  runner_stale?: boolean;
+  degraded_reasons?: string[];
 }
 
 /* --------------------------------------------------------------------------------------------

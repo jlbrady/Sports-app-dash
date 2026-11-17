@@ -10,7 +10,8 @@ import {
   formatSignedPercentFromDecimal,
   toPerformanceView,
   toRealizedPnlKpi,
-  toTradeClosingLineRows
+  toTradeClosingLineRows,
+  worstSource
 } from "@/lib/research/adapter";
 import {
   getHealth,
@@ -41,8 +42,9 @@ export default async function ResearchPerformancePage() {
       <LiveStatus
         error={summary.error ?? series.error}
         fetchedAt={summary.fetchedAt}
+        health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={summary.source}
+        source={worstSource(summary.source, series.source)}
       />
 
       {view && summary.data ? (

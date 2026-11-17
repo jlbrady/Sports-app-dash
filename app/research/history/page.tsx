@@ -16,6 +16,7 @@ export default async function ResearchHistoryPage() {
       <LiveStatus
         error={history.error}
         fetchedAt={history.fetchedAt}
+        health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
         source={history.source}
       />
