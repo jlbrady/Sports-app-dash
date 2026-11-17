@@ -198,6 +198,7 @@ export default async function ResearchPerformancePage() {
 
           {tradeClv.data ? (
             <TradeClosingLinePanel
+              methodologyVersion={tradeClv.data.methodology_version}
               minEvents={tradeClv.data.min_events_for_evidence}
               rows={toTradeClosingLineRows(tradeClv.data)}
             />

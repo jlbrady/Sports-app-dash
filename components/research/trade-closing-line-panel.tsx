@@ -9,21 +9,24 @@ const toneColor = (tone: TradeClosingLineRowView["tone"]) =>
   tone === "negative" ? "error.main" : tone === "positive" ? "success.main" : undefined;
 
 /**
- * Closing-line value of the paper trades themselves (`clv-trades-v1`): each simulated fill
+ * Closing-line value of the paper trades themselves (`clv-trades-v2`): each simulated fill
  * scored against the last valid Pinnacle reference before the start. Available hours before
  * settlement. All numbers come from the API.
  */
 export function TradeClosingLinePanel({
   rows,
-  minEvents
+  minEvents,
+  methodologyVersion
 }: {
   rows: TradeClosingLineRowView[];
   minEvents: number;
+  /** From the API, so the chip names the method that produced these numbers. */
+  methodologyVersion: string;
 }) {
   return (
     <Section
-      action={<Chip label="clv-trades-v1" size="small" variant="outlined" />}
-      description={`Did the trades we took beat the closing price? Net CLV = closing fair − entry price − fee, per contract, averaged by event (± standard error). Colour appears only from ${minEvents} closed events; below that it is not evidence. Fair move: how far Pinnacle moved from entry to close.`}
+      action={<Chip label={methodologyVersion} size="small" variant="outlined" />}
+      description={`Did the trades we took beat the closing price? Net CLV = closing fair (robust de-vig, the one entries are decided on) − entry price − fee, per contract, averaged by event (± standard error). Colour appears only from ${minEvents} closed events; below that it is not evidence. Fair move: how far Pinnacle moved from entry to close.`}
       flush
       title="Paper-trade closing-line value"
     >
