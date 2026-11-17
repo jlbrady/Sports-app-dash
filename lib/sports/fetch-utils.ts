@@ -5,26 +5,37 @@ const DEFAULT_HEADERS = {
 };
 
 export async function fetchJson<T>(url: string, timeoutMs = 5_000) {
-  const response = await fetchWithTimeout(url, timeoutMs, {
-    headers: DEFAULT_HEADERS
-  });
-
-  return (await response.json()) as T;
+  return fetchWithTimeout(url, timeoutMs, { headers: DEFAULT_HEADERS }, (response) =>
+    response.json() as Promise<T>
+  );
 }
 
 export async function fetchText(url: string, timeoutMs = 5_000) {
-  const response = await fetchWithTimeout(url, timeoutMs, {
-    headers: DEFAULT_HEADERS
-  });
-
-  return response.text();
+  return fetchWithTimeout(url, timeoutMs, { headers: DEFAULT_HEADERS }, (response) => response.text());
 }
 
-async function fetchWithTimeout(url: string, timeoutMs: number, init?: RequestInit) {
+/**
+ * The timeout covers the whole exchange, body included (bug hunt M7): a source that sends
+ * headers and then stalls used to hold the board build for undici's ~300 s body timeout.
+ */
+async function fetchWithTimeout<R>(
+  url: string,
+  timeoutMs: number,
+  init: RequestInit,
+  read: (response: Response) => Promise<R>
+): Promise<R> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(new Error(`Request timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
 
-  try {
+  const exchange = (async () => {
     const response = await fetch(url, {
       ...init,
       signal: controller.signal,
@@ -35,9 +46,15 @@ async function fetchWithTimeout(url: string, timeoutMs: number, init?: RequestIn
       throw new Error(`Request failed: ${response.status} ${response.statusText}`);
     }
 
-    return response;
+    return read(response);
+  })();
+
+  try {
+    return await Promise.race([exchange, deadline]);
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
+    if (!timedOut) controller.abort();
+    exchange.catch(() => undefined); // a late failure after the race is not unhandled
   }
 }
 
