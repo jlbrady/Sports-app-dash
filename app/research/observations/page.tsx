@@ -19,6 +19,7 @@ export default async function ResearchObservationsPage() {
       <LiveStatus
         error={observations.error}
         fetchedAt={observations.fetchedAt}
+        health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
         source={observations.source}
       />

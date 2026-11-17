@@ -21,7 +21,7 @@ const toneColor = (tone: "positive" | "negative" | "neutral") =>
 const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
 
 /**
- * Closing-line evidence from `/api/v1/evaluation/closing-line` (`clv-v1`). Every number is
+ * Closing-line evidence from `/api/v1/evaluation/closing-line` (`clv-v2`, robust fair). Every number is
  * formatted from the API; nothing is recomputed here. It measures whether apparent edges were
  * confirmed by the closing reference price. It is not a trade record.
  */

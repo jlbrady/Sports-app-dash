@@ -100,10 +100,15 @@ async function load<T>(
 /**
  * Read every page of a list endpoint. The first page reports `total`; the remaining pages are
  * fetched in parallel. Counts must come from `total`, never from `items.length`.
+ *
+ * Pages are separate requests (and separately cached), so a row created between them can
+ * shift the offsets. Rows are de-duplicated by `keyOf` (bug hunt H9: duplicates collided as
+ * React keys and expanded the wrong row), keeping the first occurrence.
  */
 export async function fetchAllPages<T>(
   fetchPage: (offset: number, limit: number) => Promise<ListEnvelope<T>>,
-  maxRows = MAX_ROWS
+  maxRows = MAX_ROWS,
+  keyOf?: (item: T) => string
 ): Promise<ListEnvelope<T>> {
   const first = await fetchPage(0, PAGE_SIZE);
   const wanted = Math.min(first.total, maxRows);
@@ -114,15 +119,28 @@ export async function fetchAllPages<T>(
   }
 
   const rest = await Promise.all(offsets.map((offset) => fetchPage(offset, PAGE_SIZE)));
-  const items = [...first.items, ...rest.flatMap((page) => page.items)].slice(0, wanted);
+  const all = [...first.items, ...rest.flatMap((page) => page.items)];
+  const seen = new Set<string>();
+  const unique = keyOf
+    ? all.filter((item) => {
+        const key = keyOf(item);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+    : all;
+  const items = unique.slice(0, wanted);
 
   return { items, total: first.total, limit: items.length, offset: 0 };
 }
 
 export async function getActiveOpportunities(): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
   return load("opportunities:active", "Active opportunities", (client) =>
-    fetchAllPages((offset, limit) =>
-      client.getOpportunities({ status: "active", environment: getResearchEnvironment(), limit, offset })
+    fetchAllPages(
+      (offset, limit) =>
+        client.getOpportunities({ status: "active", environment: getResearchEnvironment(), limit, offset }),
+      MAX_ROWS,
+      (item) => item.opportunity_id
     )
   );
 }
@@ -138,7 +156,8 @@ export async function getHistoricalOpportunities(): Promise<ResearchResult<ListE
           offset
         }),
       // History grows without bound; the newest rows are what a person reviews.
-      PAGE_SIZE * 2
+      PAGE_SIZE * 2,
+      (item) => item.opportunity_id
     )
   );
 }
@@ -166,8 +185,10 @@ export async function getObservations(): Promise<ResearchResult<ListEnvelope<Obs
 
 export async function getDemoTrades(): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
   return load("trades", "Paper trades", (client) =>
-    fetchAllPages((offset, limit) =>
-      client.getTrades({ environment: getResearchEnvironment(), limit, offset })
+    fetchAllPages(
+      (offset, limit) => client.getTrades({ environment: getResearchEnvironment(), limit, offset }),
+      MAX_ROWS,
+      (item) => item.demo_trade_id
     )
   );
 }

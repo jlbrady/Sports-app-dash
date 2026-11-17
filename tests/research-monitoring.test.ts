@@ -201,4 +201,15 @@ describe("toMonitoringView", () => {
     expect(view.heartbeatLabel).toBe("no heartbeat yet");
     expect(view.statusTone).toBe("neutral");
   });
+
+  it("shows no P&L rows for an unused prospective ledger (bug hunt M11)", () => {
+    const unused = toMonitoringView(
+      dto({}, { in_use: false, decisions: 0, realized_net_pnl: "0", max_drawdown: "0" })
+    );
+    expect(unused.prospectiveInUse).toBe(false);
+    expect(unused.paperRows).toEqual([]);
+    // older backends omit in_use: an empty ledger is still treated as unused
+    expect(toMonitoringView(dto({}, { decisions: 0 })).prospectiveInUse).toBe(false);
+    expect(toMonitoringView(dto()).prospectiveInUse).toBe(true);
+  });
 });

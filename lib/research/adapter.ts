@@ -168,14 +168,19 @@ export function formatEnvironment(value: DataEnvironment | null | undefined) {
   return value ? labels[value] ?? value : "Provenance unknown";
 }
 
-/** Market label from contract fields: type, strike and period. */
-export function formatMarketLabel(market: MarketDto | null | undefined) {
+/**
+ * Market label from contract fields: type, strike and period. A spread's stored strike is
+ * home-anchored, so with a HOME/AWAY `selection` the line is left to the selection label,
+ * which carries the selected side's own signed line (bug hunt H10).
+ */
+export function formatMarketLabel(market: MarketDto | null | undefined, selection?: string | null) {
   if (!market) {
     return "market not provided";
   }
 
   const base = market.market_type === "MONEY" ? "Moneyline" : market.market_type === "SPREAD" ? "Spread" : "Total";
-  const strike = market.strike ? ` ${market.strike}` : "";
+  const sideLine = spreadSideLine(market, selection) !== null;
+  const strike = market.strike && !sideLine ? ` ${market.strike}` : "";
   const periodLabel = formatPeriodLabel(market.period);
   const period = periodLabel ? ` · ${periodLabel}` : "";
 
@@ -220,11 +225,42 @@ export function formatPeriodLabel(period: string | null | undefined) {
     .join(" ");
 }
 
-export function formatSelectionLabel(selection: string, market?: MarketDto | null) {
+/**
+ * The spread line from the selected side's point of view: HOME holds the stored
+ * (home-anchored) strike and AWAY its negation. `null` for anything but a HOME/AWAY spread.
+ */
+export function spreadSideLine(market: MarketDto | null | undefined, selection?: string | null) {
+  if (market?.market_type !== "SPREAD" || market.strike === null || market.strike === undefined) {
+    return null;
+  }
+  const strike = Number(market.strike);
+  const side = (selection ?? "").toUpperCase();
+  if (!Number.isFinite(strike) || (side !== "HOME" && side !== "AWAY")) {
+    return null;
+  }
+  return side === "HOME" ? strike : -strike;
+}
+
+export function formatSignedLine(line: number) {
+  const value = Object.is(line, -0) ? 0 : line;
+  return value > 0 ? `+${value}` : `${value}`;
+}
+
+export function formatSelectionLabel(
+  selection: string,
+  market?: MarketDto | null,
+  event?: { home_participant?: string; away_participant?: string } | null
+) {
   const normalized = (selection ?? "").toUpperCase();
 
   if (normalized === "YES" || normalized === "NO") {
     return normalized;
+  }
+
+  const line = spreadSideLine(market, normalized);
+  if (line !== null) {
+    const team = normalized === "HOME" ? event?.home_participant : event?.away_participant;
+    return `${team || selection} ${formatSignedLine(line)}`;
   }
 
   if (market?.market_type === "TOTAL" && market.strike) {
@@ -287,8 +323,8 @@ export function toObservationListItemView(dto: ObservationListItemDto): Observat
     ...toObservationView(dto),
     eventName: dto.event.display_name,
     league: dto.event.league,
-    marketLabel: formatMarketLabel(dto.market),
-    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    marketLabel: formatMarketLabel(dto.market, dto.selection),
+    selectionLabel: formatSelectionLabel(dto.selection, dto.market, dto.event),
     decisionLabel: dto.decision ? observationDecisionCopy[dto.decision] ?? dto.decision : "not provided",
     researchDecisionLabel: dto.research_decision
       ? researchDecisionCopy[dto.research_decision] ?? dto.research_decision
@@ -308,7 +344,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
   };
   // The backend serves a display-ready selection_label; the heuristic is only a fallback
   // for fixtures or older payloads.
-  const selectionLabel = dto.selection_label ?? formatSelectionLabel(dto.selection, dto.market);
+  const selectionLabel = dto.selection_label ?? formatSelectionLabel(dto.selection, dto.market, dto.event);
 
   return {
     id: dto.opportunity_id,
@@ -317,7 +353,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
     startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
-    marketLabel: formatMarketLabel(dto.market),
+    marketLabel: formatMarketLabel(dto.market, dto.selection),
     selectionLabel,
     marketPricePercent: formatPercentFromDecimal(latest?.market_price),
     fairProbabilityPercent: formatPercentFromDecimal(latest?.fair_probability),
@@ -405,8 +441,8 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
-    marketLabel: formatMarketLabel(dto.market),
-    selectionLabel: formatSelectionLabel(dto.selection, dto.market),
+    marketLabel: formatMarketLabel(dto.market, dto.selection),
+    selectionLabel: dto.selection_label ?? formatSelectionLabel(dto.selection, dto.market, dto.event),
     status: dto.status,
     statusLabel: status.label,
     statusTone: status.tone,
@@ -453,7 +489,8 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     expectedPnlValue: expectedPnl,
     startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
     startsAtIso: dto.event?.scheduled_start ?? null,
-    openedAtIso: dto.opened_at
+    openedAtIso: dto.opened_at,
+    closedAtIso: dto.closed_at ?? null
   };
 }
 
@@ -588,6 +625,7 @@ function describeRunnerStatus(status: string) {
     stopped: "Stopped",
     completed: "Run completed",
     waiting_budget: "Waiting for next budget window",
+    waiting_interval: "Waiting for next scan",
     budget_exhausted: "Budget exhausted"
   };
   return labels[status] ?? status;
@@ -608,6 +646,7 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
   );
 
   const realized = Number(dto.prospective.realized_net_pnl);
+  const prospectiveInUse = dto.prospective.in_use ?? dto.prospective.decisions > 0;
   const drawdown = Number(dto.prospective.max_drawdown);
   const age = dto.runner.heartbeat_age_seconds;
   const degraded =
@@ -634,7 +673,9 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
       : "Reset time not reported",
     budgetRolloversLabel: String(dto.runner.budget.rollovers ?? 0),
     prospectiveDecisions: dto.prospective.recent_decisions.map(toProspectiveDecisionView),
-    paperRows: [
+    prospectiveInUse,
+    // An empty ledger shows no rows: its zeros are not a P&L figure (bug hunt M11).
+    paperRows: !prospectiveInUse ? [] : [
       { label: "Decisions", value: String(dto.prospective.decisions), tone: "neutral" },
       { label: "Rejected", value: String(dto.prospective.rejected), tone: "neutral" },
       { label: "Open paper positions", value: String(dto.prospective.open), tone: "neutral" },
@@ -774,8 +815,8 @@ export function sortTrades(views: TradeView[], direction: "asc" | "desc" = "desc
   const factor = direction === "asc" ? 1 : -1;
 
   return [...views].sort((left, right) => {
-    const leftDate = new Date(left.closedAtEt ?? left.openedAtEt).getTime();
-    const rightDate = new Date(right.closedAtEt ?? right.openedAtEt).getTime();
+    const leftDate = new Date(left.closedAtIso ?? left.openedAtIso).getTime();
+    const rightDate = new Date(right.closedAtIso ?? right.openedAtIso).getTime();
 
     if (Number.isNaN(leftDate) || Number.isNaN(rightDate)) {
       return left.id.localeCompare(right.id) * factor;
@@ -974,6 +1015,16 @@ export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
  * The realized-P&L KPI never presents an empty ledger or missing data as a result. Formatting
  * only; the value comes from the backend.
  */
+/**
+ * The least fresh of a page's data sources: a page whose KPIs come from a stale fetch must
+ * not show a green "Live" because its main list loaded (bug hunt M8).
+ */
+export function worstSource(...sources: ResearchDataSource[]): ResearchDataSource {
+  if (sources.includes("unavailable")) return "unavailable";
+  if (sources.includes("stale")) return "stale";
+  return "python-api";
+}
+
 export function toRealizedPnlKpi(input: {
   realizedNetPnl: number | null;
   closedTrades: number;
@@ -994,6 +1045,15 @@ export function toRealizedPnlKpi(input: {
       value: "None settled",
       detail: "No paper trade has settled yet.",
       tone: "default"
+    };
+  }
+
+  if (input.source === "stale") {
+    return {
+      label: "Realized P&L",
+      value: formatCurrency(input.realizedNetPnl, { signed: true }),
+      detail: `Last value received; the research API is not responding (${input.closedTrades} settled).`,
+      tone: "warning"
     };
   }
 

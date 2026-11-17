@@ -110,9 +110,12 @@ function toNcaaCandidate(
     return null;
   }
 
-  const startTime =
+  const rawStart =
     findFirstString(contest, ["startTime", "startDate", "startDateTime", "date"]) ??
     findFirstString(contest, ["contestDate"]);
+  // Only an instant the rest of the app can format; a bare "7:00 PM ET" or "TBA" becomes a
+  // missing start ("Schedule pending") instead of a RangeError on render (bug hunt M15).
+  const startTime = toValidIso(rawStart);
 
   return {
     teamKey,
@@ -229,4 +232,12 @@ function mapNcaaState(status: string | null) {
   }
 
   return null;
+}
+
+function toValidIso(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
 }

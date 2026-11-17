@@ -78,6 +78,23 @@ describe("pagination", () => {
     expect(result.total).toBe(5_000);
     expect(result.items).toHaveLength(400);
   });
+
+  it("drops a row repeated across pages when a new row shifts the offsets (H9)", async () => {
+    // page 0 is read before a new row is inserted at the top; page 1 after, so row 199 repeats
+    const before = Array.from({ length: 250 }, (_, index) => `r${index}`);
+    const after = ["new", ...before];
+    const result = await fetchAllPages(
+      async (offset, limit) => {
+        const rows = offset === 0 ? before : after;
+        return { items: rows.slice(offset, offset + limit), total: rows.length, limit, offset };
+      },
+      undefined,
+      (item) => item
+    );
+
+    expect(new Set(result.items).size).toBe(result.items.length);
+    expect(result.items).toHaveLength(250);
+  });
 });
 
 describe("research service seam", () => {
