@@ -144,12 +144,19 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
 
       <Divider sx={{ my: 1.75 }} />
 
-      <Typography variant="subtitle2">Prospective paper record</Typography>
-      <Stack spacing={0.5} sx={{ mt: 0.5 }}>
-        {view.paperRows.map((row) => (
-          <Field key={row.label} label={row.label} tone={row.tone} value={row.value} />
-        ))}
-      </Stack>
+      <Typography variant="subtitle2">Offline prospective ledger</Typography>
+      {!view.prospectiveInUse ? (
+        <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
+          Not in use: the runner does not write this ledger. Paper-trade P&amp;L is on the
+          Performance page.
+        </Typography>
+      ) : (
+        <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+          {view.paperRows.map((row) => (
+            <Field key={row.label} label={row.label} tone={row.tone} value={row.value} />
+          ))}
+        </Stack>
+      )}
 
       <Typography sx={{ mt: 1.5 }} variant="subtitle2">
         Recent prospective decisions

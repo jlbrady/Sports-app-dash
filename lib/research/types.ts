@@ -474,6 +474,9 @@ export interface RunnerHealthDto {
 }
 
 export interface ProspectiveSummaryDto {
+  /** Backend >= 2026-11-16: false while the offline ledger holds no decision. */
+  in_use?: boolean;
+  source?: string;
   decisions: number;
   rejected: number;
   open: number;
@@ -545,6 +548,8 @@ export interface MonitoringView {
   budgetWindowLabel: string;
   budgetRolloversLabel: string;
   paperRows: { label: string; value: string; tone: "positive" | "negative" | "neutral" }[];
+  /** The offline prospective ledger, which the runner never writes (bug hunt M11). */
+  prospectiveInUse: boolean;
   prospectiveDecisions: ProspectiveDecisionView[];
   generatedAtLabel: string;
   coverageGeneratedAtLabel: string;

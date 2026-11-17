@@ -625,6 +625,7 @@ function describeRunnerStatus(status: string) {
     stopped: "Stopped",
     completed: "Run completed",
     waiting_budget: "Waiting for next budget window",
+    waiting_interval: "Waiting for next scan",
     budget_exhausted: "Budget exhausted"
   };
   return labels[status] ?? status;
@@ -645,6 +646,7 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
   );
 
   const realized = Number(dto.prospective.realized_net_pnl);
+  const prospectiveInUse = dto.prospective.in_use ?? dto.prospective.decisions > 0;
   const drawdown = Number(dto.prospective.max_drawdown);
   const age = dto.runner.heartbeat_age_seconds;
   const degraded =
@@ -671,7 +673,9 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
       : "Reset time not reported",
     budgetRolloversLabel: String(dto.runner.budget.rollovers ?? 0),
     prospectiveDecisions: dto.prospective.recent_decisions.map(toProspectiveDecisionView),
-    paperRows: [
+    prospectiveInUse,
+    // An empty ledger shows no rows: its zeros are not a P&L figure (bug hunt M11).
+    paperRows: !prospectiveInUse ? [] : [
       { label: "Decisions", value: String(dto.prospective.decisions), tone: "neutral" },
       { label: "Rejected", value: String(dto.prospective.rejected), tone: "neutral" },
       { label: "Open paper positions", value: String(dto.prospective.open), tone: "neutral" },
