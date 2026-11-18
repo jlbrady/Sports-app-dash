@@ -2,8 +2,9 @@ import { Box } from "@mui/material";
 
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { sourceStatus } from "@/lib/research/freshness";
 import { TradesTable } from "@/components/research/trades-table";
-import { formatCurrency, toRealizedPnlKpi, toTradeView, worstSource } from "@/lib/research/adapter";
+import { formatCurrency, toRealizedPnlKpi, toTradeView } from "@/lib/research/adapter";
 import { getDemoTrades, getHealth, getPerformanceSummary } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
@@ -16,13 +17,16 @@ export default async function ResearchTradesPage() {
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
       <LiveStatus
-        error={trades.error}
-        fetchedAt={trades.fetchedAt}
         health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={worstSource(trades.source, summary.source)}
+        sources={[
+          sourceStatus("paper trades", trades),
+          sourceStatus("performance summary", summary),
+          sourceStatus("server health", health)
+        ]}
       />
       <KpiRow
+        freshness={sourceStatus("performance summary", summary)}
         items={[
           {
             label: "Open positions",
@@ -51,7 +55,8 @@ export default async function ResearchTradesPage() {
           })
         ]}
       />
-      {trades.data ? <TradesTable trades={views} /> : null}
+      {trades.data ? <TradesTable
+          freshness={sourceStatus("paper trades", trades)} trades={views} /> : null}
     </Box>
   );
 }

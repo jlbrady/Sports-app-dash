@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Box,
   Chip,
   MenuItem,
   Paper,
@@ -17,11 +18,15 @@ import {
 import { useMemo, useState } from "react";
 
 import type { ObservationListItemView } from "@/lib/research/types";
+import { SourceNotice } from "@/components/research/source-notice";
+import type { SourceStatus } from "@/lib/research/freshness";
 
 export function ObservationsTable({
-  observations
+  observations,
+  freshness
 }: {
   observations: ObservationListItemView[];
+  freshness?: SourceStatus;
 }) {
   const [scope, setScope] = useState<"ALL" | "attached" | "census">("ALL");
   const [decision, setDecision] = useState("ALL");
@@ -41,6 +46,11 @@ export function ObservationsTable({
 
   return (
     <Paper sx={{ borderRadius: "8px", overflow: "hidden" }}>
+      {freshness ? (
+        <Box sx={{ "&:empty": { display: "none" }, px: { xs: 2, md: 2.5 }, pt: 1.5 }}>
+          <SourceNotice status={freshness} />
+        </Box>
+      ) : null}
       <Stack
         direction={{ xs: "column", lg: "row" }}
         gap={2}

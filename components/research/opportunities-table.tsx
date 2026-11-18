@@ -35,6 +35,9 @@ import {
 import type { OpportunityView, ResearchDataSource } from "@/lib/research/types";
 
 import { StatusChip } from "@/components/research/status-chip";
+import { SourceNotice } from "@/components/research/source-notice";
+import { ageMs, formatAge, isDelayed, type SourceStatus } from "@/lib/research/freshness";
+import { useNow } from "@/lib/research/use-now";
 
 const minReturnOptions = [
   { value: "any", label: "Any EV" },
@@ -49,13 +52,19 @@ const PAGE = 50;
 export function OpportunitiesTable({
   opportunities,
   mode,
-  total
+  total,
+  freshness
 }: {
   opportunities: OpportunityView[];
   mode: "active" | "history";
   /** Rows the API holds (envelope `total`); may exceed the rows loaded. */
   total?: number;
+  /** How old these rows are: late rows get a notice and muted quote ages. */
+  freshness?: SourceStatus;
 }) {
+  const now = useNow(5_000);
+  const late = freshness ? isDelayed(freshness, now) : false;
+  const lateAge = late && freshness ? ageMs(freshness.fetchedAt, now) : null;
   const [visible, setVisible] = useState(PAGE);
   const [sortKey, setSortKey] = useState<OpportunitySortKey>(
     mode === "active" ? "expectedReturn" : "detected"
@@ -92,6 +101,11 @@ export function OpportunitiesTable({
 
   return (
     <Paper sx={{ minWidth: 0, overflow: "hidden" }}>
+      {late ? (
+        <Box sx={{ px: { xs: 2, md: 2.5 }, pt: 1.5 }}>
+          <SourceNotice status={freshness} />
+        </Box>
+      ) : null}
       <Stack
         direction="column"
         gap={1.5}
@@ -329,9 +343,16 @@ export function OpportunitiesTable({
                       {row.expectedReturnCents}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>
-                      <Typography variant="body2">{row.quoteObservedAtEt}</Typography>
-                      <Typography color="text.secondary" variant="caption">
+                      <Typography sx={late ? { color: "text.disabled" } : undefined} variant="body2">
+                        {row.quoteObservedAtEt}
+                      </Typography>
+                      <Typography
+                        color={late ? "text.disabled" : "text.secondary"}
+                        suppressHydrationWarning
+                        variant="caption"
+                      >
                         Quote {row.quoteAge}
+                        {lateAge !== null ? ` · as of ${formatAge(lateAge)} ago` : ""}
                       </Typography>
                     </TableCell>
                     <TableCell>

@@ -2,6 +2,8 @@ import { Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow 
 
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeClosingLineRowView } from "@/lib/research/types";
+import { SourceNotice } from "@/components/research/source-notice";
+import type { SourceStatus } from "@/lib/research/freshness";
 
 const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
 
@@ -16,15 +18,18 @@ const toneColor = (tone: TradeClosingLineRowView["tone"]) =>
 export function TradeClosingLinePanel({
   rows,
   minEvents,
-  methodologyVersion
+  methodologyVersion,
+  freshness
 }: {
   rows: TradeClosingLineRowView[];
   minEvents: number;
   /** From the API, so the chip names the method that produced these numbers. */
   methodologyVersion: string;
+  freshness?: SourceStatus;
 }) {
   return (
     <Section
+      notice={freshness ? <SourceNotice status={freshness} /> : undefined}
       action={<Chip label={methodologyVersion} size="small" variant="outlined" />}
       description={`Did the trades we took beat the closing price? Net CLV = closing fair (robust de-vig, the one entries are decided on) − entry price − fee, per contract, averaged by event (± standard error). Colour appears only from ${minEvents} closed events; below that it is not evidence. Fair move: how far Pinnacle moved from entry to close.`}
       flush

@@ -23,6 +23,8 @@ import { Fragment, useMemo, useState } from "react";
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeView } from "@/lib/research/types";
 import { sortTrades } from "@/lib/research/adapter";
+import { SourceNotice } from "@/components/research/source-notice";
+import type { SourceStatus } from "@/lib/research/freshness";
 
 /** Entries flagged invalid after the fact (entry_audit), with the reason shown on hover. */
 const INVALID_ENTRY_NOTE: Record<string, string | undefined> = {
@@ -317,7 +319,7 @@ function SettledTrades({ trades }: { trades: TradeView[] }) {
   );
 }
 
-export function TradesTable({ trades }: { trades: TradeView[] }) {
+export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshness?: SourceStatus }) {
   const [league, setLeague] = useState("ALL");
   const [line, setLine] = useState("ALL");
   const [strategy, setStrategy] = useState("ALL");
@@ -366,6 +368,7 @@ export function TradesTable({ trades }: { trades: TradeView[] }) {
         action={filters}
         description="Simulated $10 entries assumed filled at the observed Kalshi ask. EV and expected P&L are model estimates, not results."
         flush
+        notice={freshness ? <SourceNotice status={freshness} /> : undefined}
         title={`Open positions (${open.length})`}
       >
         <OpenPositions trades={open} />

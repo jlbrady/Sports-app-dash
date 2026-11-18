@@ -7,12 +7,15 @@ export function Section({
   description,
   action,
   children,
+  notice,
   flush = false
 }: {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
+  /** Shown at the top of the body, e.g. a SourceNotice when this panel's data is late. */
+  notice?: ReactNode;
   /** Remove body padding so a table can run edge to edge. */
   flush?: boolean;
 }) {
@@ -42,6 +45,7 @@ export function Section({
         </Box>
         {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
       </Stack>
+      {notice ? <Box sx={{ px: { xs: 2, md: 2.5 }, pt: 1.5, pb: flush ? 1.5 : 0 }}>{notice}</Box> : null}
       <Box sx={flush ? { minWidth: 0 } : { minWidth: 0, p: { xs: 2, md: 2.5 } }}>{children}</Box>
     </Paper>
   );

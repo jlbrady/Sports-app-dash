@@ -7,7 +7,6 @@ import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { ResearchAutoRefresh } from "@/components/research/research-auto-refresh";
 
 interface NavItem {
   href: string;
@@ -44,7 +43,6 @@ export function AppHeader() {
 
   return (
     <>
-      <ResearchAutoRefresh enabled={pathname.startsWith("/research")} />
       <Box
         component="header"
         sx={{

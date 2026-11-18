@@ -32,6 +32,13 @@ const DEFAULT_TIMEOUT_MS = 15_000;
  */
 export const RESEARCH_REVALIDATE_SECONDS = 15;
 
+/**
+ * A cached response older than this is re-fetched past the cache. Next's data cache serves a
+ * stale entry while it revalidates in the background, and keeps serving it if revalidation
+ * keeps failing: on 2026-11-18 the board showed 25-hour-old rows that way, as if live.
+ */
+export const RESEARCH_MAX_CACHED_AGE_MS = 120_000;
+
 export class ResearchApiError extends Error {
   constructor(
     message: string,
@@ -87,6 +94,8 @@ export interface ResearchClient {
   baseUrl: string;
   /** Oldest API `Date` header seen by this client: when the data shown was produced. */
   oldestResponseAt(): string | null;
+  /** Set when only an old cached copy could be had (a direct request failed). */
+  staleReason(): string | null;
   getOpportunities(params?: {
     status?: string;
     sport?: string;
@@ -141,6 +150,7 @@ export interface ResearchClient {
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
   const normalizedBase = baseUrl.replace(/\/$/, "");
   let oldestResponseMs: number | null = null;
+  let staleReason: string | null = null;
 
   /** One retry for a transient gateway error or dropped connection (e.g. an API restart). */
   async function request<T>(path: string, query: Record<string, QueryValue> = {}): Promise<T> {
@@ -166,7 +176,8 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const response = await fetch(`${normalizedBase}${path}${buildQuery(query)}`, {
+      const url = `${normalizedBase}${path}${buildQuery(query)}`;
+      const response = await fetch(url, {
         headers: { accept: "application/json" },
         next: { revalidate: RESEARCH_REVALIDATE_SECONDS },
         signal: controller.signal
@@ -176,12 +187,34 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
         throw new ResearchApiError(`${path} responded ${response.status}`, response.status);
       }
 
-      const produced = Date.parse(response.headers?.get?.("date") ?? "");
+      let produced = Date.parse(response.headers?.get?.("date") ?? "");
+      let body: unknown;
+      if (Number.isFinite(produced) && Date.now() - produced > RESEARCH_MAX_CACHED_AGE_MS) {
+        body = await response.json(); // the old copy, held in case the direct request fails
+        // The cache handed back an old copy: ask the API directly. If that fails too, keep the
+        // old copy but report it as stale, never as live.
+        try {
+          const direct = await fetch(url, {
+            cache: "no-store",
+            headers: { accept: "application/json" },
+            signal: controller.signal
+          });
+          if (!direct.ok) {
+            throw new ResearchApiError(`${path} responded ${direct.status}`, direct.status);
+          }
+          body = await direct.json();
+          produced = Date.parse(direct.headers?.get?.("date") ?? "") || Date.now();
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : "request failed";
+          staleReason ??= `${path}: served a cached copy; a direct request failed (${reason})`;
+        }
+      }
+
       if (Number.isFinite(produced)) {
         oldestResponseMs = oldestResponseMs === null ? produced : Math.min(oldestResponseMs, produced);
       }
 
-      return (await response.json()) as T;
+      return (body !== undefined ? body : await response.json()) as T;
     } catch (error) {
       if (error instanceof ResearchApiError) {
         throw error;
@@ -197,6 +230,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
 
   return {
     baseUrl: normalizedBase,
+    staleReason() {
+      return staleReason;
+    },
     oldestResponseAt() {
       return oldestResponseMs === null ? null : new Date(oldestResponseMs).toISOString();
     },
