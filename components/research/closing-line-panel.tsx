@@ -14,6 +14,8 @@ import {
 
 import { EmptyState, Section } from "@/components/research/section";
 import type { ClosingLineView } from "@/lib/research/types";
+import { SourceNotice } from "@/components/research/source-notice";
+import type { SourceStatus } from "@/lib/research/freshness";
 
 const toneColor = (tone: "positive" | "negative" | "neutral") =>
   tone === "negative" ? "error.main" : tone === "positive" ? "success.main" : undefined;
@@ -27,11 +29,12 @@ const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
  */
 const VISIBLE_ROWS = 15;
 
-export function ClosingLinePanel({ view }: { view: ClosingLineView }) {
+export function ClosingLinePanel({ view, freshness }: { view: ClosingLineView; freshness?: SourceStatus }) {
   const rows = view.items.slice(0, VISIBLE_ROWS);
 
   return (
     <Section
+      notice={freshness ? <SourceNotice status={freshness} /> : undefined}
       action={
         <Stack direction="row" gap={1}>
           <Chip label={view.methodologyVersion} size="small" variant="outlined" />

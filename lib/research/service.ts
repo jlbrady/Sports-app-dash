@@ -77,6 +77,11 @@ async function load<T>(
     const data = await fetcher(client);
     // A cached response reports when the API produced it, never the render time.
     const fetchedAt = client.oldestResponseAt() ?? new Date().toISOString();
+    const staleReason = client.staleReason();
+    if (staleReason) {
+      // Only an old cached copy could be had: shown, but labelled as stale.
+      return { data, source: "stale", error: `${label}: ${staleReason}`, baseUrl: client.baseUrl, fetchedAt };
+    }
     lastGood.set(key, { data, fetchedAt });
     return { data, source: "python-api", error: null, baseUrl: client.baseUrl, fetchedAt };
   } catch (error) {

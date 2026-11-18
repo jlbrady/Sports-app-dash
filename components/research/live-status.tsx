@@ -1,73 +1,64 @@
 "use client";
 
-import { Alert, Box, Stack, Typography } from "@mui/material";
-import { useEffect, useState } from "react";
+import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Collapse,
+  IconButton,
+  Stack,
+  Tooltip,
+  Typography
+} from "@mui/material";
+import { useState } from "react";
 
-import type { HealthDto, ResearchDataSource } from "@/lib/research/types";
+import { useResearchRefresh } from "@/components/research/research-auto-refresh";
+import {
+  ageMs,
+  formatAgo,
+  pageFreshness,
+  type PageState,
+  type SourceStatus
+} from "@/lib/research/freshness";
+import type { HealthDto } from "@/lib/research/types";
+import { useNow } from "@/lib/research/use-now";
 
-function ago(iso: string | null | undefined, now: number) {
-  if (!iso) {
-    return null;
-  }
-
-  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-
-  if (seconds < 60) {
-    return `${seconds}s ago`;
-  }
-
-  if (seconds < 3600) {
-    return `${Math.floor(seconds / 60)}m ago`;
-  }
-
-  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ago`;
-}
-
-const DOT: Record<ResearchDataSource, string> = {
-  "python-api": "#1f7a4d",
-  stale: "#a86512",
-  unavailable: "#b3363a"
-};
-
-const LABEL: Record<ResearchDataSource, string> = {
-  "python-api": "Live",
-  stale: "Stale",
-  unavailable: "Unavailable"
+const PILL: Record<PageState, { label: string; dot: string; bg: string; fg: string }> = {
+  live: { label: "Live", dot: "#1f7a4d", bg: "rgba(31, 122, 77, 0.1)", fg: "#14553a" },
+  delayed: { label: "Delayed", dot: "#a86512", bg: "rgba(168, 101, 18, 0.12)", fg: "#7a4708" },
+  offline: { label: "Offline", dot: "#b3363a", bg: "rgba(179, 54, 58, 0.1)", fg: "#8a2226" }
 };
 
 /**
- * Freshness of the data on the page. `fetchedAt` comes from the server render, so after each
- * background refresh the "updated" age resets without a reload; the label ticks every second.
+ * One status pill for the page, driven by its oldest source (not just the first request):
+ * Live (every source under 2 minutes old and health ok), Delayed (anything older, a failed
+ * refresh showing its last good copy, or degraded health) or Offline (no source reachable).
+ * Details list each source's age and why it is late. The page refreshes itself every 30 s;
+ * the spinner shows while a refresh renders, and the button refreshes now.
  */
 export function LiveStatus({
-  source,
-  fetchedAt,
+  sources,
   marketDataAt,
-  error,
   health
 }: {
-  source: ResearchDataSource;
-  fetchedAt: string | null;
+  /** Every API read the page shows, each with a label for the details. */
+  sources: SourceStatus[];
   /** Latest provider ingest recorded by the backend (when the runner last stored data). */
   marketDataAt?: string | null;
-  error?: string | null;
   /** Backend health: "degraded" means the API answers but its data stopped advancing. */
   health?: HealthDto | null;
 }) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const updated = ago(fetchedAt, now);
-  const market = ago(marketDataAt, now);
-  // A responsive API over data that stopped advancing is not "Live" (bug hunt M8).
-  const degraded = source === "python-api" && health?.status === "degraded";
-  const reasons = health?.degraded_reasons?.length
-    ? health.degraded_reasons.join("; ")
-    : "the backend reports degraded health";
+  const now = useNow(1_000);
+  const { pending, nextAt, refresh } = useResearchRefresh();
+  const [open, setOpen] = useState(false);
+  const freshness = pageFreshness(sources, health, now);
+  const pill = PILL[freshness.state];
+  const updated = formatAgo(freshness.oldestAgeMs);
+  const market = formatAgo(ageMs(marketDataAt, now));
+  const nextInSeconds = Math.max(0, Math.ceil((nextAt - now) / 1000));
+  const lateSources = freshness.details.filter((detail) => detail.delayed);
 
   return (
     <Stack spacing={1}>
@@ -75,17 +66,40 @@ export function LiveStatus({
         alignItems="center"
         direction="row"
         useFlexGap
-        sx={{ color: "text.secondary", columnGap: 2, flexWrap: "wrap", rowGap: 0.5 }}
+        sx={{ color: "text.secondary", columnGap: 2, flexWrap: "wrap", rowGap: 0.75 }}
       >
-        <Stack alignItems="center" direction="row" spacing={0.75}>
+        <Tooltip
+          title={
+            lateSources.length
+              ? lateSources.map((detail) => `${capitalize(detail.label)}: ${detail.age}`).join(" · ")
+              : "Every source loaded within the last 2 minutes"
+          }
+        >
           <Box
-            aria-hidden
-            sx={{ bgcolor: degraded ? DOT.stale : DOT[source], borderRadius: "50%", height: 8, width: 8 }}
-          />
-          <Typography sx={{ color: "text.primary", fontWeight: 600 }} variant="body2">
-            {degraded ? "Data not advancing" : LABEL[source]}
-          </Typography>
-        </Stack>
+            aria-label={`Data status: ${pill.label}`}
+            role="status"
+            sx={{
+              alignItems: "center",
+              bgcolor: pill.bg,
+              borderRadius: 999,
+              color: pill.fg,
+              display: "inline-flex",
+              gap: 0.75,
+              px: 1.25,
+              py: 0.25
+            }}
+          >
+            <Box aria-hidden sx={{ bgcolor: pill.dot, borderRadius: "50%", height: 8, width: 8 }} />
+            <Typography component="span" sx={{ fontWeight: 600 }} variant="body2">
+              {pill.label}
+            </Typography>
+            {freshness.headline ? (
+              <Typography component="span" suppressHydrationWarning variant="body2">
+                · {freshness.headline}
+              </Typography>
+            ) : null}
+          </Box>
+        </Tooltip>
         <Typography suppressHydrationWarning variant="body2">
           {updated ? `Updated ${updated}` : "Never loaded"}
         </Typography>
@@ -94,25 +108,64 @@ export function LiveStatus({
             Market data {market}
           </Typography>
         ) : null}
-        <Typography variant="body2">Refreshes every 30 s</Typography>
+        <Stack alignItems="center" direction="row" spacing={0.75}>
+          {pending ? <CircularProgress aria-label="Refreshing" size={14} thickness={5} /> : null}
+          <Typography suppressHydrationWarning variant="body2">
+            {pending ? "Refreshing…" : `Refreshes every 30 s · next in ${nextInSeconds} s`}
+          </Typography>
+          <Tooltip title="Refresh now">
+            <span>
+              <IconButton aria-label="Refresh now" disabled={pending} onClick={refresh} size="small">
+                <RefreshRoundedIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+        {freshness.state !== "live" ? (
+          <Button onClick={() => setOpen((value) => !value)} size="small" sx={{ minWidth: 0, px: 0.5 }}>
+            {open ? "Hide details" : "Details"}
+          </Button>
+        ) : null}
       </Stack>
-      {degraded ? (
-        <Alert severity="warning" variant="outlined">
-          The research API responds, but its data is not current: {reasons}.
-        </Alert>
-      ) : null}
-      {source !== "python-api" ? (
-        <Alert severity={source === "stale" ? "warning" : "error"} variant="outlined">
-          {source === "stale"
-            ? `The research API did not respond; showing the last data received (${updated ?? "unknown"}).`
-            : "The research API is unavailable and no earlier data is held. Nothing is shown rather than placeholder data."}
-          {error ? (
-            <Typography color="text.secondary" component="span" sx={{ display: "block" }} variant="caption">
-              {error}
-            </Typography>
-          ) : null}
+      <Collapse in={open && freshness.state !== "live"}>
+        <Box
+          component="ul"
+          sx={{ color: "text.secondary", fontSize: "0.8125rem", m: 0, pl: 2.5, "& li": { mb: 0.5 } }}
+        >
+          {freshness.details.map((detail) => (
+            <li key={detail.label}>
+              <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
+                {capitalize(detail.label)}
+              </Box>
+              : {detail.age}
+              {detail.note ? ` (${detail.note})` : ""}
+              {detail.technical ? (
+                <Box component="span" sx={{ display: "block", fontFamily: "monospace", fontSize: "0.75rem" }}>
+                  {detail.technical}
+                </Box>
+              ) : null}
+            </li>
+          ))}
+          {freshness.degradedReasons.map((reason) => (
+            <li key={reason}>
+              <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
+                Backend
+              </Box>
+              : Market data isn&apos;t updating ({reason})
+            </li>
+          ))}
+        </Box>
+      </Collapse>
+      {freshness.state === "offline" ? (
+        <Alert severity="error" variant="outlined">
+          {freshness.headline}. No earlier data is held, so nothing is shown rather than placeholder
+          data. Retrying automatically.
         </Alert>
       ) : null}
     </Stack>
   );
+}
+
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

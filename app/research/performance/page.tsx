@@ -2,6 +2,8 @@ import { Box, Typography } from "@mui/material";
 
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { SourceNotice } from "@/components/research/source-notice";
+import { sourceStatus } from "@/lib/research/freshness";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
 import { PerformanceChart } from "@/components/research/performance-chart";
 import { TradeClosingLinePanel } from "@/components/research/trade-closing-line-panel";
@@ -10,8 +12,7 @@ import {
   formatSignedPercentFromDecimal,
   toPerformanceView,
   toRealizedPnlKpi,
-  toTradeClosingLineRows,
-  worstSource
+  toTradeClosingLineRows
 } from "@/lib/research/adapter";
 import {
   getHealth,
@@ -35,17 +36,28 @@ export default async function ResearchPerformancePage() {
   const makerRetired = makerOrders.data?.active === false;
   const taker = summary.data?.breakdown_by_strategy?.find((row) => row.strategy_id === "ssd-paper-ev") ?? null;
 
+  const freshness = {
+    summary: sourceStatus("performance summary", summary),
+    series: sourceStatus("daily P&L series", series),
+    tradeClv: sourceStatus("paper-trade closing-line value", tradeClv),
+    maker: sourceStatus("maker orders", makerOrders)
+  };
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
       <LiveStatus
-        error={summary.error ?? series.error}
-        fetchedAt={summary.fetchedAt}
         health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={worstSource(summary.source, series.source)}
+        sources={[
+          freshness.summary,
+          freshness.series,
+          freshness.tradeClv,
+          freshness.maker,
+          sourceStatus("server health", health)
+        ]}
       />
+      {!view ? <SourceNotice status={freshness.summary} /> : null}
 
       {view && summary.data ? (
         <>
@@ -55,6 +67,7 @@ export default async function ResearchPerformancePage() {
                 Taker strategy (active) — realized
               </Typography>
               <KpiRow
+                freshness={freshness.summary}
                 items={[
                   {
                     label: "Realized net P&L",
@@ -81,6 +94,7 @@ export default async function ResearchPerformancePage() {
               {makerRetired ? "All paper trades, taker and retired maker — realized" : "Realized (settled by Kalshi)"}
             </Typography>
             <KpiRow
+              freshness={freshness.summary}
               items={[
                 toRealizedPnlKpi({
                   realizedNetPnl: summary.data.realized_net_pnl,
@@ -106,6 +120,7 @@ export default async function ResearchPerformancePage() {
               Estimated (model expectation at entry)
             </Typography>
             <KpiRow
+              freshness={freshness.summary}
               items={[
                 {
                   label: "Open positions",
@@ -156,6 +171,7 @@ export default async function ResearchPerformancePage() {
                 </Typography>
               ) : null}
               <KpiRow
+                freshness={freshness.maker}
                 items={[
                   {
                     label: "Resting",
@@ -198,14 +214,13 @@ export default async function ResearchPerformancePage() {
 
           {tradeClv.data ? (
             <TradeClosingLinePanel
+              freshness={freshness.tradeClv}
               methodologyVersion={tradeClv.data.methodology_version}
               minEvents={tradeClv.data.min_events_for_evidence}
               rows={toTradeClosingLineRows(tradeClv.data)}
             />
           ) : (
-            <Typography color="text.secondary" variant="body2">
-              Paper-trade closing-line value unavailable: {tradeClv.error}
-            </Typography>
+            <SourceNotice status={freshness.tradeClv} />
           )}
 
           <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" } }}>

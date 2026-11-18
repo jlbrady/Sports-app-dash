@@ -3,16 +3,17 @@ import { Box, Typography } from "@mui/material";
 import { ClosingLinePanel } from "@/components/research/closing-line-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { sourceStatus } from "@/lib/research/freshness";
 import { MonitoringPanel } from "@/components/research/monitoring-panel";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
+import { SourceNotice } from "@/components/research/source-notice";
 import {
   countPositiveExpectedReturns,
   formatCurrency,
   toClosingLineView,
   toMonitoringView,
   toOpportunityView,
-  toRealizedPnlKpi,
-  worstSource
+  toRealizedPnlKpi
 } from "@/lib/research/adapter";
 import {
   getActiveOpportunities,
@@ -37,29 +38,41 @@ export default async function ResearchActivePage() {
   const tracked = opportunities.data?.total ?? null;
   const positive = opportunities.data ? countPositiveExpectedReturns(views) : null;
   const summary = performance.data;
+  const freshness = {
+    opportunities: sourceStatus("opportunities", opportunities),
+    performance: sourceStatus("performance summary", performance),
+    closingLine: sourceStatus("closing-line evidence", closingLine)
+  };
 
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
       <LiveStatus
-        error={opportunities.error}
-        fetchedAt={opportunities.fetchedAt}
         health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={worstSource(opportunities.source, performance.source)}
+        sources={[
+          freshness.opportunities,
+          freshness.performance,
+          freshness.closingLine,
+          sourceStatus("monitoring", monitoring),
+          sourceStatus("server health", health)
+        ]}
       />
 
       <KpiRow
+        freshness={freshness.performance}
         items={[
           {
             label: "Markets tracked",
             value: tracked === null ? "—" : String(tracked),
-            detail: "Active market sides with a positive raw edge."
+            detail: "Active market sides with a positive raw edge.",
+            freshness: freshness.opportunities
           },
           {
             label: "EV > 0 after fee",
             value: positive === null ? "—" : String(positive),
             detail: "Sides the paper strategy would consider.",
-            tone: positive ? "positive" : "default"
+            tone: positive ? "positive" : "default",
+            freshness: freshness.opportunities
           },
           {
             label: "Open positions",
@@ -85,15 +98,20 @@ export default async function ResearchActivePage() {
       />
 
       {opportunities.data ? (
-        <OpportunitiesTable mode="active" opportunities={views} total={opportunities.data.total} />
-      ) : null}
+        <OpportunitiesTable
+          freshness={freshness.opportunities}
+          mode="active"
+          opportunities={views}
+          total={opportunities.data.total}
+        />
+      ) : (
+        <SourceNotice status={freshness.opportunities} />
+      )}
 
       {closingLine.data ? (
-        <ClosingLinePanel view={toClosingLineView(closingLine.data)} />
+        <ClosingLinePanel freshness={freshness.closingLine} view={toClosingLineView(closingLine.data)} />
       ) : (
-        <Typography color="text.secondary" variant="body2">
-          Closing-line evidence unavailable: {closingLine.error}
-        </Typography>
+        <SourceNotice status={freshness.closingLine} />
       )}
 
       <Box

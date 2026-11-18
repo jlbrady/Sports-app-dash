@@ -2,6 +2,7 @@ import { Box } from "@mui/material";
 
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { sourceStatus } from "@/lib/research/freshness";
 import { ObservationsTable } from "@/components/research/observations-table";
 import { toObservationListItemView } from "@/lib/research/adapter";
 import { getHealth, getObservations } from "@/lib/research/service";
@@ -17,11 +18,12 @@ export default async function ResearchObservationsPage() {
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
       <LiveStatus
-        error={observations.error}
-        fetchedAt={observations.fetchedAt}
         health={health.data}
         marketDataAt={health.data?.last_ingest_at?.owls_insight ?? null}
-        source={observations.source}
+        sources={[
+          sourceStatus("observations", observations),
+          sourceStatus("server health", health)
+        ]}
       />
       {observations.data ? (
         <>
@@ -49,7 +51,8 @@ export default async function ResearchObservationsPage() {
               }
             ]}
           />
-          <ObservationsTable observations={views} />
+          <ObservationsTable
+          freshness={sourceStatus("observations", observations)} observations={views} />
         </>
       ) : null}
     </Box>
