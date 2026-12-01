@@ -12,6 +12,7 @@ import type {
   PerformanceSummaryDto,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
+import type { SystemHealthDto } from "@/lib/system/types";
 
 /**
  * Server-side client for the Python research API (contract v1).
@@ -142,6 +143,7 @@ export interface ResearchClient {
   getPerformanceSeries(params?: { strategy_id?: string; environment?: string; since?: string; bucket?: "day" | "hour" }): Promise<PerformancePointDto[]>;
   getHealth(): Promise<HealthDto>;
   getMonitoring(): Promise<MonitoringDto>;
+  getSystemHealth(): Promise<SystemHealthDto>;
   getClosingLine(params?: { environment?: string; limit?: number }): Promise<ClosingLineReportDto>;
   getTradeClosingLine(params?: { environment?: string }): Promise<TradeClosingLineReportDto>;
   getMakerOrders(params?: { environment?: string; limit?: number }): Promise<MakerOrderReportDto>;
@@ -291,6 +293,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getMonitoring() {
       return request<MonitoringDto>("/api/v1/monitoring");
+    },
+    async getSystemHealth() {
+      return request<SystemHealthDto>("/api/v1/system/health");
     },
     async getClosingLine(params = {}) {
       return request<ClosingLineReportDto>("/api/v1/evaluation/closing-line", params);

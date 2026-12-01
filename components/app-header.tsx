@@ -1,12 +1,16 @@
 "use client";
 
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
+import MonitorHeartRoundedIcon from "@mui/icons-material/MonitorHeartRounded";
 import ScienceRoundedIcon from "@mui/icons-material/ScienceRounded";
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { StatusDot } from "@/components/system/status";
+import type { CheckStatus } from "@/lib/system/types";
 
 interface NavItem {
   href: string;
@@ -27,8 +31,54 @@ const navItems: NavItem[] = [
     label: "Research",
     hint: "Opportunities and paper trades",
     icon: <ScienceRoundedIcon fontSize="small" />
+  },
+  {
+    href: "/system",
+    label: "System",
+    hint: "End-to-end system health",
+    icon: <MonitorHeartRoundedIcon fontSize="small" />
   }
 ];
+
+const STATUS_POLL_MS = 60_000;
+
+interface HeaderStatus {
+  status: CheckStatus;
+  headline: string;
+  attention: string[];
+}
+
+/** Overall health for the System nav dot, polled while the tab is visible. */
+function useSystemStatus(): HeaderStatus | null {
+  const [state, setState] = useState<HeaderStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch("/api/system/status", { cache: "no-store" });
+        if (!response.ok) throw new Error(String(response.status));
+        const body = (await response.json()) as HeaderStatus;
+        if (!cancelled) setState(body);
+      } catch {
+        if (!cancelled) {
+          setState({ status: "critical", headline: "System status unavailable", attention: [] });
+        }
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, STATUS_POLL_MS);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, []);
+
+  return state;
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/") {
@@ -40,6 +90,7 @@ function isActive(pathname: string, href: string) {
 
 export function AppHeader() {
   const pathname = usePathname() ?? "/";
+  const systemStatus = useSystemStatus();
 
   return (
     <>
@@ -85,7 +136,7 @@ export function AppHeader() {
         sx={{
           boxSizing: "border-box",
           marginInline: "auto",
-          maxWidth: pathname.startsWith("/research") ? 1440 : 1600,
+          maxWidth: pathname.startsWith("/research") || pathname.startsWith("/system") ? 1440 : 1600,
           px: { xs: 2, md: 3 },
           py: 1.25,
           width: "100%"
@@ -183,6 +234,15 @@ export function AppHeader() {
                 <Typography sx={{ fontSize: "0.86rem", fontWeight: 600 }} variant="inherit">
                   {item.label}
                 </Typography>
+                {item.href === "/system" && systemStatus ? (
+                  <Tooltip
+                    title={[systemStatus.headline, ...systemStatus.attention].join(" · ")}
+                  >
+                    <Box component="span" sx={{ display: "inline-flex" }}>
+                      <StatusDot size={9} status={systemStatus.status} />
+                    </Box>
+                  </Tooltip>
+                ) : null}
               </Box>
             );
           })}

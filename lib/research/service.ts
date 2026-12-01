@@ -17,6 +17,7 @@ import type {
   ResearchDataSource,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
+import type { ApiProbe, SystemHealthDto } from "@/lib/system/types";
 
 /**
  * Single data-access boundary for the research section.
@@ -238,3 +239,46 @@ export async function getMakerOrders(): Promise<ResearchResult<MakerOrderReportD
     client.getMakerOrders({ environment: getResearchEnvironment(), limit: 1 })
   );
 }
+
+/** End-to-end health judged by the backend (`/api/v1/system/health`). */
+export async function getSystemHealth(): Promise<ResearchResult<SystemHealthDto>> {
+  return load("system-health", "System health", (client) => client.getSystemHealth());
+}
+
+/**
+ * The website's own request to the API, past every cache: can this server reach the research
+ * API right now, and how fast? (Cached reads can look healthy while the API is down.)
+ */
+export async function probeResearchApi(timeoutMs = 8_000): Promise<ApiProbe> {
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const checkedAt = new Date().toISOString();
+
+  try {
+    const response = await fetch(`${researchBaseUrl().replace(/\/$/, "")}/api/v1/health`, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+      signal: controller.signal
+    });
+    const latencyMs = Date.now() - started;
+    return {
+      ok: response.ok,
+      status: response.status,
+      latencyMs,
+      error: response.ok ? null : `responded ${response.status}`,
+      checkedAt
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: null,
+      latencyMs: null,
+      error: error instanceof Error ? error.message : "request failed",
+      checkedAt
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
