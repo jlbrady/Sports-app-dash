@@ -7,7 +7,12 @@ current state; `docs/IMPROVEMENT_BACKLOG.md` lists what is still open.
 
 ## Known-good baseline
 
-Tag **`v0.2.0`** (alias `good-baseline`, 2026-09-18) marks the verified working combination:
+Current release: tag **`v1.0.0`**, "Live Trading Release - (Kalshi Supported)" (2026-12-01):
+the board, `/research`, `/system`, and `/live` with the header Paper | Live switch for the
+backend's gated real-money executor (`CHANGELOG.md`). `npx tsc --noEmit` clean, `npm test` 230
+passed / 3 network-gated skips, `npm run build` clean.
+
+Earlier: tag **`v0.2.0`** (alias `good-baseline`, 2026-09-18) marks the verified working combination:
 
 - board with header/nav, nine tracked teams including Michigan football with season context,
   repaired ESPN/MGoBlue/NBA data paths, provider health and the DST-correct time parser;
@@ -45,8 +50,10 @@ trades, and simulated performance. It always reads the live v1 Python API (defau
 server-side observation-history proxy, was verified on 2026-09-18. See `docs/EV_API_INTEGRATION.md`,
 `docs/INTEGRATION_STATUS.md`, `docs/API_CONTRACT_REQUESTS.md`.
 
-There is no user account, no database, no persistence and no write path anywhere in this repo. It
-is a read-only presentation layer.
+**Live trading (`/live`, header Paper | Live switch)** — status and control for the backend's
+real-money executor. The site has no accounts, database or persistence. Its only write path is
+`POST /api/live/control`, which checks the site password (to turn real money on) and forwards
+an arm/disarm to the backend; the website never calls Kalshi.
 
 ---
 
