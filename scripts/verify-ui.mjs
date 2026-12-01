@@ -39,7 +39,8 @@ const ROUTES = [
   "/research/history",
   "/research/observations",
   "/research/trades",
-  "/research/performance"
+  "/research/performance",
+  "/system"
 ];
 
 const scenarios = {

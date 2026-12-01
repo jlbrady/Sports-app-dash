@@ -79,6 +79,8 @@ Routes (all server-rendered on demand):
 | `/research/observations` | observation census, including unattached/rejected rows |
 | `/research/trades` | demo/paper trades |
 | `/research/performance` | simulated P&L summary + cumulative series |
+| `/system` | end-to-end system health (`app/system/page.tsx`): server, storage, data pipeline, request budget, API and website checks |
+| `/api/system/status` | overall status for the header's System dot (`app/api/system/status/route.ts`, never cached) |
 
 `/` and `/api/dashboard` declare `runtime = "nodejs"` and `dynamic = "force-dynamic"`. The research
 pages declare `dynamic = "force-dynamic"`. There is no `middleware.ts`, no `src/`, and no `public/`.
@@ -358,6 +360,7 @@ at the repo root and is not gitignored.
 | Demo trades | `/research/trades` | `trades-table.tsx` | client filter/order | service | `adapter.ts` |
 | Simulated performance | `/research/performance` | `performance-chart.tsx`, `kpi-row.tsx` | — | service | `adapter.toPerformanceView` |
 | Data freshness labelling | `/research/*` | `live-status.tsx` | — | service `source`/`error` | `lib/research/client.ts` |
+| System health | `/system`, header dot, `/research` summary card | `components/system/*` | — | `lib/system/service.ts` (backend `/api/v1/system/health` + a direct API probe + Board feed health) | `lib/system/view.ts` (website checks, roll-up: worst wins, unknown is never green) |
 
 ---
 

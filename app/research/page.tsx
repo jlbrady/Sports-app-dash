@@ -4,14 +4,14 @@ import { ClosingLinePanel } from "@/components/research/closing-line-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
 import { sourceStatus } from "@/lib/research/freshness";
-import { MonitoringPanel } from "@/components/research/monitoring-panel";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
 import { SourceNotice } from "@/components/research/source-notice";
+import { SystemSummaryCard } from "@/components/system/system-summary-card";
+import { buildOverview } from "@/lib/system/view";
 import {
   countPositiveExpectedReturns,
   formatCurrency,
   toClosingLineView,
-  toMonitoringView,
   toOpportunityView,
   toRealizedPnlKpi
 } from "@/lib/research/adapter";
@@ -19,18 +19,18 @@ import {
   getActiveOpportunities,
   getClosingLine,
   getHealth,
-  getMonitoring,
-  getPerformanceSummary
+  getPerformanceSummary,
+  getSystemHealth
 } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchActivePage() {
-  const [opportunities, performance, health, monitoring, closingLine] = await Promise.all([
+  const [opportunities, performance, health, system, closingLine] = await Promise.all([
     getActiveOpportunities(),
     getPerformanceSummary(),
     getHealth(),
-    getMonitoring(),
+    getSystemHealth(),
     getClosingLine()
   ]);
 
@@ -44,6 +44,10 @@ export default async function ResearchActivePage() {
     closingLine: sourceStatus("closing-line evidence", closingLine)
   };
 
+  // A system problem is shown above the table; a healthy system stays a line at the bottom.
+  const systemCard = <SystemSummaryCard checks={system.data?.checks ?? null} error={system.error} />;
+  const systemHealthy = system.data ? buildOverview(system.data.checks, []).status === "ok" : false;
+
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
       <LiveStatus
@@ -53,7 +57,7 @@ export default async function ResearchActivePage() {
           freshness.opportunities,
           freshness.performance,
           freshness.closingLine,
-          sourceStatus("monitoring", monitoring),
+          sourceStatus("system health", system),
           sourceStatus("server health", health)
         ]}
       />
@@ -97,6 +101,8 @@ export default async function ResearchActivePage() {
         ]}
       />
 
+      {systemHealthy ? null : systemCard}
+
       {opportunities.data ? (
         <OpportunitiesTable
           freshness={freshness.opportunities}
@@ -114,29 +120,7 @@ export default async function ResearchActivePage() {
         <SourceNotice status={freshness.closingLine} />
       )}
 
-      <Box
-        component="details"
-        sx={{
-          bgcolor: "background.paper",
-          border: 1,
-          borderColor: "divider",
-          borderRadius: 2,
-          minWidth: 0,
-          px: 2.5,
-          py: 1.5,
-          "& > summary": { cursor: "pointer", fontWeight: 600 },
-          "&[open] > summary": { mb: 2 }
-        }}
-      >
-        <summary>System health, coverage and request budget</summary>
-        {monitoring.data ? (
-          <MonitoringPanel view={toMonitoringView(monitoring.data)} />
-        ) : (
-          <Typography color="text.secondary" variant="body2">
-            Monitoring unavailable: {monitoring.error}
-          </Typography>
-        )}
-      </Box>
+      {systemHealthy ? systemCard : null}
     </Box>
   );
 }
