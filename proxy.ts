@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { constantTimeEqual } from "@/lib/security/constant-time";
+
 /**
  * Owner-only gate (final review 2026-12-01). Off until SITE_PASSWORD is set on Vercel; then
  * every page and API route asks for SITE_USERNAME (default "owner") and SITE_PASSWORD with HTTP
@@ -35,16 +37,6 @@ export function isAuthorized(header: string | null, username: string, password: 
   const userOk = constantTimeEqual(decoded.slice(0, separator), username);
   const passOk = constantTimeEqual(decoded.slice(separator + 1), password);
   return userOk && passOk;
-}
-
-function constantTimeEqual(left: string, right: string) {
-  const a = new TextEncoder().encode(left);
-  const b = new TextEncoder().encode(right);
-  let difference = a.length ^ b.length;
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
-  }
-  return difference === 0;
 }
 
 export const config = {

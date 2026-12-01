@@ -81,6 +81,9 @@ Routes (all server-rendered on demand):
 | `/research/performance` | simulated P&L summary + cumulative series |
 | `/system` | end-to-end system health (`app/system/page.tsx`): server, storage, data pipeline, request budget, API and website checks |
 | `/api/system/status` | overall status for the header's System dot (`app/api/system/status/route.ts`, never cached) |
+| `/live` | real-money trading (`app/live/page.tsx`): switch state, safety gates, limits used today, positions, orders, control log |
+| `/api/live/status` | backend `GET /api/v1/live/status`, never cached (`app/api/live/status/route.ts`) |
+| `/api/live/control` | the Paper/Live switch (`app/api/live/control/route.ts`): same-origin POST; `{"mode":"live"}` needs the site password + confirm; `{"mode":"paper"}` needs nothing; forwards to backend `POST /api/v1/live/control` with `LIVE_CONTROL_TOKEN` |
 
 `/` and `/api/dashboard` declare `runtime = "nodejs"` and `dynamic = "force-dynamic"`. The research
 pages declare `dynamic = "force-dynamic"`. There is no `middleware.ts`, no `src/`, and no `public/`.
@@ -274,6 +277,14 @@ lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
 - **Board: no environment variables.** All board sources are keyless.
 - **Research: `RESEARCH_API_BASE_URL`** (server-only, optional) overrides the hosted API URL.
   Never prefix it with `NEXT_PUBLIC_`.
+- **Owner gate: `SITE_PASSWORD`** (+ optional `SITE_USERNAME`) turns on HTTP Basic auth for
+  every page (`proxy.ts`) and is the password the Paper/Live switch asks for. Real money cannot
+  be turned on without it.
+- **Real-money switch: `LIVE_CONTROL_TOKEN`** (server-only, 32+ chars) must equal the backend's
+  `LIVE_CONTROL_TOKEN`; without it the switch answers 503. See backend `docs/LIVE_TRADING.md`
+  for the owner activation checklist.
+- **`RESEARCH_API_TOKEN`** (server-only) is sent as `X-Research-Token` when the backend sets
+  `API_ACCESS_TOKEN`.
 - No `.env`, `.env.local` or `.env.example` is committed. No `vercel.json`.
 - Code-level configuration: `config/tracked-teams.ts`, `data/manual-overrides.json`,
   60s TTL in `lib/sports/service.ts`, timeouts in `lib/sports/fetch-utils.ts` and

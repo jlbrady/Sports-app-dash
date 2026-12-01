@@ -20,6 +20,8 @@
  *   PROBE_WIDTH     Viewport width (default 1440)   PROBE_HEIGHT (default 1000)
  *   PROBE_HOLD_MS   Settle time after navigation (default 3500)
  *   PROBE_MOBILE    "1" to emulate a mobile viewport
+ *   PROBE_BASIC_AUTH "user:password" when the owner gate (SITE_PASSWORD) is on; the
+ *                   "live-toggle" scenario also types the password part into the arm dialog
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -40,14 +42,33 @@ const ROUTES = [
   "/research/observations",
   "/research/trades",
   "/research/performance",
+  "/live",
   "/system"
 ];
+
+const basicAuth = process.env.PROBE_BASIC_AUTH ?? "";
+const sitePassword = basicAuth.slice(basicAuth.indexOf(":") + 1);
 
 const scenarios = {
   full: ROUTES.map((route) => ({
     name: route.replaceAll("/", "_") || "root",
     steps: [{ action: "goto", url: `${base}${route}` }]
   })),
+  // Real-money switch against a LOCAL backend only (backend docs/LIVE_TRADING.md): open the
+  // arm dialog, enter the password, confirm, then switch back to Paper.
+  "live-toggle": [
+    {
+      name: "live-toggle",
+      steps: [
+        { action: "goto", url: `${base}/live` },
+        { action: "clickText", selector: "[aria-label='Trading mode'] button", text: "Live", label: "open-arm-dialog" },
+        { action: "type", selector: "input[type='password']", text: sitePassword, label: "type-password" },
+        { action: "click", selector: "[role='dialog'] input[type='checkbox']", label: "confirm-limits" },
+        { action: "clickText", selector: "[role='dialog'] button", text: "Turn on real money", label: "arm", ms: 2500 },
+        { action: "clickText", selector: "[aria-label='Trading mode'] button", text: "Paper", label: "disarm", ms: 2500 }
+      ]
+    }
+  ],
   interactions: [
     {
       name: "board-controls",
@@ -343,6 +364,19 @@ async function runStep(step, index) {
       );
       await sleep(step.ms ?? 400);
       break;
+    case "type": {
+      ok = Boolean(
+        await evaluate(`(() => {
+          const field = document.querySelector(${JSON.stringify(step.selector)});
+          if (!field) return false;
+          field.focus();
+          return true;
+        })()`)
+      );
+      if (ok) await send("Input.insertText", { text: step.text ?? "" });
+      await sleep(step.ms ?? 300);
+      break;
+    }
     case "screenshot":
       await capture(step.name ?? label);
       break;
@@ -381,6 +415,11 @@ await send("Runtime.enable");
 await send("Log.enable");
 await send("Page.enable");
 await send("Network.enable");
+if (basicAuth) {
+  await send("Network.setExtraHTTPHeaders", {
+    headers: { Authorization: `Basic ${Buffer.from(basicAuth).toString("base64")}` }
+  });
+}
 await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
 await mkdir(outDir, { recursive: true });
 

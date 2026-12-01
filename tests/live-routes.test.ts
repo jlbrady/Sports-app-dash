@@ -1,0 +1,227 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { POST } from "@/app/api/live/control/route";
+import { GET } from "@/app/api/live/status/route";
+import { resetPasswordAttempts } from "@/lib/live/auth";
+
+import { armedStatus, liveStatus } from "./live-fixtures";
+
+const ORIGIN = "https://sillysportsdash.com";
+const TOKEN = "c".repeat(64);
+
+function control(body: unknown, headers: Record<string, string> = { origin: ORIGIN, host: "sillysportsdash.com" }) {
+  return POST(
+    new Request(`${ORIGIN}/api/live/control`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body)
+    })
+  );
+}
+
+function backendReturns(status: number, body: unknown) {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function sentTo(fetchMock: ReturnType<typeof vi.fn>) {
+  const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+  return { url, init, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body ?? "null")) };
+}
+
+beforeEach(() => {
+  process.env.SITE_PASSWORD = "owner-pw";
+  process.env.LIVE_CONTROL_TOKEN = TOKEN;
+  process.env.RESEARCH_API_BASE_URL = "https://api.test";
+  resetPasswordAttempts();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete process.env.SITE_PASSWORD;
+  delete process.env.LIVE_CONTROL_TOKEN;
+  delete process.env.RESEARCH_API_BASE_URL;
+  delete process.env.RESEARCH_API_TOKEN;
+});
+
+describe("POST /api/live/control: turning real money ON", () => {
+  it("arms with the right password and confirmation, via the backend's token", async () => {
+    const fetchMock = backendReturns(200, armedStatus());
+    const response = await control({ mode: "live", password: "owner-pw", confirm: true, note: "trial" });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = await response.json();
+    expect(body.ok).toBe(true);
+    expect(body.status.mode).toBe("live");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sent = sentTo(fetchMock);
+    expect(sent.url).toBe("https://api.test/api/v1/live/control");
+    expect(sent.init.method).toBe("POST");
+    expect(sent.init.cache).toBe("no-store");
+    expect(sent.headers["x-live-control-token"]).toBe(TOKEN);
+    expect(sent.body).toEqual({ armed: true, actor: "website", note: "trial" });
+  });
+
+  it("never forwards the password to the backend", async () => {
+    const fetchMock = backendReturns(200, armedStatus());
+    await control({ mode: "live", password: "owner-pw", confirm: true });
+    expect(String(sentTo(fetchMock).init.body)).not.toContain("owner-pw");
+  });
+
+  it("sends the research API token too when configured", async () => {
+    process.env.RESEARCH_API_TOKEN = "research-tok";
+    const fetchMock = backendReturns(200, armedStatus());
+    await control({ mode: "live", password: "owner-pw", confirm: true });
+    expect(sentTo(fetchMock).headers["x-research-token"]).toBe("research-tok");
+  });
+
+  it("refuses a wrong password without calling the backend", async () => {
+    const fetchMock = backendReturns(200, armedStatus());
+    const response = await control({ mode: "live", password: "nope", confirm: true });
+    expect(response.status).toBe(401);
+    expect((await response.json()).error).toMatch(/wrong password/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses without the confirmation", async () => {
+    const fetchMock = backendReturns(200, armedStatus());
+    for (const confirm of [undefined, false, "true", 1]) {
+      const response = await control({ mode: "live", password: "owner-pw", confirm });
+      expect(response.status).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the site has no password configured", async () => {
+    delete process.env.SITE_PASSWORD;
+    const fetchMock = backendReturns(200, armedStatus());
+    const response = await control({ mode: "live", password: "", confirm: true });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain("SITE_PASSWORD");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("locks out after repeated wrong passwords", async () => {
+    vi.useFakeTimers();
+    try {
+      backendReturns(200, armedStatus());
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const pending = control({ mode: "live", password: `guess-${attempt}`, confirm: true });
+        await vi.runAllTimersAsync();
+        expect((await pending).status).toBe(401);
+      }
+      const locked = await control({ mode: "live", password: "owner-pw", confirm: true });
+      expect(locked.status).toBe(429);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("passes the backend's 'executor not ready' refusal through", async () => {
+    backendReturns(409, { detail: "cannot turn on real money: LIVE_EXECUTION_ENABLED=1 is not set on the server" });
+    const response = await control({ mode: "live", password: "owner-pw", confirm: true });
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain("LIVE_EXECUTION_ENABLED");
+  });
+
+  it("reports a missing website token without calling the backend", async () => {
+    delete process.env.LIVE_CONTROL_TOKEN;
+    const fetchMock = backendReturns(200, armedStatus());
+    const response = await control({ mode: "live", password: "owner-pw", confirm: true });
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toContain("LIVE_CONTROL_TOKEN");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("maps a backend outage to 502", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      })
+    );
+    const response = await control({ mode: "live", password: "owner-pw", confirm: true });
+    expect(response.status).toBe(502);
+    expect((await response.json()).ok).toBe(false);
+  });
+});
+
+describe("POST /api/live/control: turning real money OFF", () => {
+  it("needs no password", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    const response = await control({ mode: "paper" });
+    expect(response.status).toBe(200);
+    expect(sentTo(fetchMock).body).toMatchObject({ armed: false, actor: "website" });
+  });
+
+  it("ignores a stray password and never arms", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    await control({ mode: "paper", password: "owner-pw", confirm: true });
+    expect(sentTo(fetchMock).body.armed).toBe(false);
+  });
+
+  it("works even when SITE_PASSWORD is missing", async () => {
+    delete process.env.SITE_PASSWORD;
+    backendReturns(200, liveStatus());
+    expect((await control({ mode: "paper" })).status).toBe(200);
+  });
+});
+
+describe("POST /api/live/control: request hygiene", () => {
+  it.each([
+    [{ host: "sillysportsdash.com" }],
+    [{ origin: "https://evil.example", host: "sillysportsdash.com" }]
+  ])("refuses cross-site or origin-less requests %j", async (headers) => {
+    const fetchMock = backendReturns(200, liveStatus());
+    const response = await control({ mode: "paper" }, headers);
+    expect(response.status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(["not json", "[]", "null", JSON.stringify({ mode: "LIVE" }), JSON.stringify({ mode: true }), JSON.stringify({})])(
+    "refuses malformed body %s",
+    async (body) => {
+      const fetchMock = backendReturns(200, liveStatus());
+      const response = await control(body);
+      expect(response.status).toBe(400);
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it("truncates long notes", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    await control({ mode: "paper", note: "x".repeat(500) });
+    expect(sentTo(fetchMock).body.note).toHaveLength(200);
+  });
+});
+
+describe("GET /api/live/status", () => {
+  it("returns the backend status uncached, without the control token", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect((await response.json()).status.mode).toBe("paper");
+    const sent = sentTo(fetchMock);
+    expect(sent.url).toBe("https://api.test/api/v1/live/status");
+    expect(sent.headers["x-live-control-token"]).toBeUndefined();
+    expect(sent.init.cache).toBe("no-store");
+  });
+
+  it("reports an unreachable backend as an error, never as paper mode", async () => {
+    backendReturns(503, { detail: "starting" });
+    const response = await GET();
+    expect(response.status).toBe(502);
+    const body = await response.json();
+    expect(body.ok).toBe(false);
+    expect(body.status).toBeUndefined();
+  });
+
+  it("passes the research gate's 401 through", async () => {
+    backendReturns(401, { detail: "access token required" });
+    expect((await GET()).status).toBe(401);
+  });
+});
