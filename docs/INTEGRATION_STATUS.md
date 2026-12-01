@@ -9,7 +9,8 @@ Frontend-owned view of the cross-repository convergence. The backend's own statu
 | Dashboard sections complete | Active opportunities, History, Demo trades and Performance are all implemented and render on fixtures or the v1 API |
 | Current data source | **Fixtures by default** (deterministic, synthetic, clearly labelled); the same pages were verified against the local seeded v1 API on 2026-09-18 |
 | Backend contract version known | **v1** — `novig-fair-value-research/docs/PERSISTENCE_AND_API_SPEC.md` (frozen tables/units/enums) |
-| Backend HTTP surface | **Implemented v1** — twelve GET-only paths under `/api/v1`; `api/openapi.json` and ten generated examples are pinned by the backend's contract tests |
+| Backend HTTP surface | **Implemented v1** — GET paths under `/api/v1` plus, since v1.0.0, the live endpoints (`GET /live/status`, `GET /live/orders`, `POST /live/control`, the only write); `api/openapi.json` and the generated examples are pinned by the backend's contract tests |
+| Live trading | **v1.0.0** — `/live` page and header Paper \| Live switch (`lib/live/*`, `app/api/live/*`); see the backend's `docs/LIVE_TRADING.md` |
 | API adapter status | Contract-aligned `client.ts` + `adapter.ts` + `service.ts`; the observation timeline is loaded through the server-side proxy route `app/api/research/opportunities/[opportunity_id]/observations`. The fixtures↔API switch is covered by `tests/research-service.test.ts`; an empty result is worded from the proxy's `source`, so fixture-payload gaps are never reported as "no observations exist" |
 | Known backend gaps | None for the v1 read contract. Deployment remains blocked on an API host and server-side frontend environment variables |
 | Pending contract requests | None — `docs/API_CONTRACT_REQUESTS.md` R-1 … R-8 were answered by the backend on 2026-09-18 |
