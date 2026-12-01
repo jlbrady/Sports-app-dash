@@ -16,7 +16,6 @@ import {
 } from "@/lib/research/adapter";
 import {
   getHealth,
-  getMakerOrders,
   getPerformanceSeries,
   getPerformanceSummary,
   getTradeClosingLine
@@ -25,22 +24,18 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function ResearchPerformancePage() {
-  const [summary, series, health, tradeClv, makerOrders] = await Promise.all([
+  const [summary, series, health, tradeClv] = await Promise.all([
     getPerformanceSummary(),
     getPerformanceSeries(),
     getHealth(),
-    getTradeClosingLine(),
-    getMakerOrders()
+    getTradeClosingLine()
   ]);
-  const makerCounts = makerOrders.data?.counts_by_status ?? null;
-  const makerRetired = makerOrders.data?.active === false;
   const taker = summary.data?.breakdown_by_strategy?.find((row) => row.strategy_id === "ssd-paper-ev") ?? null;
 
   const freshness = {
     summary: sourceStatus("performance summary", summary),
     series: sourceStatus("daily P&L series", series),
-    tradeClv: sourceStatus("paper-trade closing-line value", tradeClv),
-    maker: sourceStatus("maker orders", makerOrders)
+    tradeClv: sourceStatus("paper-trade closing-line value", tradeClv)
   };
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
@@ -53,7 +48,6 @@ export default async function ResearchPerformancePage() {
           freshness.summary,
           freshness.series,
           freshness.tradeClv,
-          freshness.maker,
           sourceStatus("server health", health)
         ]}
       />
@@ -91,7 +85,7 @@ export default async function ResearchPerformancePage() {
           ) : null}
           <Box>
             <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
-              {makerRetired ? "All paper trades, taker and retired maker — realized" : "Realized (settled by Kalshi)"}
+              All paper trades, taker and retired maker — realized
             </Typography>
             <KpiRow
               freshness={freshness.summary}
@@ -146,69 +140,11 @@ export default async function ResearchPerformancePage() {
           </Box>
 
           <PerformanceBreakdown
-            description={
-              makerRetired
-                ? "The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
-                : "Two independent experiments: the taker buys at the observed ask; the maker rests simulated bids below it and pays the lower maker fee. The headline totals above include both."
-            }
+            description="The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
             groupHeader="Strategy"
             rows={view.breakdownByStrategy}
             title="By strategy"
           />
-
-          {makerCounts ? (
-            <Box>
-              <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
-                {makerRetired
-                  ? "Maker orders — retired 2026-11-15 (simulated, never sent to Kalshi)"
-                  : "Maker orders (simulated, never sent to Kalshi)"}
-              </Typography>
-              {makerRetired ? (
-                <Typography color="text.secondary" sx={{ mb: 1.5 }} variant="body2">
-                  Retired because bids kept resting after their Pinnacle line stopped updating, and
-                  those were the bids that filled. With stale bids cancelled, the simulated edge is
-                  about zero. No new bids are placed; filled trades settle as recorded.
-                </Typography>
-              ) : null}
-              <KpiRow
-                freshness={freshness.maker}
-                items={[
-                  {
-                    label: "Resting",
-                    value: String(makerCounts.resting ?? 0),
-                    detail: "Bids currently waiting below the ask."
-                  },
-                  {
-                    label: "Filled",
-                    value: String(makerCounts.filled ?? 0),
-                    detail: "A trade printed below the bid, or the ask crossed it."
-                  },
-                  {
-                    label: "Cancelled",
-                    value: String(makerCounts.cancelled ?? 0),
-                    detail: makerRetired
-                      ? `${makerOrders.data?.retired_cancelled ?? 0} at retirement; the rest when profit at the bid fell to the 0.5¢ margin.`
-                      : "Profit at the bid fell to the 0.5¢ margin."
-                  },
-                  {
-                    label: "Expired",
-                    value: String(makerCounts.expired ?? 0),
-                    detail: "The game started while the bid rested."
-                  },
-                  {
-                    label: "Fill rate",
-                    value:
-                      makerOrders.data?.fill_rate === null || makerOrders.data?.fill_rate === undefined
-                        ? "—"
-                        : `${(makerOrders.data.fill_rate * 100).toFixed(1)}%`,
-                    detail: makerRetired
-                      ? "Filled ÷ (filled + cancelled + expired), excluding retirement cancels."
-                      : "Filled ÷ (filled + cancelled + expired)."
-                  }
-                ]}
-              />
-            </Box>
-          ) : null}
 
           <PerformanceChart points={view.series} />
 

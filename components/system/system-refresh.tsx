@@ -15,7 +15,7 @@ export function SystemRefresh({ checkedAt }: { checkedAt: string }) {
 
   return (
     <Stack direction="row" sx={{ alignItems: "center", color: "text.secondary", gap: 1 }}>
-      <Typography variant="body2">
+      <Typography suppressHydrationWarning variant="body2">
         Checked {formatAgo(ageMs(checkedAt, now)) ?? "—"}
         {pending ? " · refreshing…" : ` · next in ${next}s`}
       </Typography>

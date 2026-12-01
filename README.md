@@ -132,5 +132,4 @@ backups and restore are documented in the backend README.
 `docs/EV_API_INTEGRATION.md` and `docs/API_CONTRACT_REQUESTS.md` (backend contract),
 `docs/INTEGRATION_STATUS.md`, `docs/IMPROVEMENT_BACKLOG.md`.
 
-`index.html`, `app.js`, `data.js`, `styles.css` and `serve.ps1` are a retired prototype and are
-not part of the app.
+The original static prototype was removed on 2026-12-01.

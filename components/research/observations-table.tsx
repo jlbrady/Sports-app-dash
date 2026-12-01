@@ -29,19 +29,15 @@ export function ObservationsTable({
   freshness?: SourceStatus;
 }) {
   const [scope, setScope] = useState<"ALL" | "attached" | "census">("ALL");
-  const [decision, setDecision] = useState("ALL");
-  const [researchDecision, setResearchDecision] = useState("ALL");
 
   const rows = useMemo(
     () =>
       observations.filter((row) => {
         if (scope === "attached" && row.scopeLabel !== "Opportunity") return false;
         if (scope === "census" && row.scopeLabel !== "Census") return false;
-        if (decision !== "ALL" && row.decisionLabel !== decision) return false;
-        if (researchDecision !== "ALL" && row.researchDecisionLabel !== researchDecision) return false;
         return true;
       }),
-    [decision, observations, researchDecision, scope]
+    [observations, scope]
   );
 
   return (
@@ -86,34 +82,6 @@ export function ObservationsTable({
             <MenuItem value="attached">Opportunity-linked</MenuItem>
             <MenuItem value="census">Unattached census</MenuItem>
           </TextField>
-
-          <TextField
-            label="Decision"
-            onChange={(event) => setDecision(event.target.value)}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 160 }, width: { xs: "100%", sm: "auto" } }}
-            value={decision}
-          >
-            <MenuItem value="ALL">All decisions</MenuItem>
-            <MenuItem value="Diagnostic only">Diagnostic only</MenuItem>
-            <MenuItem value="No trade">No trade</MenuItem>
-            <MenuItem value="Trade candidate">Trade candidate</MenuItem>
-          </TextField>
-
-          <TextField
-            label="Research decision"
-            onChange={(event) => setResearchDecision(event.target.value)}
-            select
-            size="small"
-            sx={{ minWidth: { xs: 0, sm: 210 }, width: { xs: "100%", sm: "auto" } }}
-            value={researchDecision}
-          >
-            <MenuItem value="ALL">All research states</MenuItem>
-            <MenuItem value="No research candidate">No research candidate</MenuItem>
-            <MenuItem value="Conditional research candidate">Conditional candidate</MenuItem>
-            <MenuItem value="Research disabled">Research disabled</MenuItem>
-          </TextField>
         </Stack>
       </Stack>
 
@@ -128,8 +96,6 @@ export function ObservationsTable({
               <TableCell>Event</TableCell>
               <TableCell>Selection</TableCell>
               <TableCell>Scope</TableCell>
-              <TableCell>Decision</TableCell>
-              <TableCell>Research decision</TableCell>
               <TableCell align="right">Market price</TableCell>
               <TableCell align="right">Fair prob.</TableCell>
               <TableCell align="right">Raw edge</TableCell>
@@ -140,7 +106,7 @@ export function ObservationsTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} sx={{ py: 4, textAlign: "center" }}>
+                <TableCell colSpan={8} sx={{ py: 4, textAlign: "center" }}>
                   <Typography color="text.secondary" variant="body2">
                     No observations match these filters.
                   </Typography>
@@ -177,8 +143,6 @@ export function ObservationsTable({
                     />
                   </Stack>
                 </TableCell>
-                <TableCell>{row.decisionLabel}</TableCell>
-                <TableCell>{row.researchDecisionLabel}</TableCell>
                 <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
                   {row.marketPricePercent}
                 </TableCell>

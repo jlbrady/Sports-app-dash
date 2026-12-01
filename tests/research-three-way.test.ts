@@ -29,5 +29,7 @@ describe("soccer three-way labels", () => {
     expect(formatMarketLabel(market("HOME"), "NOT_HOME")).toBe("Match result (90 min)");
     expect(formatMarketLabel(market("HOME"), "HOME")).toBe("Moneyline");
     expect(isThreeWaySelection("HOME")).toBe(false);
+    expect(formatSelectionLabel("HOME", market("HOME"), event)).toBe("Brighton");
+    expect(formatSelectionLabel("AWAY", market("HOME"), event)).toBe("Newcastle United");
   });
 });
