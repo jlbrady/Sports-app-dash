@@ -173,12 +173,27 @@ export function formatEnvironment(value: DataEnvironment | null | undefined) {
  * home-anchored, so with a HOME/AWAY `selection` the line is left to the selection label,
  * which carries the selected side's own signed line (bug hunt H10).
  */
+/** DRAW or NOT_<outcome>: a side that only exists on a soccer three-way result contract. */
+export function isThreeWaySelection(selection?: string | null) {
+  const normalized = (selection ?? "").toUpperCase();
+  return normalized === "DRAW" || normalized.startsWith("NOT_");
+}
+
 export function formatMarketLabel(market: MarketDto | null | undefined, selection?: string | null) {
   if (!market) {
     return "market not provided";
   }
 
-  const base = market.market_type === "MONEY" ? "Moneyline" : market.market_type === "SPREAD" ? "Spread" : "Total";
+  // Soccer result contracts (backend nfr.three_way) settle after 90 minutes plus stoppage time.
+  const threeWay = isThreeWaySelection(selection) || (market.yes_side ?? "").toUpperCase() === "DRAW";
+  const base =
+    market.market_type === "MONEY"
+      ? threeWay
+        ? "Match result (90 min)"
+        : "Moneyline"
+      : market.market_type === "SPREAD"
+        ? "Spread"
+        : "Total";
   const sideLine = spreadSideLine(market, selection) !== null;
   const strike = market.strike && !sideLine ? ` ${market.strike}` : "";
   const periodLabel = formatPeriodLabel(market.period);
@@ -259,6 +274,14 @@ export function formatSelectionLabel(
   if (normalized === "YES" || normalized === "NO") {
     return normalized;
   }
+
+  // Soccer result contracts: NO on one outcome pays on either of the other two.
+  const home = event?.home_participant || "Home";
+  const away = event?.away_participant || "Away";
+  if (normalized === "DRAW") return "Draw";
+  if (normalized === "NOT_HOME") return `${away} or draw`;
+  if (normalized === "NOT_AWAY") return `${home} or draw`;
+  if (normalized === "NOT_DRAW") return "No draw (either team wins)";
 
   const line = spreadSideLine(market, normalized);
   if (line !== null) {
