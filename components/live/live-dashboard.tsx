@@ -1,0 +1,295 @@
+"use client";
+
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
+import {
+  Alert,
+  Box,
+  Chip,
+  LinearProgress,
+  Paper,
+  Skeleton,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography
+} from "@mui/material";
+import type { ReactNode } from "react";
+
+import { Section } from "@/components/research/section";
+import { useLiveStatus } from "@/components/live/use-live-status";
+import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
+import {
+  TOGGLE_META,
+  contractLabel,
+  eventLabel,
+  lossUsedPercent,
+  money,
+  openPercent,
+  orderStatusLabel,
+  orderTone,
+  toggleState,
+  type Tone
+} from "@/lib/live/view";
+
+const TONE_COLOR: Record<Tone, "success" | "error" | "warning" | "default"> = {
+  good: "success",
+  bad: "error",
+  warn: "warning",
+  neutral: "default"
+};
+
+function when(value: string | null | undefined) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function Tile({ label, value, sub, children }: { label: string; value: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <Paper sx={{ minWidth: 0, p: 2 }}>
+      <Typography color="text.secondary" sx={{ fontSize: "0.72rem", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+        {label}
+      </Typography>
+      <Typography sx={{ fontSize: "1.5rem", fontWeight: 700, lineHeight: 1.3 }}>{value}</Typography>
+      {sub ? (
+        <Typography color="text.secondary" variant="caption">
+          {sub}
+        </Typography>
+      ) : null}
+      {children}
+    </Paper>
+  );
+}
+
+function OrdersTable({ rows, empty }: { rows: LiveOrderDto[]; empty: string }) {
+  if (!rows.length) {
+    return (
+      <Typography color="text.secondary" sx={{ px: 2.5, py: 2 }} variant="body2">
+        {empty}
+      </Typography>
+    );
+  }
+  return (
+    <TableContainer>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Sent</TableCell>
+            <TableCell>Market</TableCell>
+            <TableCell>Side</TableCell>
+            <TableCell align="right">Price</TableCell>
+            <TableCell align="right">Filled</TableCell>
+            <TableCell align="right">Cost + fees</TableCell>
+            <TableCell align="right">P&amp;L</TableCell>
+            <TableCell>Status</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.live_order_id}>
+              <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.submitted_at)}</TableCell>
+              <TableCell sx={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>{row.ticker}</TableCell>
+              <TableCell>{contractLabel(row)}</TableCell>
+              <TableCell align="right">{Number(row.contract_price).toFixed(2)}</TableCell>
+              <TableCell align="right">
+                {Number(row.filled_count)}/{Number(row.requested_count)}
+              </TableCell>
+              <TableCell align="right">
+                {Number(row.filled_count) > 0
+                  ? `${money(row.fill_cost)} + ${money(row.fees)}${row.fills_reconciled ? "" : "*"}`
+                  : "—"}
+              </TableCell>
+              <TableCell align="right">{money(row.net_pnl, { signed: true })}</TableCell>
+              <TableCell>
+                <Stack spacing={0.25}>
+                  <Chip color={TONE_COLOR[orderTone(row)]} label={orderStatusLabel(row)} size="small" variant="outlined" />
+                  {row.error ? (
+                    <Typography color="text.secondary" sx={{ maxWidth: 280 }} variant="caption">
+                      {row.error}
+                    </Typography>
+                  ) : null}
+                </Stack>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}
+
+export function LiveDashboard() {
+  const { status, error, loading } = useLiveStatus(10_000);
+
+  if (loading && !status) {
+    return (
+      <Stack spacing={2}>
+        <Skeleton height={110} variant="rounded" />
+        <Skeleton height={120} variant="rounded" />
+        <Skeleton height={260} variant="rounded" />
+      </Stack>
+    );
+  }
+  if (!status) {
+    return <Alert severity="error">Live trading status is unavailable: {error}</Alert>;
+  }
+  return <LiveView error={error} status={status} />;
+}
+
+export function LiveView({ status, error }: { status: LiveStatusDto; error: string | null }) {
+  const state = toggleState(status);
+  const live = state !== "paper";
+  const pnlToday = Number(status.today.realized_pnl);
+
+  return (
+    <Stack spacing={2.5} sx={{ minWidth: 0 }}>
+      {error ? <Alert severity="warning">Showing the last known state: {error}</Alert> : null}
+
+      <Paper
+        sx={{
+          borderLeft: 6,
+          borderLeftColor: live ? "error.main" : "primary.main",
+          p: { xs: 2, md: 2.5 }
+        }}
+      >
+        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ justifyContent: "space-between" }}>
+          <Box>
+            <Typography sx={{ fontWeight: 700 }} variant="h6">
+              {live ? "Real money is ON" : "Real money is OFF — paper trading only"}
+            </Typography>
+            <Typography color="text.secondary" variant="body2">
+              {TOGGLE_META[state].hint}{" "}
+              {status.control.armed
+                ? `Switched on ${when(status.control.armed_at)} by ${status.control.armed_by ?? "unknown"}.`
+                : status.control.reason
+                  ? `Last change: ${status.control.reason}${status.control.changed_at ? ` (${when(status.control.changed_at)})` : ""}.`
+                  : ""}
+            </Typography>
+          </Box>
+          <Typography color="text.secondary" sx={{ whiteSpace: "nowrap" }} variant="caption">
+            Use the Paper / Live switch at the top of the page.
+          </Typography>
+        </Stack>
+        {state === "live_blocked" ? (
+          <Alert severity="error" sx={{ mt: 1.5 }}>
+            Switched on, but no orders can be sent: {status.can_arm_reason}
+          </Alert>
+        ) : null}
+      </Paper>
+
+      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" } }}>
+        <Tile
+          label="Today (UTC)"
+          sub={`${status.today.orders_sent} orders sent · resets ${when(status.today.resets_at)}`}
+          value={
+            <Box component="span" sx={{ color: pnlToday < 0 ? "error.main" : pnlToday > 0 ? "success.main" : undefined }}>
+              {money(status.today.realized_pnl, { signed: true })}
+            </Box>
+          }
+        />
+        <Tile
+          label="Daily loss limit"
+          sub={
+            status.today.loss_limit_reached
+              ? "Reached: no new orders until 00:00 UTC"
+              : `${money(status.today.loss_remaining)} of ${money(status.limits.max_daily_loss)} left`
+          }
+          value={money(status.today.loss_used)}
+        >
+          <LinearProgress
+            color={status.today.loss_limit_reached ? "error" : "warning"}
+            sx={{ borderRadius: 1, height: 6, mt: 1 }}
+            value={lossUsedPercent(status)}
+            variant="determinate"
+          />
+        </Tile>
+        <Tile
+          label="Open positions"
+          sub={`worst case ${money(status.exposure.worst_case_loss)} at risk`}
+          value={`${status.exposure.open_positions} / ${status.exposure.max_open_positions}`}
+        >
+          <LinearProgress sx={{ borderRadius: 1, height: 6, mt: 1 }} value={openPercent(status)} variant="determinate" />
+        </Tile>
+        <Tile
+          label="All-time live P&L"
+          sub={`${status.totals.settled_positions} settled · balance ${money(status.executor.balance ?? null)}`}
+          value={money(status.totals.net_pnl, { signed: true })}
+        />
+      </Box>
+
+      <Section description="Every one must be green for an order to be sent." title="Safety gates">
+        <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" } }}>
+          {status.gates.map((gate) => (
+            <Stack direction="row" key={gate.id} spacing={1} sx={{ alignItems: "flex-start" }}>
+              {gate.ok ? (
+                <CheckCircleRoundedIcon color="success" fontSize="small" />
+              ) : (
+                <ErrorOutlineRoundedIcon color={gate.id === "armed" ? "disabled" : "warning"} fontSize="small" />
+              )}
+              <Box>
+                <Typography sx={{ fontWeight: 600 }} variant="body2">
+                  {gate.label}
+                </Typography>
+                <Typography color="text.secondary" variant="caption">
+                  {gate.id === "armed" && gate.ok ? `since ${when(status.control.armed_at)}` : gate.detail}
+                </Typography>
+              </Box>
+            </Stack>
+          ))}
+        </Box>
+        <Typography color="text.secondary" sx={{ display: "block", mt: 1.5 }} variant="caption">
+          Limits: {money(status.limits.stake_per_order)} per order · {money(status.limits.max_daily_loss)} max loss per
+          day · {status.limits.max_open_positions} open · {status.limits.max_open_per_game} per game. Executor:{" "}
+          {status.executor.online ? `online (${status.executor.status})` : "offline"}
+          {status.executor.last_error ? ` · last error: ${status.executor.last_error}` : ""}
+        </Typography>
+      </Section>
+
+      <Section description="Real positions held now. * = cost not yet confirmed by Kalshi fills." flush title="Open positions">
+        <OrdersTable empty="No open real-money positions." rows={status.positions} />
+      </Section>
+
+      <Section
+        description="Latest 25 signals the executor handled, including the ones it skipped and why."
+        flush
+        title="Recent orders"
+      >
+        <OrdersTable empty="No real-money orders yet." rows={status.recent_orders} />
+      </Section>
+
+      <Section description="Every switch on, switch off and automatic stop." title="Control log">
+        {status.events.length ? (
+          <Stack spacing={0.75}>
+            {status.events.map((event, index) => (
+              <Stack direction="row" key={`${event.at}-${index}`} spacing={1.5} sx={{ alignItems: "baseline" }}>
+                <Typography color="text.secondary" sx={{ minWidth: 120 }} variant="caption">
+                  {when(event.at)}
+                </Typography>
+                <Chip
+                  color={event.action === "arm" ? "error" : event.action === "auto_disarm" ? "warning" : "default"}
+                  label={eventLabel(event.action)}
+                  size="small"
+                />
+                <Typography variant="body2">
+                  {event.actor}
+                  {event.note ? ` — ${event.note}` : ""}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        ) : (
+          <Typography color="text.secondary" variant="body2">
+            Real money has never been switched on.
+          </Typography>
+        )}
+      </Section>
+    </Stack>
+  );
+}

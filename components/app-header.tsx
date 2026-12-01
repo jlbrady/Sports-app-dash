@@ -2,6 +2,7 @@
 
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import MonitorHeartRoundedIcon from "@mui/icons-material/MonitorHeartRounded";
+import PaidRoundedIcon from "@mui/icons-material/PaidRounded";
 import ScienceRoundedIcon from "@mui/icons-material/ScienceRounded";
 import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -9,6 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { TradingModeToggle } from "@/components/live/trading-mode-toggle";
 import { StatusDot } from "@/components/system/status";
 import type { CheckStatus } from "@/lib/system/types";
 
@@ -31,6 +33,12 @@ const navItems: NavItem[] = [
     label: "Research",
     hint: "Opportunities and paper trades",
     icon: <ScienceRoundedIcon fontSize="small" />
+  },
+  {
+    href: "/live",
+    label: "Live",
+    hint: "Real-money trading: switch, limits, positions",
+    icon: <PaidRoundedIcon fontSize="small" />
   },
   {
     href: "/system",
@@ -136,7 +144,7 @@ export function AppHeader() {
         sx={{
           boxSizing: "border-box",
           marginInline: "auto",
-          maxWidth: pathname.startsWith("/research") || pathname.startsWith("/system") ? 1440 : 1600,
+          maxWidth: ["/research", "/system", "/live"].some((prefix) => pathname.startsWith(prefix)) ? 1440 : 1600,
           px: { xs: 2, md: 3 },
           py: 1.25,
           width: "100%"
@@ -205,6 +213,7 @@ export function AppHeader() {
             return (
               <Box
                 aria-current={active ? "page" : undefined}
+                aria-label={item.label}
                 component={Link}
                 href={item.href}
                 key={item.href}
@@ -231,7 +240,10 @@ export function AppHeader() {
                 }}
               >
                 {item.icon}
-                <Typography sx={{ fontSize: "0.86rem", fontWeight: 600 }} variant="inherit">
+                <Typography
+                  sx={{ display: { xs: "none", sm: "inline" }, fontSize: "0.86rem", fontWeight: 600 }}
+                  variant="inherit"
+                >
                   {item.label}
                 </Typography>
                 {item.href === "/system" && systemStatus ? (
@@ -246,6 +258,7 @@ export function AppHeader() {
               </Box>
             );
           })}
+          <TradingModeToggle />
         </Box>
       </Stack>
       </Box>
