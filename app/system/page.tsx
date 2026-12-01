@@ -80,8 +80,8 @@ export default async function SystemPage() {
       )}
 
       <Section
-        description="The runner's heartbeat, per-window budget and the last cycle's league coverage, from /api/v1/monitoring."
-        title="Runner details and league coverage"
+        description="Events, observations and paper entries per league in the runner's last cycle, with why sides were rejected."
+        title="League coverage (last cycle)"
       >
         {monitoring.data ? (
           <MonitoringPanel view={toMonitoringView(monitoring.data)} />

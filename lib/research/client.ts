@@ -149,6 +149,15 @@ export interface ResearchClient {
   getMakerOrders(params?: { environment?: string; limit?: number }): Promise<MakerOrderReportDto>;
 }
 
+/**
+ * Server-only header proving the request comes from this website, sent when RESEARCH_API_TOKEN
+ * is set (the backend enforces it when API_ACCESS_TOKEN is set; docs/SAFETY.md in the backend).
+ */
+export function researchAuthHeaders(): Record<string, string> {
+  const token = process.env.RESEARCH_API_TOKEN?.trim();
+  return token ? { "x-research-token": token } : {};
+}
+
 export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOUT_MS): ResearchClient {
   const normalizedBase = baseUrl.replace(/\/$/, "");
   let oldestResponseMs: number | null = null;
@@ -180,7 +189,7 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     try {
       const url = `${normalizedBase}${path}${buildQuery(query)}`;
       const response = await fetch(url, {
-        headers: { accept: "application/json" },
+        headers: { accept: "application/json", ...researchAuthHeaders() },
         next: { revalidate: RESEARCH_REVALIDATE_SECONDS },
         signal: controller.signal
       });
@@ -198,7 +207,7 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
         try {
           const direct = await fetch(url, {
             cache: "no-store",
-            headers: { accept: "application/json" },
+            headers: { accept: "application/json", ...researchAuthHeaders() },
             signal: controller.signal
           });
           if (!direct.ok) {

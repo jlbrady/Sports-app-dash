@@ -127,4 +127,12 @@ export interface ApiProbe {
 }
 
 /** Group order on the page: follows the data from the machine to the browser. */
-export const GROUP_ORDER = ["Server", "Storage", "Data pipeline", "Request budget", "API", "Website"] as const;
+export const GROUP_ORDER = [
+  "Trading safety",
+  "Server",
+  "Storage",
+  "Data pipeline",
+  "Request budget",
+  "API",
+  "Website"
+] as const;

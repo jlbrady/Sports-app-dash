@@ -4,16 +4,13 @@ import AutoGraphRoundedIcon from "@mui/icons-material/AutoGraphRounded";
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
 import TravelExploreRoundedIcon from "@mui/icons-material/TravelExploreRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import {
   Alert,
   Box,
   Button,
-  Chip,
   CircularProgress,
-  Divider,
   Paper,
   Stack,
   ToggleButton,
@@ -105,7 +102,6 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
 
   const liveTeams = data.teams.filter((team) => team.state === "live");
   const upcomingTeams = data.teams.filter((team) => team.state === "upcoming");
-  const staleTeams = data.teams.filter((team) => team.sourceStatus === "stale");
   const attentionTeams = data.teams.filter(
     (team) => team.sourceStatus === "stale" || team.state === "source-error"
   );
@@ -163,28 +159,11 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             sx={{ position: "relative" }}
           >
             <Box sx={{ maxWidth: 820 }}>
-              <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1, mb: 1.5 }}>
-                <Chip
-                  color="primary"
-                  icon={<DashboardRoundedIcon />}
-                  label="Grafana-style control room"
-                />
-                <Chip
-                  icon={<SensorsRoundedIcon />}
-                  label="Refresh cadence: 60 seconds"
-                  variant="outlined"
-                />
-              </Stack>
-
-              <Typography color="text.secondary" variant="overline">
-                Sports observability
+              <Typography sx={{ fontSize: { xs: "2rem", md: "2.6rem" } }} variant="h1">
+                NY + Michigan sports board
               </Typography>
-              <Typography sx={{ fontSize: { xs: "2.35rem", md: "3.8rem" }, mt: 1 }} variant="h1">
-                NY + Michigan sports control room.
-              </Typography>
-              <Typography color="text.secondary" sx={{ lineHeight: 1.8, maxWidth: 720, mt: 2 }} variant="body1">
-                Material UI panels keep live scores, watch information, and feed health readable at a glance,
-                while official league sources stay ahead of fallback data wherever possible.
+              <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
+                Live scores, next games and where to watch. Refreshes every 60 seconds.
               </Typography>
             </Box>
 
@@ -228,7 +207,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                     ? "Refreshing every feed now. The board below stays readable while this runs."
                     : refreshError
                       ? "The last refresh did not complete — the snapshot above is the newest one we have."
-                      : "Manual refresh bypasses the in-memory cache and asks every upstream source for a fresh read."}
+                      : "Force refresh reads every source again, past the cache."}
                 </Typography>
               </Paper>
             </Stack>
@@ -265,9 +244,13 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
               value={String(data.teams.length)}
             />
             <SummaryPanel
-              detail={attentionTeams.length > 0 ? "Cached or degraded sources need attention." : "Every source is reporting cleanly."}
+              detail={
+                attentionTeams.length > 0
+                  ? "Some cards show cached data or a source error."
+                  : "Every card shows a fresh read."
+              }
               icon={attentionTeams.length > 0 ? <WarningAmberRoundedIcon /> : <AutoGraphRoundedIcon />}
-              label="Feed health"
+              label="Fresh team data"
               value={`${data.teams.length - attentionTeams.length}/${data.teams.length}`}
             />
           </Box>
@@ -284,10 +267,7 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
                 Board controls
               </Typography>
               <Typography component="h2" id="board-controls-heading" sx={{ mt: 0.4 }} variant="h6">
-                Filter by league without losing priority order
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 620 }} variant="body2">
-                Live cards stay at the top, upcoming windows stay next, and stale feeds remain visibly flagged like a dashboard alert queue.
+                Filter by league
               </Typography>
             </Box>
 
@@ -409,93 +389,8 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
           </Box>
 
           <Stack spacing={2.5}>
-            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
-              <Typography color="text.secondary" variant="overline">
-                Attention queue
-              </Typography>
-              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
-                Feed health watchlist
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
-                Cached feeds and source issues stay visible here so you can spot data drift quickly.
-              </Typography>
-
-              <Stack divider={<Divider />} spacing={0} sx={{ mt: 1.75 }}>
-                {attentionTeams.length > 0 ? (
-                  attentionTeams.map((team) => (
-                    <Stack key={team.teamKey} direction="row" justifyContent="space-between" spacing={1.5} sx={{ py: 1.25 }}>
-                      <Box>
-                        <Typography variant="subtitle2">
-                          {trackedTeamMap.get(team.teamKey)?.shortName ?? team.displayName}
-                        </Typography>
-                        <Typography color="text.secondary" variant="body2">
-                          {team.state === "source-error"
-                            ? "Source error visible on card."
-                            : "Serving cached data while upstream refresh catches up."}
-                        </Typography>
-                      </Box>
-                      <Chip
-                        label={team.state === "source-error" ? "Alert" : "Cached"}
-                        size="small"
-                        sx={{
-                          alignSelf: "flex-start",
-                          backgroundColor: alpha(team.state === "source-error" ? "#b3363a" : "#a86512", 0.16),
-                          borderColor: alpha(team.state === "source-error" ? "#b3363a" : "#a86512", 0.3)
-                        }}
-                        variant="outlined"
-                      />
-                    </Stack>
-                  ))
-                ) : (
-                  <Typography color="text.secondary" sx={{ py: 1.5 }} variant="body2">
-                    All tracked feeds are fresh right now.
-                  </Typography>
-                )}
-              </Stack>
-            </Paper>
-
-            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
-              <Typography color="text.secondary" variant="overline">
-                Source ladder
-              </Typography>
-              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
-                Data priority rules
-              </Typography>
-
-              <Stack spacing={1.4} sx={{ mt: 1.75 }}>
-                <SourceRule
-                  description="MLB Stats API, the NHL API and NBA endpoints own primary score and schedule responsibilities, with the ESPN public API filling gaps."
-                  label="Official league feeds"
-                />
-                <SourceRule
-                  description="MGoBlue schedule pages supply Michigan football, basketball and hockey kickoff times, venue and TV assignments."
-                  label="School and team pages"
-                />
-                <SourceRule
-                  description="The ESPN public API supplies fallback fixtures plus season context — record, standing, AP ranking and recent results — for every tracked team."
-                  label="Fallback coverage"
-                />
-              </Stack>
-            </Paper>
-
             <SourceHealthPanel health={data.sourceHealth ?? []} />
 
-            <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
-              <Typography color="text.secondary" variant="overline">
-                Operator notes
-              </Typography>
-              <Typography component="h2" sx={{ mt: 0.4 }} variant="h6">
-                How to read the board
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1, lineHeight: 1.8 }} variant="body2">
-                Treat the top summary row like Grafana stat panels, the attention queue like alerting, and the cards as per-team drill-down panels. Fresh-feed chips mean the source mix is healthy; cached-feed chips mean the last known good snapshot is still being shown while a provider catches up.
-              </Typography>
-              <Typography color="text.secondary" sx={{ lineHeight: 1.8, mt: 1.2 }} variant="body2">
-                {staleTeams.length > 0
-                  ? `${staleTeams.length} team${staleTeams.length === 1 ? "" : "s"} currently rely on cached data.`
-                  : "No teams are currently relying on cached provider data."}
-              </Typography>
-            </Paper>
           </Stack>
         </Box>
       </Box>
@@ -534,30 +429,6 @@ function SummaryPanel({
       </Typography>
       <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
         {detail}
-      </Typography>
-    </Paper>
-  );
-}
-
-function SourceRule({
-  description,
-  label
-}: {
-  description: string;
-  label: string;
-}) {
-  return (
-    <Paper
-      sx={{
-        backgroundColor: alpha("#3a4a60", 0.04),
-        borderRadius: "8px",
-        p: 1.6
-      }}
-      variant="outlined"
-    >
-      <Typography variant="subtitle2">{label}</Typography>
-      <Typography color="text.secondary" sx={{ mt: 0.6, lineHeight: 1.7 }} variant="body2">
-        {description}
       </Typography>
     </Paper>
   );

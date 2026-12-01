@@ -147,7 +147,7 @@ export function StoragePanel({ system }: { system: SystemHealthDto }) {
       description={
         forecast.bytes_per_day !== null && forecast.bytes_per_day !== undefined
           ? `Net growth ${formatBytes(forecast.bytes_per_day)}/day (database ${formatBytes(forecast.database_bytes_per_day)}/day) over the last ${forecast.window_hours} h.`
-          : "Growth rate appears after an hour of history."
+          : "Growth rate appears after 12 hours of history (deploy backups make shorter windows misleading)."
       }
       title="Disk usage"
     >

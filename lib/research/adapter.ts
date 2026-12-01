@@ -289,6 +289,10 @@ export function formatSelectionLabel(
     return `${team || selection} ${formatSignedLine(line)}`;
   }
 
+  if (market?.market_type === "MONEY" && (normalized === "HOME" || normalized === "AWAY")) {
+    return (normalized === "HOME" ? event?.home_participant : event?.away_participant) || selection;
+  }
+
   if (market?.market_type === "TOTAL" && market.strike) {
     return `${selection.toUpperCase() === "OVER" ? "Over" : "Under"} ${market.strike}`;
   }

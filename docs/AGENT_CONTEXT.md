@@ -144,16 +144,10 @@ Sports-app-dash/
   scripts/verify-integration.sh Seeds the sibling Python repo's synthetic store, serves it, builds
                                 and starts this app against it, and asserts the labelled rows
   theme.ts, next.config.ts, postcss.config.mjs, tsconfig.json, vitest.config.ts
-
-  # Legacy, unreferenced static prototype (NOT part of the Next app):
-  index.html, app.js, data.js, styles.css, serve.ps1
 ```
 
-### The legacy prototype is dead code — do not edit it
-
-`index.html`, `app.js`, `data.js`, `styles.css` and `serve.ps1` are the original zero-dependency
-static dashboard. Nothing in the Next app imports or serves them. Team configuration lives in
-`config/tracked-teams.ts`, **not** `data.js`.
+The original static prototype (`index.html`, `app.js`, `data.js`, `styles.css`, `serve.ps1`) was
+deleted in the 2026-12-01 final review. Team configuration lives in `config/tracked-teams.ts`.
 
 ---
 

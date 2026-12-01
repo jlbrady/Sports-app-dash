@@ -1,5 +1,6 @@
 import {
   createResearchClient,
+  researchAuthHeaders,
   type ResearchClient
 } from "@/lib/research/client";
 import type {
@@ -258,7 +259,7 @@ export async function probeResearchApi(timeoutMs = 8_000): Promise<ApiProbe> {
   try {
     const response = await fetch(`${researchBaseUrl().replace(/\/$/, "")}/api/v1/health`, {
       cache: "no-store",
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", ...researchAuthHeaders() },
       signal: controller.signal
     });
     const latencyMs = Date.now() - started;

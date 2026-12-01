@@ -29,8 +29,15 @@ const statusCopy: Record<SourceHealthStatus, { label: string; tone: string; icon
  * Honest per-provider health: separates "provider is broken" from "nothing scheduled right now"
  * using the parsed record count each adapter reports.
  */
+/** A feed that parsed nothing and reported no error simply has no games listed (off-season). */
+export function isIdleSource(source: SourceHealth) {
+  return source.status === "degraded" && !source.error && !source.stale && source.parsedCount === 0;
+}
+
+const idleCopy = { label: "No games listed", tone: "#5f6b7a", icon: <CheckCircleRoundedIcon fontSize="inherit" /> };
+
 export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
-  const degraded = health.filter((source) => source.status !== "ok").length;
+  const degraded = health.filter((source) => source.status !== "ok" && !isIdleSource(source)).length;
 
   return (
     <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
@@ -40,7 +47,7 @@ export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
       <Typography sx={{ mt: 0.4 }} variant="h6">
         {degraded === 0
           ? "Every upstream source is reporting"
-          : `${degraded} source${degraded === 1 ? "" : "s"} need attention`}
+          : `${degraded} source${degraded === 1 ? " needs" : "s need"} attention`}
       </Typography>
       <Typography color="text.secondary" sx={{ mt: 0.75 }} variant="body2">
         Parsed records are counted before the seven-day watch window, so a provider that simply has
@@ -49,7 +56,7 @@ export function SourceHealthPanel({ health }: { health: SourceHealth[] }) {
 
       <Stack divider={<Divider />} spacing={0} sx={{ mt: 1.5 }}>
         {health.map((source) => {
-          const copy = statusCopy[source.status];
+          const copy = isIdleSource(source) ? idleCopy : statusCopy[source.status];
 
           return (
             <Stack

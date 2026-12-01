@@ -4,8 +4,7 @@ Before substantial changes, read [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md
 architecture, routes, data flow, state, styling conventions, deployment model, and known risks.
 
 - The Next.js app lives in `Sports-app-dash/`; run all commands from there.
-- `index.html`, `app.js`, `data.js`, `styles.css`, and `serve.ps1` are an unused legacy prototype.
-  Do not edit them, and do not trust `README.md` over `docs/AGENT_CONTEXT.md`.
+- Do not trust `README.md` over `docs/AGENT_CONTEXT.md`.
 - Follow existing patterns: server-side data access under `lib/`, route handlers under
   `app/api/`, client components in `components/`, MUI theme + `sx` styling, shared types in
   `lib/*/types.ts`. Do not add a second styling, state, or data-fetching system.

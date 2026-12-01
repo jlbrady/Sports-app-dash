@@ -133,7 +133,8 @@ export function LiveStatus({
           sx={{ color: "text.secondary", fontSize: "0.8125rem", m: 0, pl: 2.5, "& li": { mb: 0.5 } }}
         >
           {freshness.details.map((detail) => (
-            <li key={detail.label}>
+            // Ages tick every second: the server and the first client render can differ by one.
+            <li key={detail.label} suppressHydrationWarning>
               <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
                 {capitalize(detail.label)}
               </Box>
