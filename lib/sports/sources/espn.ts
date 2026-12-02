@@ -105,7 +105,8 @@ export async function fetchEspnSnapshot(now = new Date()): Promise<SourceSnapsho
     new Set(espnTeams.map((team) => team.espnSportPath).filter((path): path is string => Boolean(path)))
   );
   const [rankings, scoreboards] = await Promise.all([
-    fetchEspnRankings(sportPaths),
+    // Polls exist only for college sports; pro leagues 404 on /rankings.
+    fetchEspnRankings(sportPaths.filter((path) => path.includes("college"))),
     fetchEspnScoreboards(sportPaths)
   ]);
 

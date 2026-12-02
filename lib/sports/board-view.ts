@@ -31,6 +31,7 @@ export const LEAGUE_LABELS: Record<DashboardLeague, string> = {
   MLB: "MLB",
   NBA: "NBA",
   NHL: "NHL",
+  NFL: "NFL",
   NCAAF: "NCAA Football",
   NCAAMB: "NCAA Basketball",
   NCAAH: "NCAA Hockey"

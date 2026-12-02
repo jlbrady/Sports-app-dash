@@ -33,6 +33,35 @@ export interface TrackedTeam {
   };
 }
 
+function nflTeam(
+  teamKey: "jets" | "giants" | "patriots",
+  displayName: string,
+  shortName: string,
+  order: number,
+  espnTeamId: number,
+  abbreviation: string,
+  primaryColor: string,
+  accentColor: string,
+  aliases: string[]
+): TrackedTeam {
+  // NFL games air on CBS/FOX/NBC/ESPN/Prime/Netflix (no regional network), all listed by ESPN.
+  return {
+    teamKey,
+    displayName,
+    shortName,
+    league: "NFL",
+    order,
+    espnTeamId,
+    leagueAbbreviation: abbreviation.toUpperCase(),
+    logoUrl: `https://a.espncdn.com/i/teamlogos/nfl/500/${abbreviation}.png`,
+    primaryColor,
+    accentColor,
+    aliases,
+    espnSportPath: "football/nfl",
+    defaultSources: { score: "espn", schedule: "espn", broadcast: "espn" }
+  };
+}
+
 export const trackedTeams = [
   {
     teamKey: "yankees",
@@ -212,7 +241,22 @@ export const trackedTeams = [
       schedule: "nhl",
       broadcast: "nhl"
     }
-  }
+  },
+  nflTeam("jets", "New York Jets", "Jets", 9, 20, "nyj", "#125740", "#ffffff", [
+    "new york jets",
+    "jets",
+    "ny jets"
+  ]),
+  nflTeam("giants", "New York Giants", "Giants", 10, 19, "nyg", "#0b2265", "#a71930", [
+    "new york giants",
+    "giants",
+    "ny giants"
+  ]),
+  nflTeam("patriots", "New England Patriots", "Patriots", 11, 17, "ne", "#002244", "#c60c30", [
+    "new england patriots",
+    "patriots",
+    "pats"
+  ])
 ] satisfies TrackedTeam[];
 
 export const trackedTeamMap = new Map(trackedTeams.map((team) => [team.teamKey, team]));
