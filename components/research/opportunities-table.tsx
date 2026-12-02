@@ -20,6 +20,7 @@ import {
   TextField,
   Typography
 } from "@mui/material";
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { alpha } from "@mui/material/styles";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
@@ -242,10 +243,42 @@ export function OpportunitiesTable({
                   Event
                 </TableSortLabel>
               </TableCell>
-              <TableCell>Market</TableCell>
-              <TableCell>Selection</TableCell>
-              <TableCell align="right">Ask</TableCell>
-              <TableCell align="right">Fair</TableCell>
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === "market"}
+                  direction={sortKey === "market" ? sortDirection : "asc"}
+                  onClick={() => handleSort("market")}
+                >
+                  Market
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === "selection"}
+                  direction={sortKey === "selection" ? sortDirection : "asc"}
+                  onClick={() => handleSort("selection")}
+                >
+                  Selection
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === "ask"}
+                  direction={sortKey === "ask" ? sortDirection : "asc"}
+                  onClick={() => handleSort("ask")}
+                >
+                  Ask
+                </TableSortLabel>
+              </TableCell>
+              <TableCell align="right">
+                <TableSortLabel
+                  active={sortKey === "fair"}
+                  direction={sortKey === "fair" ? sortDirection : "asc"}
+                  onClick={() => handleSort("fair")}
+                >
+                  Fair
+                </TableSortLabel>
+              </TableCell>
               <TableCell align="right">
                 <TableSortLabel
                   active={sortKey === "edge"}
@@ -273,7 +306,15 @@ export function OpportunitiesTable({
                   Last quote
                 </TableSortLabel>
               </TableCell>
-              <TableCell>Status</TableCell>
+              <TableCell>
+                <TableSortLabel
+                  active={sortKey === "status"}
+                  direction={sortKey === "status" ? sortDirection : "asc"}
+                  onClick={() => handleSort("status")}
+                >
+                  Status
+                </TableSortLabel>
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -403,6 +444,16 @@ export function OpportunitiesTable({
 }
 function ObservationTimeline({ row }: { row: OpportunityView }) {
   const [observations, setObservations] = useState(row.observations);
+  const { rows: sortedObservations, sort, onSort } = useTableSort(observations, {
+    observed: (o) => Date.parse(o.observedAtIso),
+    source: (o) => o.source,
+    price: (o) => o.marketPricePercent,
+    fair: (o) => o.fairProbabilityPercent,
+    edge: (o) => o.edgePoints,
+    return: (o) => o.expectedReturnPercent,
+    age: (o) => o.quoteAge
+  });
+  const head = { sort, onSort };
   const [loading, setLoading] = useState(row.observations.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<ResearchDataSource | null>(null);
@@ -505,17 +556,17 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
           <Table size="small" sx={{ mt: 1 }}>
             <TableHead>
               <TableRow>
-                <TableCell>Observed</TableCell>
-                <TableCell>Source</TableCell>
-                <TableCell align="right">Market price</TableCell>
-                <TableCell align="right">Fair prob.</TableCell>
-                <TableCell align="right">Edge</TableCell>
-                <TableCell align="right">Expected return</TableCell>
-                <TableCell>Quote age</TableCell>
+                <SortableHeader id="observed" {...head}>Observed</SortableHeader>
+                <SortableHeader id="source" {...head}>Source</SortableHeader>
+                <SortableHeader align="right" id="price" {...head}>Market price</SortableHeader>
+                <SortableHeader align="right" id="fair" {...head}>Fair prob.</SortableHeader>
+                <SortableHeader align="right" id="edge" {...head}>Edge</SortableHeader>
+                <SortableHeader align="right" id="return" {...head}>Expected return</SortableHeader>
+                <SortableHeader id="age" {...head}>Quote age</SortableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
-              {observations.map((observation) => (
+              {sortedObservations.map((observation) => (
                 <TableRow key={observation.id}>
                   <TableCell>{observation.observedAtEt}</TableCell>
                   <TableCell>{observation.source}</TableCell>

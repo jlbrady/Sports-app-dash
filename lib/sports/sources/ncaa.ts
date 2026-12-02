@@ -49,17 +49,22 @@ export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapsho
   };
 }
 
-function extractNcaaJsonEndpoint(html: string) {
-  const match = html.match(/"json":\["(https:\\\/\\\/sdataprod\.ncaa\.com[^"]+)"\]/);
-
-  if (!match?.[1]) {
+/**
+ * The scoreboard page embeds its data URLs as a JSON array (one URL until late 2026, three
+ * since: conferences, the month's schedule and the day's contests). Take the contests one,
+ * or the only URL on an older page.
+ */
+export function extractNcaaJsonEndpoint(html: string) {
+  const array = html.match(/"json":\[([^\]]*)\]/)?.[1];
+  if (!array) {
     return null;
   }
+  const urls = [...array.matchAll(/"(https:\\\/\\\/sdataprod\.ncaa\.com[^"]+)"/g)].map((match) =>
+    match[1].replaceAll("\\/", "/").replaceAll("\\u0026", "&").replaceAll('\\"', '"')
+  );
 
-  return match[1]
-    .replaceAll("\\/", "/")
-    .replaceAll("\\u0026", "&")
-    .replaceAll('\\"', '"');
+  // The day's contests; else the array's last URL (contests come last in every version seen).
+  return urls.find((url) => url.includes("GetContests")) ?? urls.at(-1) ?? null;
 }
 
 function collectContestObjects(value: JsonLike): Array<Record<string, JsonLike>> {

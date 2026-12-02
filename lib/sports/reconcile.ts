@@ -100,7 +100,10 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
   const scoreCandidate = pickScoreCandidate(candidates, baseCandidate);
   const scheduleCandidate = pickScheduleCandidate(candidates, baseCandidate);
   const broadcastChoice = pickBroadcasts(candidates, baseCandidate, teamKey);
-  const seasonContext = pickSeasonContext(candidates, baseCandidate);
+  const seasonContext =
+    pickSeasonContext(candidates, baseCandidate) ??
+    snapshots.map((snapshot) => snapshot.contexts?.[teamKey]).find(Boolean) ??
+    null;
   const stale = isTeamStale(teamKey, snapshots, scoreCandidate, scheduleCandidate, broadcastChoice.source);
 
   if (!baseCandidate) {
@@ -133,7 +136,12 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
     homeAway: baseCandidate.homeAway,
     startTime: scheduleCandidate?.startTime ?? baseCandidate.startTime,
     score: state === "live" ? scoreCandidate?.score ?? baseCandidate.score : baseCandidate.score,
-    broadcasts: broadcastChoice.broadcasts,
+    broadcasts:
+      broadcastChoice.source === "manual"
+        ? broadcastChoice.broadcasts // an owner's override is authoritative
+        : withUsualChannel(broadcastChoice.broadcasts, team.regionalNetwork, baseCandidate.homeAway),
+    gameUrl: candidates.find((c) => c.gameUrl && matchesEvent(c, baseCandidate))?.gameUrl ?? null,
+    statusText: state === "live" ? scoreCandidate?.statusText ?? baseCandidate.statusText ?? null : null,
     seasonContext,
     sources: {
       score: scoreCandidate?.scoreSource ?? team.defaultSources.score,
@@ -227,8 +235,15 @@ function pickBroadcasts(
     };
   }
 
+  // Only what the tracked team's fans can watch: national feeds and the team's own side's
+  // local feed (ESPN lists e.g. only the home team's channels for some games).
+  const side = baseCandidate?.homeAway;
+  const relevant = (item: SourceCandidate) =>
+    item.broadcasts.filter(
+      (b) => b.market === "national" || side === "neutral" || !side || b.market === side
+    );
   const candidate = candidates
-    .filter((item) => item.broadcastSource && item.broadcasts.length > 0)
+    .filter((item) => item.broadcastSource && relevant(item).length > 0)
     .filter((item) => matchesEvent(item, baseCandidate))
     .sort((left, right) => {
       const leftPriority = left.broadcastSource ? BROADCAST_PRIORITY[left.broadcastSource] : 10;
@@ -238,9 +253,30 @@ function pickBroadcasts(
     })[0];
 
   return {
-    broadcasts: uniqueBroadcasts(candidate?.broadcasts ?? []),
+    broadcasts: uniqueBroadcasts(candidate ? relevant(candidate) : []),
     source: candidate?.broadcastSource
   };
+}
+
+/**
+ * A pro team's regional network carries its games unless a national network has them: when no
+ * source lists a national TV feed or the team's own side's feed, show the regional network,
+ * marked as inferred ("usual channel"), rather than nothing.
+ */
+export function withUsualChannel(
+  broadcasts: BroadcastInfo[],
+  regionalNetwork: string | undefined,
+  side: SourceCandidate["homeAway"]
+): BroadcastInfo[] {
+  if (!regionalNetwork || (side !== "home" && side !== "away")) {
+    return broadcasts;
+  }
+  // Any national feed (TV or a streaming exclusive such as Prime Video or Apple TV) or the
+  // team's own feed means the regional network is not a safe guess.
+  const covered = broadcasts.some((b) => b.market === side || b.market === "national");
+  return covered
+    ? broadcasts
+    : [...broadcasts, { name: regionalNetwork, kind: "tv", market: side, inferred: true }];
 }
 
 function findOverride(teamKey: TeamKey, baseCandidate: SourceCandidate | undefined) {

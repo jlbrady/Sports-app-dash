@@ -21,6 +21,11 @@ export interface TrackedTeam {
   aliases: string[];
   scheduleUrl?: string;
   espnSportPath?: string;
+  /**
+   * The team's regional network, which carries its games unless a national network has them
+   * exclusively. Shown as the "usual channel" when no source lists the team's own feed.
+   */
+  regionalNetwork?: string;
   defaultSources: {
     score: ScoreSource;
     schedule: ScheduleSource;
@@ -31,6 +36,7 @@ export interface TrackedTeam {
 export const trackedTeams = [
   {
     teamKey: "yankees",
+    regionalNetwork: "YES",
     displayName: "New York Yankees",
     shortName: "Yankees",
     league: "MLB",
@@ -107,6 +113,7 @@ export const trackedTeams = [
   },
   {
     teamKey: "knicks",
+    regionalNetwork: "MSG",
     displayName: "New York Knicks",
     shortName: "Knicks",
     league: "NBA",
@@ -127,6 +134,7 @@ export const trackedTeams = [
   },
   {
     teamKey: "rangers",
+    regionalNetwork: "MSG",
     displayName: "New York Rangers",
     shortName: "Rangers",
     league: "NHL",
@@ -146,6 +154,7 @@ export const trackedTeams = [
   },
   {
     teamKey: "red-sox",
+    regionalNetwork: "NESN",
     displayName: "Boston Red Sox",
     shortName: "Red Sox",
     league: "MLB",
@@ -165,6 +174,7 @@ export const trackedTeams = [
   },
   {
     teamKey: "celtics",
+    regionalNetwork: "NBC Sports Boston",
     displayName: "Boston Celtics",
     shortName: "Celtics",
     league: "NBA",
@@ -185,6 +195,7 @@ export const trackedTeams = [
   },
   {
     teamKey: "bruins",
+    regionalNetwork: "NESN",
     displayName: "Boston Bruins",
     shortName: "Bruins",
     league: "NHL",

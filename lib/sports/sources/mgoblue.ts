@@ -18,13 +18,16 @@ const TOURNAMENT_LABELS = new Set([
   "Text Only"
 ]);
 
+const MGOBLUE_TIMEOUT_MS = 12_000;
+
 export async function fetchMgoBlueSnapshot(now = new Date()): Promise<SourceSnapshot> {
   const collegeTeams = trackedTeams.filter((team) => team.scheduleUrl && team.league.startsWith("NCAA"));
   let parsedCount = 0;
 
   const entries = await Promise.all(
     collegeTeams.map(async (team) => {
-      const html = await fetchText(team.scheduleUrl!);
+      // mgoblue.com is slow at times (5 s timeouts left Michigan cards on a cached feed).
+      const html = await fetchText(team.scheduleUrl!, MGOBLUE_TIMEOUT_MS);
       const parsedGames = parseMgoBlueGames(html, now);
       const domCandidates = extractMgoBlueDomCandidates(html, team.teamKey, now);
       const candidates =

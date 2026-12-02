@@ -1,5 +1,8 @@
+"use client";
+
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { EmptyState, Section } from "@/components/research/section";
 import type { LeaguePerformanceView } from "@/lib/research/types";
 
@@ -16,6 +19,16 @@ export function PerformanceBreakdown({
   groupHeader?: string;
   description?: string;
 }) {
+  const { rows: sorted, sort, onSort } = useTableSort(rows, {
+    group: (r) => r.league,
+    trades: (r) => r.totalTrades,
+    open: (r) => r.openTrades,
+    record: (r) => r.wins - r.losses,
+    stake: (r) => (r.closedTrades ? r.totalStakeLabel : null),
+    pnl: (r) => (r.closedTrades ? r.realizedNetPnlValue : null),
+    return: (r) => (r.closedTrades ? r.returnPercentLabel : null)
+  });
+  const head = { sort, onSort };
   return (
     <Section description={description} flush title={title}>
       {rows.length === 0 ? (
@@ -25,17 +38,17 @@ export function PerformanceBreakdown({
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>{groupHeader}</TableCell>
-                <TableCell sx={NUM}>Trades</TableCell>
-                <TableCell sx={NUM}>Open</TableCell>
-                <TableCell sx={NUM}>W–L–P–V</TableCell>
-                <TableCell sx={NUM}>Settled stake</TableCell>
-                <TableCell sx={NUM}>Realized P&amp;L</TableCell>
-                <TableCell sx={NUM}>Return</TableCell>
+                <SortableHeader id="group" {...head}>{groupHeader}</SortableHeader>
+                <SortableHeader id="trades" sx={NUM} {...head}>Trades</SortableHeader>
+                <SortableHeader id="open" sx={NUM} {...head}>Open</SortableHeader>
+                <SortableHeader id="record" sx={NUM} {...head}>W–L–P–V</SortableHeader>
+                <SortableHeader id="stake" sx={NUM} {...head}>Settled stake</SortableHeader>
+                <SortableHeader id="pnl" sx={NUM} {...head}>Realized P&amp;L</SortableHeader>
+                <SortableHeader id="return" sx={NUM} {...head}>Return</SortableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row) => (
+              {sorted.map((row) => (
                 <TableRow key={`${row.sport}:${row.league}`}>
                   <TableCell>
                     <Typography sx={{ fontWeight: 600 }} variant="body2">

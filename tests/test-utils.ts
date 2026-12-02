@@ -15,7 +15,8 @@ export function makeCandidate(
     scoreSource: overrides.scoreSource,
     scheduleSource: overrides.scheduleSource,
     broadcastSource: overrides.broadcastSource,
-    statusText: overrides.statusText
+    statusText: overrides.statusText,
+    gameUrl: overrides.gameUrl
   };
 }
 

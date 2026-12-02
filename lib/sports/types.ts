@@ -23,6 +23,8 @@ export interface BroadcastInfo {
   name: string;
   kind: BroadcastKind;
   market: BroadcastMarket;
+  /** Not listed by any source: the team's regional network, its usual channel. */
+  inferred?: boolean;
 }
 
 export interface ScoreInfo {
@@ -74,12 +76,16 @@ export interface SourceCandidate {
   scheduleSource?: ScheduleSource;
   broadcastSource?: BroadcastSource;
   statusText?: string | null;
+  /** The game's public page (ESPN gamecast/box score), when a source knows it. */
+  gameUrl?: string | null;
 }
 
 export interface SourceSnapshot {
   source: string;
   stale: boolean;
   candidates: Partial<Record<TeamKey, SourceCandidate | null>>;
+  /** Season context (record, standing, recent results) even when no game is in the window. */
+  contexts?: Partial<Record<TeamKey, TeamSeasonContext>>;
   error?: string;
   /**
    * Number of upstream records the adapter successfully parsed, independent of the
@@ -110,6 +116,10 @@ export interface DashboardTeam {
   startTime: string | null;
   score: ScoreInfo | null;
   broadcasts: BroadcastInfo[];
+  /** Public game page (ESPN gamecast/box score) for the card's game, if known. */
+  gameUrl?: string | null;
+  /** Live clock/period text from the score source ("Q3 4:12", "2nd 10:05"), if any. */
+  statusText?: string | null;
   seasonContext?: TeamSeasonContext | null;
   sources: {
     score: ScoreSource;

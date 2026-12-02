@@ -1,5 +1,8 @@
+"use client";
+
 import { Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeClosingLineRowView } from "@/lib/research/types";
 import { SourceNotice } from "@/components/research/source-notice";
@@ -27,6 +30,16 @@ export function TradeClosingLinePanel({
   methodologyVersion: string;
   freshness?: SourceStatus;
 }) {
+  const { rows: sorted, sort, onSort } = useTableSort(rows, {
+    group: (r) => r.group,
+    cohort: (r) => r.label,
+    trades: (r) => r.trades,
+    events: (r) => r.closedEvents,
+    awaiting: (r) => r.awaiting,
+    clv: (r) => r.meanLabel.split("±")[0],
+    move: (r) => r.fairMoveLabel.split("±")[0]
+  });
+  const head = { sort, onSort };
   return (
     <Section
       notice={freshness ? <SourceNotice status={freshness} /> : undefined}
@@ -42,17 +55,17 @@ export function TradeClosingLinePanel({
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Group</TableCell>
-                <TableCell>Cohort</TableCell>
-                <TableCell sx={NUM}>Trades</TableCell>
-                <TableCell sx={NUM}>Closed events</TableCell>
-                <TableCell sx={NUM}>Awaiting</TableCell>
-                <TableCell sx={NUM}>Net CLV / contract</TableCell>
-                <TableCell sx={NUM}>Fair move</TableCell>
+                <SortableHeader id="group" {...head}>Group</SortableHeader>
+                <SortableHeader id="cohort" {...head}>Cohort</SortableHeader>
+                <SortableHeader id="trades" sx={NUM} {...head}>Trades</SortableHeader>
+                <SortableHeader id="events" sx={NUM} {...head}>Closed events</SortableHeader>
+                <SortableHeader id="awaiting" sx={NUM} {...head}>Awaiting</SortableHeader>
+                <SortableHeader id="clv" sx={NUM} {...head}>Net CLV / contract</SortableHeader>
+                <SortableHeader id="move" sx={NUM} {...head}>Fair move</SortableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((row) => (
+              {sorted.map((row) => (
                 <TableRow key={row.key}>
                   <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{row.group}</TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{row.label}</TableCell>

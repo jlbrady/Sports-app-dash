@@ -1,4 +1,3 @@
-import type { SourceHealth } from "@/lib/sports/types";
 import type { ResearchDataSource } from "@/lib/research/types";
 import {
   GROUP_ORDER,
@@ -11,7 +10,7 @@ import {
 /**
  * Pure view logic for the System page. The backend judges the server, storage, pipeline,
  * budget and API; the website adds what only it can see — whether it can reach the API, how
- * old the copy it shows is, the Board's sports feeds and its own build — then everything is
+ * old the copy it shows is and its own build — then everything is
  * rolled up the same way: worst check wins, and "unknown" is never shown as healthy.
  */
 
@@ -31,23 +30,14 @@ export const STATUS_META: Record<
 export const PROBE_WARN_MS = 2_500;
 /** The System report itself: the page refreshes every 30 s, the API cache holds 15 s. */
 export const REPORT_FRESH_MS = 120_000;
-/** The Board's sports feeds are cached for five minutes; older than this means refreshes fail. */
-export const BOARD_STALE_MS = 15 * 60_000;
 
 export function worst(statuses: CheckStatus[]): CheckStatus {
   return statuses.reduce<CheckStatus>((acc, s) => (RANK[s] > RANK[acc] ? s : acc), "ok");
 }
 
-export interface BoardHealthInput {
-  sources: SourceHealth[] | null;
-  generatedAt: string | null;
-  error: string | null;
-}
-
 export interface WebsiteInput {
   probe: ApiProbe;
   report: { source: ResearchDataSource; fetchedAt: string | null; error: string | null };
-  board: BoardHealthInput;
   build: { commit: string | null; region: string | null; environment: string | null };
   now: number;
 }
@@ -60,7 +50,7 @@ const check = (
   detail: string | null = null
 ): SystemCheckDto => ({ id, group: "Website", label, status, summary, detail });
 
-export function websiteChecks({ probe, report, board, build, now }: WebsiteInput): SystemCheckDto[] {
+export function websiteChecks({ probe, report, build, now }: WebsiteInput): SystemCheckDto[] {
   const checks: SystemCheckDto[] = [];
 
   checks.push(
@@ -95,44 +85,6 @@ export function websiteChecks({ probe, report, board, build, now }: WebsiteInput
           )
         : check("website_report", "System report", "ok", `Fetched ${formatDuration(reportAge / 1000)} ago`)
   );
-
-  if (!board.sources) {
-    checks.push(
-      check("website_board", "Board sports feeds", "unknown", "Board data not loaded", board.error)
-    );
-  } else {
-    // The Board calls a feed "degraded" when it lists no games, which is normal off-season;
-    // only a request error or a stale copy is a fault here.
-    const failing = board.sources.filter((s) => s.status === "error");
-    const erroring = board.sources.filter((s) => s.status !== "error" && (s.error || s.stale));
-    const idle = board.sources.filter((s) => !s.error && !s.stale && s.status !== "error" && s.parsedCount === 0);
-    const boardAge = board.generatedAt ? Math.max(0, now - Date.parse(board.generatedAt)) : null;
-    const old = boardAge !== null && boardAge > BOARD_STALE_MS;
-    const status: CheckStatus =
-      failing.length === board.sources.length && failing.length > 0
-        ? "critical"
-        : failing.length || erroring.length || old
-          ? "warn"
-          : "ok";
-    const problems = [...failing, ...erroring];
-    checks.push(
-      check(
-        "website_board",
-        "Board sports feeds",
-        status,
-        problems.length
-          ? `${problems.length} of ${board.sources.length} feeds failing`
-          : `${board.sources.length - idle.length} of ${board.sources.length} feeds returning games`,
-        [
-          problems.map((s) => `${s.source}: ${s.error ?? (s.stale ? "stale copy" : s.status)}`).join("; ") || null,
-          idle.length ? `No games listed (off-season or none scheduled): ${idle.map((s) => s.source).join(", ")}.` : null,
-          boardAge !== null ? `Board built ${formatDuration(boardAge / 1000)} ago.` : null
-        ]
-          .filter(Boolean)
-          .join(" ") || null
-      )
-    );
-  }
 
   checks.push(
     check(

@@ -7,10 +7,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * Overall system status for the header's dot: the backend's checks plus the website's own
- * reach to the API (the Board's feeds are left to the System page). Never cached.
+ * reach to the API (the Board's sports feeds are not part of system health). Never cached.
  */
 export async function GET() {
-  const { overview } = await loadSystem({ includeBoard: false });
+  const { overview } = await loadSystem();
   return NextResponse.json(
     {
       status: overview.status,

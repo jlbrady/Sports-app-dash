@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Paper,
   Stack,
@@ -10,6 +12,7 @@ import {
   Typography
 } from "@mui/material";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import type { MonitoringView } from "@/lib/research/types";
 
 /**
@@ -18,6 +21,16 @@ import type { MonitoringView } from "@/lib/research/types";
  * is not in use and is no longer shown.
  */
 export function MonitoringPanel({ view }: { view: MonitoringView }) {
+  const { rows: coverage, sort, onSort } = useTableSort(view.coverageRows, {
+    league: (r) => r.league,
+    events: (r) => r.events,
+    obs: (r) => r.observations,
+    fresh: (r) => r.freshEligibleMarkets,
+    ev: (r) => r.positiveNetEvCandidates,
+    entries: (r) => r.paperEntries,
+    gap: (r) => r.coverageGap ?? r.settlementCoverageLabel
+  });
+  const head = { sort, onSort };
   return (
     <Paper sx={{ minWidth: 0, borderRadius: 2, p: { xs: 1, sm: 2.25 }, boxShadow: "none" }}>
       <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="caption">
@@ -26,17 +39,17 @@ export function MonitoringPanel({ view }: { view: MonitoringView }) {
       <TableContainer sx={{ overflowX: "auto" }}><Table size="small" sx={{ mt: 0.75 }}>
         <TableHead>
           <TableRow>
-            <TableCell>League</TableCell>
-            <TableCell align="right">Events</TableCell>
-            <TableCell align="right">Obs.</TableCell>
-            <TableCell align="right">Fresh eligible</TableCell>
-            <TableCell align="right">+Net EV</TableCell>
-            <TableCell align="right">Paper entries</TableCell>
-            <TableCell>Gap / rejections</TableCell>
+            <SortableHeader id="league" {...head}>League</SortableHeader>
+            <SortableHeader align="right" id="events" {...head}>Events</SortableHeader>
+            <SortableHeader align="right" id="obs" {...head}>Obs.</SortableHeader>
+            <SortableHeader align="right" id="fresh" {...head}>Fresh eligible</SortableHeader>
+            <SortableHeader align="right" id="ev" {...head}>+Net EV</SortableHeader>
+            <SortableHeader align="right" id="entries" {...head}>Paper entries</SortableHeader>
+            <SortableHeader id="gap" {...head}>Gap / rejections</SortableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
-          {view.coverageRows.map((row) => (
+          {coverage.map((row) => (
             <TableRow key={`${row.sport}:${row.league}`}>
               <TableCell>
                 <Typography variant="body2">{row.league}</Typography>

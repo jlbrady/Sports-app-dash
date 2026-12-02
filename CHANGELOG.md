@@ -4,6 +4,33 @@ Versions are git tags on `main` (`vX.Y.Z`) and GitHub Releases, released togethe
 backend ([`jlbrady/novig-fair-value-research`](https://github.com/jlbrady/novig-fair-value-research))
 when they ship together.
 
+## Unreleased
+
+### Changed
+
+- **Board (`/`) rebuilt**: the live or next game first, with where to watch; this week's games
+  grouped by day (Eastern), each channel a link to the app that streams it, plus the ESPN
+  gamecast; compact team tiles with record, standing or ranking, recent form and next game;
+  feed health is a collapsible footnote. League filter kept.
+- **New logo** (`app/icon.svg`, `components/brand-mark.tsx`).
+- **Every table sorts by its columns** (research, performance, CLV, observations, `/live`
+  orders, `/system` processes and containers): click once to sort, twice to flip, a third time
+  for the server's order; labels such as "52.0¢", "−$1.23" and "3m 10s" sort by value.
+- **`/system` no longer includes the Board's sports feeds**: board data cannot affect the
+  research/trading platform's status.
+
+### Fixed
+
+- NCAA scoreboard: ncaa.com now embeds three data URLs; the parser picked none, so the feed
+  always listed 0 games.
+- NBA: removed the cdn.nba.com scoreboard, which answers 403 to data-centre networks (a
+  permanently "degraded" feed); ESPN supplies the live score.
+- Channels: ESPN's home/away markets are read, so an opponent's local channel ("MyMi", "Bucks
+  App" on a Knicks game) is no longer shown as national; a pro team with no listed feed shows
+  its regional network as its "usual channel" (MSG, NESN, YES, NBC Sports Boston).
+- Teams with no game this week keep their record and recent results.
+- mgoblue.com gets 12 s instead of 5 s before a Michigan card falls back to cache.
+
 ## v1.0.0: Live Trading Release - (Kalshi Supported) (2026-12-01)
 
 The first clean live release: the website half of real-money trading on Kalshi.

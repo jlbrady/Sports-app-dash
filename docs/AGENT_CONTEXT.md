@@ -39,7 +39,12 @@ Per team it shows:
 - season context where available (record, standing, AP ranking, last result),
 - whether the data is fresh or served from a cached/degraded snapshot.
 
-Around the cards: KPI panels (live games, next windows, tracked teams, feed health), a league
+Layout since 2026-12-02 (`components/dashboard-shell.tsx`, `components/board/*`): the live or
+next game featured with where to watch; "This week" grouped by Eastern day with channel chips
+linking to the streaming app (`lib/sports/watch-links.ts`) and the ESPN gamecast; team tiles;
+feed health in a collapsible footer. The Board's feeds are not part of `/system`.
+
+Before 2026-12-02: KPI panels (live games, next windows, tracked teams, feed health), a league
 filter, an attention queue, a source-ladder explainer and a **provider health** panel that reports
 each upstream's status/parsed counts.
 

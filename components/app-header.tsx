@@ -10,6 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { TradingModeToggle } from "@/components/live/trading-mode-toggle";
 import { StatusDot } from "@/components/system/status";
 import type { CheckStatus } from "@/lib/system/types";
@@ -161,25 +162,7 @@ export function AppHeader() {
             minWidth: 0
           }}
         >
-          <Box
-            aria-hidden
-            sx={{
-              background: "#1b2533",
-              borderRadius: "6px",
-              color: "#ffffff",
-              display: "grid",
-              flexShrink: 0,
-              fontFamily: "var(--font-mono)",
-              fontSize: "0.72rem",
-              fontWeight: 700,
-              height: 34,
-              letterSpacing: "0.02em",
-              placeItems: "center",
-              width: 34
-            }}
-          >
-            SSD
-          </Box>
+          <BrandMark size={36} />
           <Box sx={{ minWidth: 0 }}>
             <Typography
               sx={{ fontWeight: 600, lineHeight: 1.15, whiteSpace: "nowrap", display: { xs: "none", sm: "block" } }}

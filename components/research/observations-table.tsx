@@ -17,6 +17,8 @@ import {
 } from "@mui/material";
 import { useMemo, useState } from "react";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
+
 import type { ObservationListItemView } from "@/lib/research/types";
 import { SourceNotice } from "@/components/research/source-notice";
 import type { SourceStatus } from "@/lib/research/freshness";
@@ -30,7 +32,7 @@ export function ObservationsTable({
 }) {
   const [scope, setScope] = useState<"ALL" | "attached" | "census">("ALL");
 
-  const rows = useMemo(
+  const filtered = useMemo(
     () =>
       observations.filter((row) => {
         if (scope === "attached" && row.scopeLabel !== "Opportunity") return false;
@@ -39,6 +41,17 @@ export function ObservationsTable({
       }),
     [observations, scope]
   );
+  const { rows, sort, onSort } = useTableSort(filtered, {
+    event: (r) => r.eventName,
+    selection: (r) => `${r.selectionLabel} ${r.marketLabel}`,
+    scope: (r) => r.scopeLabel,
+    price: (r) => r.marketPricePercent,
+    fair: (r) => r.fairProbabilityPercent,
+    edge: (r) => r.rawEdgePoints,
+    return: (r) => r.expectedReturnPercent,
+    observed: (r) => Date.parse(r.observedAtIso)
+  });
+  const head = { sort, onSort };
 
   return (
     <Paper sx={{ borderRadius: "8px", overflow: "hidden" }}>
@@ -93,14 +106,14 @@ export function ObservationsTable({
         >
           <TableHead>
             <TableRow>
-              <TableCell>Event</TableCell>
-              <TableCell>Selection</TableCell>
-              <TableCell>Scope</TableCell>
-              <TableCell align="right">Market price</TableCell>
-              <TableCell align="right">Fair prob.</TableCell>
-              <TableCell align="right">Raw edge</TableCell>
-              <TableCell align="right">Expected return</TableCell>
-              <TableCell>Observed / source</TableCell>
+              <SortableHeader id="event" {...head}>Event</SortableHeader>
+              <SortableHeader id="selection" {...head}>Selection</SortableHeader>
+              <SortableHeader id="scope" {...head}>Scope</SortableHeader>
+              <SortableHeader align="right" id="price" {...head}>Market price</SortableHeader>
+              <SortableHeader align="right" id="fair" {...head}>Fair prob.</SortableHeader>
+              <SortableHeader align="right" id="edge" {...head}>Raw edge</SortableHeader>
+              <SortableHeader align="right" id="return" {...head}>Expected return</SortableHeader>
+              <SortableHeader id="observed" {...head}>Observed / source</SortableHeader>
             </TableRow>
           </TableHead>
           <TableBody>

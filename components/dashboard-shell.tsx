@@ -1,90 +1,82 @@
 "use client";
 
-import AutoGraphRoundedIcon from "@mui/icons-material/AutoGraphRounded";
-import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
-import NotificationsActiveRoundedIcon from "@mui/icons-material/NotificationsActiveRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import TravelExploreRoundedIcon from "@mui/icons-material/TravelExploreRounded";
-import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
+  Collapse,
   Paper,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
   Typography
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import type { ReactNode } from "react";
 import { startTransition, useEffect, useEffectEvent, useState } from "react";
 
-import { TeamCard } from "@/components/team-card";
-import { SourceHealthPanel } from "@/components/source-health-panel";
+import { FeaturedGame } from "@/components/board/featured-game";
+import { Schedule } from "@/components/board/schedule";
+import { TeamTile } from "@/components/board/team-tile";
+import { isIdleSource, SourceHealthPanel } from "@/components/source-health-panel";
 import { trackedTeamMap } from "@/config/tracked-teams";
-import type { DashboardLeague, DashboardPayload, DashboardTeam } from "@/lib/sports/types";
 import { boardNeedsRefresh } from "@/lib/sports/board-age";
+import { featuredGame, LEAGUE_LABELS } from "@/lib/sports/board-view";
+import type { DashboardLeague, DashboardPayload, DashboardTeam } from "@/lib/sports/types";
 
 const updatedAtFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   hour: "numeric",
-  minute: "2-digit",
-  second: "2-digit"
+  minute: "2-digit"
 });
 
-const leagueLabels: Record<DashboardLeague | "ALL", string> = {
-  ALL: "All feeds",
-  MLB: "MLB",
-  NBA: "NBA",
-  NHL: "NHL",
-  NCAAF: "NCAA Football",
-  NCAAMB: "NCAA Basketball",
-  NCAAH: "NCAA Hockey"
-};
+const POLL_MS = 60_000;
 
-const priorityOrder: Record<DashboardTeam["state"], number> = {
+const stateOrder: Record<DashboardTeam["state"], number> = {
   live: 0,
   upcoming: 1,
   "source-error": 2,
   "season-complete": 3
 };
 
+/**
+ * The board: the live or next game first, this week's schedule with stream links, then every
+ * tracked team at a glance. Feed health is a footnote here and never part of /system.
+ */
 export function DashboardShell({ initialData }: { initialData: DashboardPayload }) {
   const [data, setData] = useState(initialData);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [selectedLeague, setSelectedLeague] = useState<DashboardLeague | "ALL">("ALL");
+  const [league, setLeague] = useState<DashboardLeague | "ALL">("ALL");
+  const [showFeeds, setShowFeeds] = useState(false);
+  // Server render uses the board's own timestamp (stable markup); the browser ticks the clock.
+  const [now, setNow] = useState(() => new Date(initialData.generatedAt));
 
   const refreshData = useEffectEvent(async (force = false) => {
     try {
       setIsRefreshing(true);
-
       const response = await fetch(force ? "/api/dashboard?force=1" : "/api/dashboard", {
         cache: "no-store"
       });
-
       if (!response.ok) {
-        throw new Error(`Dashboard request failed with ${response.status}`);
+        throw new Error(`Board request failed with ${response.status}`);
       }
-
       const nextData = (await response.json()) as DashboardPayload;
-
       startTransition(() => {
         setData(nextData);
         setRefreshError(null);
       });
     } catch (error) {
-      setRefreshError(error instanceof Error ? error.message : "Unable to refresh dashboard");
+      setRefreshError(error instanceof Error ? error.message : "Unable to refresh the board");
     } finally {
       setIsRefreshing(false);
     }
   });
 
   useEffect(() => {
-    // The server renders a cached board immediately; if it is over a minute old, fetch a
-    // fresh one now rather than on the next 60 s poll. "Last sync" shows its age meanwhile.
+    setNow(new Date());
+    // The server renders a cached board immediately; refresh at once if it is over a minute old.
     if (boardNeedsRefresh(initialData.generatedAt)) {
       void refreshData(false);
     }
@@ -93,343 +85,169 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
   }, []);
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      void refreshData(false);
-    }, 60_000);
+    const poll = window.setInterval(() => void refreshData(false), POLL_MS);
+    const clock = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(clock);
+    };
+    // Mount once: refreshData is an effect event (a new function each render). Listing it
+    // would restart the 60 s poll on every 30 s clock tick, so the poll would never fire.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    return () => window.clearInterval(intervalId);
-  }, [refreshData]);
-
-  const liveTeams = data.teams.filter((team) => team.state === "live");
-  const upcomingTeams = data.teams.filter((team) => team.state === "upcoming");
-  const attentionTeams = data.teams.filter(
-    (team) => team.sourceStatus === "stale" || team.state === "source-error"
+  const leagues = Array.from(new Set(data.teams.map((team) => team.league))) as DashboardLeague[];
+  const teams = data.teams
+    .filter((team) => league === "ALL" || team.league === league)
+    .sort(
+      (a, b) =>
+        stateOrder[a.state] - stateOrder[b.state] ||
+        (trackedTeamMap.get(a.teamKey)?.order ?? 99) - (trackedTeamMap.get(b.teamKey)?.order ?? 99)
+    );
+  const liveCount = data.teams.filter((team) => team.state === "live").length;
+  const weekCount = data.teams.filter((team) => team.state === "upcoming").length + liveCount;
+  const health = data.sourceHealth ?? [];
+  const feedProblems = health.filter(
+    (source) => source.status !== "ok" && !isIdleSource(source)
   );
-
-  const leagueOptions = [
-    "ALL" as const,
-    ...(Array.from(new Set(data.teams.map((team) => team.league))) as DashboardLeague[])
-  ];
-
-  const visibleTeams = data.teams
-    .filter((team) => selectedLeague === "ALL" || team.league === selectedLeague)
-    .sort((left, right) => {
-      const stateDelta = priorityOrder[left.state] - priorityOrder[right.state];
-
-      if (stateDelta !== 0) {
-        return stateDelta;
-      }
-
-      return (
-        (trackedTeamMap.get(left.teamKey)?.order ?? Number.MAX_SAFE_INTEGER) -
-        (trackedTeamMap.get(right.teamKey)?.order ?? Number.MAX_SAFE_INTEGER)
-      );
-    });
+  const updated = new Date(data.generatedAt);
 
   return (
     <Box
       aria-busy={isRefreshing}
       component="main"
       id="main-content"
-      sx={{ px: { xs: 2, md: 3 }, py: { xs: 3, md: 4 } }}
+      sx={{ px: { xs: 2, md: 3 }, py: { xs: 2.5, md: 3.5 } }}
     >
-      <Box sx={{ display: "grid", gap: 3, marginInline: "auto", maxWidth: 1600 }}>
-        <Paper
-          sx={{
-            borderRadius: "28px",
-            overflow: "hidden",
-            p: { xs: 2.5, md: 3.5 },
-            position: "relative"
-          }}
+      <Box sx={{ display: "grid", gap: 2.5, marginInline: "auto", maxWidth: 1280 }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          sx={{ alignItems: { sm: "flex-end" }, gap: 1.5, justifyContent: "space-between" }}
         >
-          <Box
-            sx={{
-              background:
-                "radial-gradient(circle at 20% 0%, rgba(106, 158, 232, 0.13), transparent 44%), radial-gradient(circle at 100% 12%, rgba(221, 164, 92, 0.09), transparent 30%)",
-              inset: 0,
-              pointerEvents: "none",
-              position: "absolute"
-            }}
-          />
-
-          <Stack
-            direction={{ xs: "column", xl: "row" }}
-            gap={3}
-            justifyContent="space-between"
-            sx={{ position: "relative" }}
-          >
-            <Box sx={{ maxWidth: 820 }}>
-              <Typography sx={{ fontSize: { xs: "2rem", md: "2.6rem" } }} variant="h1">
-                NY + Michigan sports board
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-                Live scores, next games and where to watch. Refreshes every 60 seconds.
-              </Typography>
-            </Box>
-
-            <Stack spacing={1.5} sx={{ alignItems: { xl: "flex-end" }, minWidth: { xl: 300 } }}>
-              <Button
-                color="primary"
-                disabled={isRefreshing}
-                onClick={() => {
-                  void refreshData(true);
-                }}
-                startIcon={
-                  isRefreshing ? <CircularProgress color="inherit" size={16} /> : <RefreshRoundedIcon />
-                }
-                sx={{
-                  alignSelf: { xs: "stretch", sm: "flex-start", xl: "flex-end" },
-                  minWidth: { sm: 260 }
-                }}
-                variant="contained"
-              >
-                {isRefreshing ? "Refreshing feeds..." : "Force refresh"}
-              </Button>
-
-              <Paper
-                aria-live="polite"
-                sx={{
-                  backgroundColor: alpha("#3a4a60", 0.04),
-                  borderRadius: "8px",
-                  minWidth: { xs: 0, xl: 280 },
-                  p: 1.75
-                }}
-                variant="outlined"
-              >
-                <Typography color="text.secondary" variant="overline">
-                  Last sync
-                </Typography>
-                <Typography sx={{ mt: 0.4 }} variant="h6">
-                  {updatedAtFormatter.format(new Date(data.generatedAt))} ET
-                </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.8 }} variant="body2">
-                  {isRefreshing
-                    ? "Refreshing every feed now. The board below stays readable while this runs."
-                    : refreshError
-                      ? "The last refresh did not complete — the snapshot above is the newest one we have."
-                      : "Force refresh reads every source again, past the cache."}
-                </Typography>
-              </Paper>
-            </Stack>
-          </Stack>
-
-          <Box
-            sx={{
-              display: "grid",
-              gap: 2,
-              gridTemplateColumns: {
-                xs: "1fr",
-                sm: "repeat(2, minmax(0, 1fr))",
-                xl: "repeat(4, minmax(0, 1fr))"
-              },
-              mt: 3
-            }}
-          >
-            <SummaryPanel
-              detail="Games actively in progress right now."
-              icon={<NotificationsActiveRoundedIcon />}
-              label="Live games"
-              value={String(liveTeams.length)}
-            />
-            <SummaryPanel
-              detail="Upcoming windows already lined up."
-              icon={<TravelExploreRoundedIcon />}
-              label="Next windows"
-              value={String(upcomingTeams.length)}
-            />
-            <SummaryPanel
-              detail="Total teams visible on this board."
-              icon={<DashboardRoundedIcon />}
-              label="Tracked teams"
-              value={String(data.teams.length)}
-            />
-            <SummaryPanel
-              detail={
-                attentionTeams.length > 0
-                  ? "Some cards show cached data or a source error."
-                  : "Every card shows a fresh read."
-              }
-              icon={attentionTeams.length > 0 ? <WarningAmberRoundedIcon /> : <AutoGraphRoundedIcon />}
-              label="Fresh team data"
-              value={`${data.teams.length - attentionTeams.length}/${data.teams.length}`}
-            />
+          <Box>
+            <Typography component="h1" sx={{ fontSize: { xs: "1.75rem", md: "2.1rem" } }} variant="h1">
+              Game board
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.75 }}>
+              {liveCount > 0 ? `${liveCount} live now · ` : ""}
+              {weekCount} game{weekCount === 1 ? "" : "s"} this week across New York, Boston and
+              Michigan
+            </Typography>
           </Box>
-        </Paper>
-
-        <Paper sx={{ borderRadius: "8px", p: 2.25 }}>
-          <Stack
-            direction={{ xs: "column", lg: "row" }}
-            gap={2}
-            justifyContent="space-between"
-          >
-            <Box>
-              <Typography color="text.secondary" variant="overline">
-                Board controls
-              </Typography>
-              <Typography component="h2" id="board-controls-heading" sx={{ mt: 0.4 }} variant="h6">
-                Filter by league
-              </Typography>
-            </Box>
-
-            <ToggleButtonGroup
-              aria-labelledby="board-controls-heading"
-              exclusive
-              onChange={(_, nextValue: DashboardLeague | "ALL" | null) => {
-                if (nextValue) {
-                  setSelectedLeague(nextValue);
-                }
-              }}
-              sx={{
-                alignSelf: { lg: "center" },
-                flexWrap: "wrap",
-                gap: 1,
-                "& .MuiToggleButton-root.Mui-focusVisible": {
-                  outline: `2px solid ${alpha("#2f5b9a", 0.85)}`,
-                  outlineOffset: 2
-                }
-              }}
-              value={selectedLeague}
+          <Stack aria-live="polite" direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+            <Typography color="text.secondary" variant="body2">
+              {Number.isNaN(updated.getTime())
+                ? "Not updated yet"
+                : `Updated ${updatedAtFormatter.format(updated)} ET`}
+            </Typography>
+            <Button
+              disabled={isRefreshing}
+              onClick={() => void refreshData(true)}
+              size="small"
+              startIcon={isRefreshing ? <CircularProgress color="inherit" size={14} /> : <RefreshRoundedIcon />}
+              variant="outlined"
             >
-              {leagueOptions.map((league) => (
-                <ToggleButton key={league} value={league}>
-                  {leagueLabels[league]}{" "}
-                  {league === "ALL"
-                    ? data.teams.length
-                    : data.teams.filter((team) => team.league === league).length}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
+              {isRefreshing ? "Refreshing" : "Refresh"}
+            </Button>
           </Stack>
-        </Paper>
+        </Stack>
 
         {refreshError ? (
-          <Alert
-            action={
-              <Button
-                color="inherit"
-                disabled={isRefreshing}
-                onClick={() => {
-                  void refreshData(true);
-                }}
-                size="small"
-              >
-                Try again
-              </Button>
-            }
-            severity="warning"
-            variant="outlined"
-          >
-            Could not refresh feeds ({refreshError}). The board below is still showing the last good
-            snapshot from {updatedAtFormatter.format(new Date(data.generatedAt))} ET, so nothing you see
-            here is broken — it is just older than the current feed.
+          <Alert severity="warning">
+            Couldn&apos;t refresh ({refreshError}). Showing the last board; it retries every minute.
           </Alert>
         ) : null}
 
-        <Box
-          sx={{
-            display: "grid",
-            gap: 3,
-            gridTemplateColumns: {
-              xs: "1fr",
-              xl: "minmax(0, 1.8fr) minmax(320px, 0.82fr)"
-            }
-          }}
-        >
-          <Box
-            sx={{
-              display: "grid",
-              gap: 2.5,
-              gridTemplateColumns: {
-                xs: "1fr",
-                md: "repeat(2, minmax(0, 1fr))"
-              }
-            }}
-          >
-            {visibleTeams.map((team) => (
-              <TeamCard key={team.teamKey} team={team} />
-            ))}
+        {data.teams.length === 0 ? (
+          <Paper sx={{ p: 4, textAlign: "center" }} variant="outlined">
+            <Typography variant="h6">No teams on the board</Typography>
+            <Typography color="text.secondary" sx={{ mb: 2, mt: 1 }}>
+              The board hasn&apos;t loaded any team yet.
+            </Typography>
+            <Button onClick={() => void refreshData(true)} startIcon={<RefreshRoundedIcon />} variant="contained">
+              Refresh
+            </Button>
+          </Paper>
+        ) : (
+          <>
+            <FeaturedGame now={now} team={featuredGame(data.teams)} />
 
-            {visibleTeams.length === 0 ? (
-              <Paper
-                sx={{
-                  backgroundColor: alpha("#3a4a60", 0.04),
-                  borderRadius: "8px",
-                  gridColumn: { md: "1 / -1" },
-                  p: 3,
-                  textAlign: "center"
-                }}
-                variant="outlined"
+            <Box aria-labelledby="board-controls-heading" component="section">
+              <Typography component="h2" id="board-controls-heading" sx={visuallyHidden}>
+                Filter by league
+              </Typography>
+              <ToggleButtonGroup
+                aria-labelledby="board-controls-heading"
+                exclusive
+                onChange={(_, value) => value && setLeague(value)}
+                size="small"
+                sx={{ flexWrap: "wrap", gap: 0.75, "& .MuiToggleButton-root": { border: 1, borderColor: "divider", borderRadius: "999px !important", px: 1.75 } }}
+                value={league}
               >
-                <Typography component="h2" variant="h6">
-                  {selectedLeague === "ALL"
-                    ? "No teams on the board"
-                    : `No ${leagueLabels[selectedLeague]} teams on the board`}
-                </Typography>
-                <Typography color="text.secondary" sx={{ lineHeight: 1.8, mt: 1 }} variant="body2">
-                  {selectedLeague === "ALL"
-                    ? "The latest snapshot did not include any tracked teams. Force a refresh to ask every source again."
-                    : `The latest snapshot has ${data.teams.length} tracked team${data.teams.length === 1 ? "" : "s"} and none of them are in this league. Switch back to all feeds to see the rest.`}
-                </Typography>
-                <Button
-                  disabled={isRefreshing}
-                  onClick={() => {
-                    if (selectedLeague === "ALL") {
-                      void refreshData(true);
-                    } else {
-                      setSelectedLeague("ALL");
-                    }
-                  }}
-                  sx={{ mt: 2 }}
-                  variant="outlined"
-                >
-                  {selectedLeague === "ALL" ? "Force refresh" : "Show all leagues"}
-                </Button>
-              </Paper>
-            ) : null}
-          </Box>
+                <ToggleButton value="ALL">All teams</ToggleButton>
+                {leagues.map((item) => (
+                  <ToggleButton key={item} value={item}>
+                    {LEAGUE_LABELS[item]}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
 
-          <Stack spacing={2.5}>
-            <SourceHealthPanel health={data.sourceHealth ?? []} />
+            <Schedule now={now} teams={teams} />
 
-          </Stack>
+            <Box aria-labelledby="teams-heading" component="section">
+              <Typography component="h2" id="teams-heading" sx={{ mb: 1.25 }} variant="h6">
+                Teams
+              </Typography>
+              <Box
+                sx={{
+                  display: "grid",
+                  gap: 2,
+                  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)", lg: "repeat(4, 1fr)" }
+                }}
+              >
+                {teams.map((team) => (
+                  <TeamTile key={team.teamKey} now={now} team={team} />
+                ))}
+              </Box>
+            </Box>
+          </>
+        )}
+
+        <Box component="footer" sx={{ pb: 2 }}>
+          <Button
+            aria-controls="board-feeds"
+            aria-expanded={showFeeds}
+            color="inherit"
+            endIcon={<ExpandMoreRoundedIcon sx={{ transform: showFeeds ? "rotate(180deg)" : "none" }} />}
+            onClick={() => setShowFeeds((open) => !open)}
+            size="small"
+            sx={{ color: "text.secondary" }}
+          >
+            {feedProblems.length === 0
+              ? `Data feeds: all ${health.length} working`
+              : `Data feeds: ${feedProblems.length} of ${health.length} need attention`}
+          </Button>
+          <Collapse id="board-feeds" in={showFeeds}>
+            <Box sx={{ mt: 1 }}>
+              <SourceHealthPanel health={health} />
+            </Box>
+          </Collapse>
         </Box>
       </Box>
     </Box>
   );
 }
 
-function SummaryPanel({
-  detail,
-  icon,
-  label,
-  value
-}: {
-  detail: string;
-  icon: ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <Paper
-      sx={{
-        backgroundColor: alpha("#3a4a60", 0.04),
-        borderRadius: "8px",
-        p: 2
-      }}
-      variant="outlined"
-    >
-      <Stack alignItems="center" direction="row" justifyContent="space-between">
-        <Typography color="text.secondary" variant="overline">
-          {label}
-        </Typography>
-        <Box sx={{ color: "primary.main", display: "grid", placeItems: "center" }}>{icon}</Box>
-      </Stack>
-      <Typography sx={{ fontFamily: "var(--font-mono)", mt: 1.4 }} variant="h3">
-        {value}
-      </Typography>
-      <Typography color="text.secondary" sx={{ mt: 1 }} variant="body2">
-        {detail}
-      </Typography>
-    </Paper>
-  );
-}
+/** Screen-reader-only text. Pixel strings: in `sx`, a bare 1 would mean 100%. */
+const visuallyHidden = {
+  border: 0,
+  clip: "rect(0 0 0 0)",
+  height: "1px",
+  margin: "-1px",
+  overflow: "hidden",
+  padding: 0,
+  position: "absolute",
+  whiteSpace: "nowrap",
+  width: "1px"
+} as const;

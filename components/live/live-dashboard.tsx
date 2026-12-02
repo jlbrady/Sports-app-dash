@@ -21,6 +21,7 @@ import {
 import type { ReactNode } from "react";
 
 import { Section } from "@/components/research/section";
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { useLiveStatus } from "@/components/live/use-live-status";
 import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
 import {
@@ -68,7 +69,18 @@ function Tile({ label, value, sub, children }: { label: string; value: ReactNode
   );
 }
 
-function OrdersTable({ rows, empty }: { rows: LiveOrderDto[]; empty: string }) {
+function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: string }) {
+  const { rows, sort, onSort } = useTableSort(orders, {
+    sent: (r) => (r.submitted_at ? Date.parse(r.submitted_at) : null),
+    market: (r) => r.ticker,
+    side: (r) => contractLabel(r),
+    price: (r) => Number(r.contract_price),
+    filled: (r) => Number(r.filled_count),
+    cost: (r) => (Number(r.filled_count) > 0 ? Number(r.fill_cost ?? 0) + Number(r.fees ?? 0) : null),
+    pnl: (r) => (r.net_pnl === null ? null : Number(r.net_pnl)),
+    status: (r) => orderStatusLabel(r)
+  });
+  const head = { sort, onSort };
   if (!rows.length) {
     return (
       <Typography color="text.secondary" sx={{ px: 2.5, py: 2 }} variant="body2">
@@ -81,14 +93,14 @@ function OrdersTable({ rows, empty }: { rows: LiveOrderDto[]; empty: string }) {
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Sent</TableCell>
-            <TableCell>Market</TableCell>
-            <TableCell>Side</TableCell>
-            <TableCell align="right">Price</TableCell>
-            <TableCell align="right">Filled</TableCell>
-            <TableCell align="right">Cost + fees</TableCell>
-            <TableCell align="right">P&amp;L</TableCell>
-            <TableCell>Status</TableCell>
+            <SortableHeader id="sent" {...head}>Sent</SortableHeader>
+            <SortableHeader id="market" {...head}>Market</SortableHeader>
+            <SortableHeader id="side" {...head}>Side</SortableHeader>
+            <SortableHeader align="right" id="price" {...head}>Price</SortableHeader>
+            <SortableHeader align="right" id="filled" {...head}>Filled</SortableHeader>
+            <SortableHeader align="right" id="cost" {...head}>Cost + fees</SortableHeader>
+            <SortableHeader align="right" id="pnl" {...head}>P&amp;L</SortableHeader>
+            <SortableHeader id="status" {...head}>Status</SortableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
