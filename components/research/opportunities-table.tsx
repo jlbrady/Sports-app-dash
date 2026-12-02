@@ -122,8 +122,8 @@ export function OpportunitiesTable({
             )
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.25 }} variant="body2">
-            Prices and EV in cents per $1-payout contract. EV after fee = fair − ask − fee at the
-            $10 paper size. Expand a row for its price history.
+            Prices and EV in cents per $1-payout contract. EV after fee = fair − ask − fee at the paper size ($10 Kalshi strategies, $1 best-venue).
+            Expand a row for its price history.
           </Typography>
         </Box>
 
@@ -254,6 +254,15 @@ export function OpportunitiesTable({
               </TableCell>
               <TableCell>
                 <TableSortLabel
+                  active={sortKey === "book"}
+                  direction={sortKey === "book" ? sortDirection : "asc"}
+                  onClick={() => handleSort("book")}
+                >
+                  Book
+                </TableSortLabel>
+              </TableCell>
+              <TableCell>
+                <TableSortLabel
                   active={sortKey === "selection"}
                   direction={sortKey === "selection" ? sortDirection : "asc"}
                   onClick={() => handleSort("selection")}
@@ -320,7 +329,7 @@ export function OpportunitiesTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} sx={{ py: 4, textAlign: "center" }}>
+                <TableCell colSpan={11} sx={{ py: 4, textAlign: "center" }}>
                   <Typography color="text.secondary" variant="body2">
                     No opportunities match these filters.
                   </Typography>
@@ -356,6 +365,9 @@ export function OpportunitiesTable({
                     <TableCell>
                       <Typography sx={{ whiteSpace: "nowrap" }} variant="body2">{row.marketLabel}</Typography>
 
+                    </TableCell>
+                    <TableCell>
+                      <Chip label={row.bookLabel} size="small" variant="outlined" />
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2">{row.selectionLabel}</Typography>
@@ -412,7 +424,7 @@ export function OpportunitiesTable({
                     </TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell colSpan={10} sx={{ p: 0 }}>
+                    <TableCell colSpan={11} sx={{ p: 0 }}>
                       <Collapse in={expanded} timeout="auto" unmountOnExit>
                         <ObservationTimeline row={row} />
                       </Collapse>

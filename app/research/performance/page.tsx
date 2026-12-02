@@ -1,8 +1,10 @@
 import { Box, Typography } from "@mui/material";
 
+import { BestVenuePanel } from "@/components/research/best-venue-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
 import { SourceNotice } from "@/components/research/source-notice";
+import { BOOK_LABELS, parseBook } from "@/lib/research/books";
 import { sourceStatus } from "@/lib/research/freshness";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
 import { PerformanceChart } from "@/components/research/performance-chart";
@@ -12,9 +14,11 @@ import {
   formatSignedPercentFromDecimal,
   toPerformanceView,
   toRealizedPnlKpi,
-  toTradeClosingLineRows
+  toTradeClosingLineRows,
+  toTradeView
 } from "@/lib/research/adapter";
 import {
+  getBestVenue,
   getHealth,
   getPerformanceSeries,
   getPerformanceSummary,
@@ -23,19 +27,22 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function ResearchPerformancePage() {
-  const [summary, series, health, tradeClv] = await Promise.all([
-    getPerformanceSummary(),
-    getPerformanceSeries(),
+export default async function ResearchPerformancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const book = parseBook((await searchParams).book);
+  const [summary, series, health, tradeClv, best] = await Promise.all([
+    getPerformanceSummary(book),
+    getPerformanceSeries(book),
     getHealth(),
-    getTradeClosingLine()
+    getTradeClosingLine(book),
+    getBestVenue()
   ]);
   const taker = summary.data?.breakdown_by_strategy?.find((row) => row.strategy_id === "ssd-paper-ev") ?? null;
 
   const freshness = {
     summary: sourceStatus("performance summary", summary),
     series: sourceStatus("daily P&L series", series),
-    tradeClv: sourceStatus("paper-trade closing-line value", tradeClv)
+    tradeClv: sourceStatus("paper-trade closing-line value", tradeClv),
+    best: sourceStatus("best-venue strategy", best)
   };
   const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
 
@@ -48,6 +55,7 @@ export default async function ResearchPerformancePage() {
           freshness.summary,
           freshness.series,
           freshness.tradeClv,
+          freshness.best,
           sourceStatus("server health", health)
         ]}
       />
@@ -85,7 +93,11 @@ export default async function ResearchPerformancePage() {
           ) : null}
           <Box>
             <Typography color="text.secondary" sx={{ mb: 1 }} variant="overline">
-              All paper trades, taker and retired maker — realized
+              {book === "kalshi"
+                ? "All paper trades, taker and retired maker — realized"
+                : book === "all"
+                  ? "Taker and retired maker on every book — realized (the best-venue strategy has its own panel below)"
+                  : `${BOOK_LABELS[book]} paper trades (best-venue strategy) — realized`}
             </Typography>
             <KpiRow
               freshness={freshness.summary}
@@ -119,7 +131,7 @@ export default async function ResearchPerformancePage() {
                 {
                   label: "Open positions",
                   value: String(view.openTrades),
-                  detail: `${view.openStakedLabel} simulated stake, taker and maker`
+                  detail: `${view.openStakedLabel} simulated stake${book === "kalshi" ? ", taker and maker" : ""}`
                 },
                 {
                   label: "Expected P&L, open",
@@ -140,7 +152,11 @@ export default async function ResearchPerformancePage() {
           </Box>
 
           <PerformanceBreakdown
-            description="The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
+            description={
+              book === "kalshi"
+                ? "The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
+                : "Strategies with positions on the selected book. The $1 best-venue strategy takes one position per game on the most lucrative book."
+            }
             groupHeader="Strategy"
             rows={view.breakdownByStrategy}
             title="By strategy"
@@ -182,6 +198,17 @@ export default async function ResearchPerformancePage() {
           </Box>
         </>
       ) : null}
+
+      {/* Independent of the summary above: shown whenever its own data loads. */}
+      {best.data ? (
+        <BestVenuePanel
+          freshness={freshness.best}
+          summary={best.data.summary}
+          trades={best.data.trades.map(toTradeView)}
+        />
+      ) : (
+        <SourceNotice status={freshness.best} />
+      )}
     </Box>
   );
 }

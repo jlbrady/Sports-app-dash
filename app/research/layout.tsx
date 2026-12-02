@@ -1,6 +1,9 @@
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Suspense } from "react";
+
+import { BookSelector } from "@/components/research/book-selector";
 import { ResearchTabs } from "@/components/research/research-tabs";
 
 export const metadata: Metadata = {
@@ -36,11 +39,16 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
             <Chip label="Simulated · no real orders" size="small" variant="outlined" />
           </Stack>
           <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
-            Kalshi pregame asks priced against Pinnacle no-vig odds. Positions are simulated $10 taker
-            fills; results settle from Kalshi&apos;s finalized market result.
+            Pregame asks on Kalshi, Novig and ProphetX priced against Pinnacle no-vig odds. Kalshi
+            positions are simulated $10 taker fills; the best-venue strategy takes one $1 position per
+            game on whichever book is most lucrative. Results settle from each venue&apos;s final result;
+            ProphetX publishes none, so its positions settle from the matching Kalshi contract.
           </Typography>
         </Box>
-        <ResearchTabs />
+        <Suspense fallback={null}>
+          <ResearchTabs />
+          <BookSelector />
+        </Suspense>
         {children}
       </Stack>
     </Box>

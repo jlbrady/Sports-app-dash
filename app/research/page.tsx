@@ -3,6 +3,7 @@ import { Box, Typography } from "@mui/material";
 import { ClosingLinePanel } from "@/components/research/closing-line-panel";
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { parseBook } from "@/lib/research/books";
 import { sourceStatus } from "@/lib/research/freshness";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
 import { SourceNotice } from "@/components/research/source-notice";
@@ -25,13 +26,14 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function ResearchActivePage() {
+export default async function ResearchActivePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const book = parseBook((await searchParams).book);
   const [opportunities, performance, health, system, closingLine] = await Promise.all([
-    getActiveOpportunities(),
-    getPerformanceSummary(),
+    getActiveOpportunities(book),
+    getPerformanceSummary(book),
     getHealth(),
     getSystemHealth(),
-    getClosingLine()
+    getClosingLine(book)
   ]);
 
   const views = (opportunities.data?.items ?? []).map(toOpportunityView);
@@ -81,7 +83,7 @@ export default async function ResearchActivePage() {
           {
             label: "Open positions",
             value: summary ? String(summary.open_trades) : "—",
-            detail: summary ? `${formatCurrency(summary.open_staked ?? 0)} simulated stake, taker and retired maker` : "Unavailable"
+            detail: summary ? `${formatCurrency(summary.open_staked ?? 0)} simulated stake${book === "kalshi" ? ", taker and retired maker" : ""}` : "Unavailable"
           },
           {
             label: "Expected P&L, open",

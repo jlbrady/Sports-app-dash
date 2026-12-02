@@ -162,6 +162,47 @@ export interface DemoTradeDto {
   entry_observation_id?: string | null;
   event?: EventDto | null;
   market?: MarketDto | null;
+  /** Best-venue strategy only (null on earlier trades): the book traded and the alternatives. */
+  venue?: string | null;
+  fee_basis?: string | null;
+  venue_ref?: Record<string, unknown> | null;
+  entry_alternatives?: BestVenueCandidateDto[] | null;
+}
+
+/** One book's candidate for the same game at the moment the best-venue strategy entered. */
+export interface BestVenueCandidateDto {
+  venue: string;
+  qualified: boolean;
+  reason: string;
+  ask?: string | null;
+  quantity?: string | null;
+  stake?: string | null;
+  fee_per_contract?: string | null;
+  ev_per_contract?: string | null;
+  expected_profit?: string | null;
+  liquidity?: string | null;
+  ticker?: string | null;
+  side?: string | null;
+  market_type?: string | null;
+  strike?: string | null;
+}
+
+export interface BestVenueBookDto {
+  entries: number;
+  open: number;
+  settled: number;
+  net_pnl: string;
+  contested_entries: number;
+  mean_margin_over_next_best: string | null;
+}
+
+/** `GET /api/v1/paper/best/summary`: the $1 best-venue paper strategy by book. */
+export interface BestVenueSummaryDto {
+  strategy_id: string;
+  strategy_version: string;
+  environment: string;
+  entries: number;
+  by_venue: Record<string, BestVenueBookDto>;
 }
 
 export interface PerformanceSummaryDto {
@@ -284,10 +325,14 @@ export interface ObservationListItemView extends ObservationView {
   environment: DataEnvironment;
   scopeLabel: string;
   rawEdgePoints: string;
+  /** The book this market side was priced on (Kalshi, Novig, ProphetX). */
+  bookLabel: string;
 }
 
 export interface OpportunityView {
   id: string;
+  /** The book this market side was priced on (Kalshi, Novig, ProphetX). */
+  bookLabel: string;
   /**
    * False when the latest Pinnacle reference was stale or otherwise invalid: the fair value
    * and edge shown are not current and the paper strategy will not act on them.
@@ -331,11 +376,29 @@ export interface OpportunityView {
   environmentLabel: string;
 }
 
+/** Another book's candidate for the same game when the best-venue strategy entered. */
+export interface BestVenueAlternativeView {
+  bookLabel: string;
+  /** The candidate's line when it differs from the trade's ("Spread -2.5 AWAY"); null if same. */
+  lineLabel: string | null;
+  qualified: boolean;
+  askLabel: string;
+  evPerContractLabel: string;
+  expectedProfitLabel: string;
+  reason: string;
+}
+
 export interface TradeView {
   id: string;
+  /** The book traded (Kalshi for every strategy but the best-venue one). */
+  bookLabel: string;
+  /** The $1 best-venue strategy (ssd-paper-ev-best). */
+  isBestVenue: boolean;
+  /** Other books' candidates at entry (best-venue strategy only). */
+  alternatives: BestVenueAlternativeView[];
   strategyLabel: string;
   /** "Taker" (ssd-paper-ev, fills at the ask) or "Maker" (ssd-paper-maker, resting bids). */
-  strategyKind: "Taker" | "Maker";
+  strategyKind: "Taker" | "Maker" | "Best venue";
   eventName: string;
   sport: string;
   league: string;

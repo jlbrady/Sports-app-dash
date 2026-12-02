@@ -3,7 +3,9 @@ import {
   researchAuthHeaders,
   type ResearchClient
 } from "@/lib/research/client";
+import { BEST_STRATEGY_ID, venueParam, type Book } from "@/lib/research/books";
 import type {
+  BestVenueSummaryDto,
   ClosingLineReportDto,
   DemoTradeDto,
   HealthDto,
@@ -141,24 +143,35 @@ export async function fetchAllPages<T>(
   return { items, total: first.total, limit: items.length, offset: 0 };
 }
 
-export async function getActiveOpportunities(): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
-  return load("opportunities:active", "Active opportunities", (client) =>
+export async function getActiveOpportunities(
+  book: Book = "kalshi"
+): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
+  return load(`opportunities:active:${book}`, "Active opportunities", (client) =>
     fetchAllPages(
       (offset, limit) =>
-        client.getOpportunities({ status: "active", environment: getResearchEnvironment(), limit, offset }),
+        client.getOpportunities({
+          status: "active",
+          environment: getResearchEnvironment(),
+          venue: venueParam(book),
+          limit,
+          offset
+        }),
       MAX_ROWS,
       (item) => item.opportunity_id
     )
   );
 }
 
-export async function getHistoricalOpportunities(): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
-  return load("opportunities:history", "Historical opportunities", (client) =>
+export async function getHistoricalOpportunities(
+  book: Book = "kalshi"
+): Promise<ResearchResult<ListEnvelope<OpportunityDto>>> {
+  return load(`opportunities:history:${book}`, "Historical opportunities", (client) =>
     fetchAllPages(
       (offset, limit) =>
         client.getOpportunities({
           status: "expired,event_started,settled,invalidated",
           environment: getResearchEnvironment(),
+          venue: venueParam(book),
           limit,
           offset
         }),
@@ -184,31 +197,63 @@ export async function getOpportunityObservations(
 }
 
 /** The newest page only: the observation log grows by thousands of rows an hour. */
-export async function getObservations(): Promise<ResearchResult<ListEnvelope<ObservationListItemDto>>> {
-  return load("observations", "Observations", (client) =>
-    client.getObservations({ environment: getResearchEnvironment(), limit: PAGE_SIZE })
+export async function getObservations(
+  book: Book = "kalshi"
+): Promise<ResearchResult<ListEnvelope<ObservationListItemDto>>> {
+  return load(`observations:${book}`, "Observations", (client) =>
+    client.getObservations({ environment: getResearchEnvironment(), venue: venueParam(book), limit: PAGE_SIZE })
   );
 }
 
-export async function getDemoTrades(): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
-  return load("trades", "Paper trades", (client) =>
+/**
+ * Paper trades for a book. Kalshi: the Kalshi strategies ($10 taker, retired maker; the
+ * unchanged default). Novig/ProphetX: the best-venue strategy's positions there (the only
+ * strategy trading them). All books: every strategy, the best-venue one included.
+ */
+export async function getDemoTrades(book: Book = "kalshi"): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
+  return load(`trades:${book}`, "Paper trades", (client) =>
     fetchAllPages(
-      (offset, limit) => client.getTrades({ environment: getResearchEnvironment(), limit, offset }),
+      (offset, limit) =>
+        client.getTrades({ environment: getResearchEnvironment(), venue: venueParam(book), limit, offset }),
       MAX_ROWS,
       (item) => item.demo_trade_id
     )
   );
 }
 
-export async function getPerformanceSummary(): Promise<ResearchResult<PerformanceSummaryDto>> {
-  return load("performance:summary", "Performance summary", (client) =>
-    client.getPerformanceSummary({ environment: getResearchEnvironment() })
+/** The $1 best-venue paper strategy: per-book summary and its positions on every book. */
+export async function getBestVenue(): Promise<
+  ResearchResult<{ summary: BestVenueSummaryDto; trades: DemoTradeDto[] }>
+> {
+  return load("best-venue", "Best-venue strategy", async (client) => {
+    const [summary, trades] = await Promise.all([
+      client.getBestVenueSummary({ environment: getResearchEnvironment() }),
+      fetchAllPages(
+        (offset, limit) =>
+          client.getTrades({
+            environment: getResearchEnvironment(),
+            venue: "all",
+            strategy_id: BEST_STRATEGY_ID,
+            limit,
+            offset
+          }),
+        MAX_ROWS,
+        (item) => item.demo_trade_id
+      )
+    ]);
+    return { summary, trades: trades.items };
+  });
+}
+
+export async function getPerformanceSummary(book: Book = "kalshi"): Promise<ResearchResult<PerformanceSummaryDto>> {
+  return load(`performance:summary:${book}`, "Performance summary", (client) =>
+    client.getPerformanceSummary({ environment: getResearchEnvironment(), venue: venueParam(book) })
   );
 }
 
-export async function getPerformanceSeries(): Promise<ResearchResult<PerformancePointDto[]>> {
-  return load("performance:series", "Performance series", (client) =>
-    client.getPerformanceSeries({ bucket: "day", environment: getResearchEnvironment() })
+export async function getPerformanceSeries(book: Book = "kalshi"): Promise<ResearchResult<PerformancePointDto[]>> {
+  return load(`performance:series:${book}`, "Performance series", (client) =>
+    client.getPerformanceSeries({ bucket: "day", environment: getResearchEnvironment(), venue: venueParam(book) })
   );
 }
 
@@ -221,16 +266,16 @@ export async function getMonitoring(): Promise<ResearchResult<MonitoringDto>> {
 }
 
 /** Closing-line evidence (`clv-v1`): evidence about the method, never P&L. */
-export async function getClosingLine(): Promise<ResearchResult<ClosingLineReportDto>> {
-  return load("closing-line", "Closing-line evidence", (client) =>
-    client.getClosingLine({ environment: getResearchEnvironment(), limit: 100 })
+export async function getClosingLine(book: Book = "kalshi"): Promise<ResearchResult<ClosingLineReportDto>> {
+  return load(`closing-line:${book}`, "Closing-line evidence", (client) =>
+    client.getClosingLine({ environment: getResearchEnvironment(), venue: venueParam(book), limit: 100 })
   );
 }
 
 /** Closing-line value of the paper trades themselves (`clv-trades-v1`); evidence, not P&L. */
-export async function getTradeClosingLine(): Promise<ResearchResult<TradeClosingLineReportDto>> {
-  return load("closing-line:trades", "Paper-trade closing-line value", (client) =>
-    client.getTradeClosingLine({ environment: getResearchEnvironment() })
+export async function getTradeClosingLine(book: Book = "kalshi"): Promise<ResearchResult<TradeClosingLineReportDto>> {
+  return load(`closing-line:trades:${book}`, "Paper-trade closing-line value", (client) =>
+    client.getTradeClosingLine({ environment: getResearchEnvironment(), venue: venueParam(book) })
   );
 }
 
