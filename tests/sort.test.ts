@@ -24,7 +24,7 @@ describe("table sort values", () => {
   });
 
   it("treats placeholders as empty and text case-insensitively", () => {
-    for (const empty of [null, undefined, "", "—", "n/a", "pending"]) {
+    for (const empty of [null, undefined, "", "—", "n/a"]) {
       expect(normalizeSortValue(empty)).toBeNull();
     }
     expect(normalizeSortValue("Main line")).toBe("main line");
@@ -79,5 +79,28 @@ describe("header click cycle", () => {
     expect(second).toEqual({ key: "ev", direction: "asc", flipped: true });
     expect(nextSort(second, "ev", "+0.40¢")).toEqual({ key: null, direction: "asc" });
     expect(nextSort(second, "event", "Knicks at Bucks")).toEqual({ key: "event", direction: "asc" });
+  });
+});
+
+describe("review fixes: edges, ages and status words", () => {
+  it("sorts edge points by signed value and ages by duration", async () => {
+    const { normalizeSortValue, sortRows } = await import("@/lib/ui/sort");
+    expect(normalizeSortValue("-5.0 pts")).toBe(-5);
+    expect(normalizeSortValue("+3.4 pts")).toBe(3.4);
+    expect(sortRows(["-1.0 pts", "+3.4 pts", "-5.0 pts"], (v) => v, "asc")).toEqual([
+      "-5.0 pts",
+      "-1.0 pts",
+      "+3.4 pts"
+    ]);
+    expect(normalizeSortValue("12s old")).toBe(12);
+    expect(normalizeSortValue("1.5m old")).toBe(90);
+    expect(normalizeSortValue("2.0h old")).toBe(7200);
+  });
+
+  it("sorts real status words as text, not as blanks", async () => {
+    const { normalizeSortValue } = await import("@/lib/ui/sort");
+    expect(normalizeSortValue("Pending")).toBe("pending");
+    expect(normalizeSortValue("unknown")).toBe("unknown");
+    expect(normalizeSortValue("—")).toBeNull();
   });
 });

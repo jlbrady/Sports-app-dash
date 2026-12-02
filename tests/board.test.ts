@@ -203,3 +203,25 @@ describe("board components", () => {
     expect(markup).toContain('href="https://www.espn.com/watch/"');
   });
 });
+
+describe("review fixes", () => {
+  it("never guesses the regional network when any national feed, streaming included, is listed", () => {
+    const prime = [{ name: "Prime Video", kind: "streaming" as const, market: "national" as const }];
+    expect(withUsualChannel(prime, "MSG", "away")).toEqual(prime);
+  });
+
+  it("labels tomorrow by calendar day across daylight-saving changes", () => {
+    // 23:30 EST Sat Mar 7 2026: DST starts Mar 8, so +24 h lands on Mar 9.
+    const springNight = new Date("2026-03-08T04:30:00Z");
+    expect(dayLabel(new Date("2026-03-08T17:00:00Z"), springNight)).toBe("Tomorrow");
+    // 00:30 EDT Sun Nov 1 2026: the day is 25 h long, so +24 h is still Nov 1.
+    const fallNight = new Date("2026-11-01T04:30:00Z");
+    expect(dayLabel(new Date("2026-11-02T17:00:00Z"), fallNight)).toBe("Tomorrow");
+  });
+
+  it("reads ncaa.com's json array only, falling back to its last URL", () => {
+    const renamed =
+      '"other":"https:\\/\\/sdataprod.ncaa.com?meta=Elsewhere" "json":["https:\\/\\/sdataprod.ncaa.com?meta=A","https:\\/\\/sdataprod.ncaa.com?meta=NCAA_contests_web"]';
+    expect(extractNcaaJsonEndpoint(renamed)).toBe("https://sdataprod.ncaa.com?meta=NCAA_contests_web");
+  });
+});

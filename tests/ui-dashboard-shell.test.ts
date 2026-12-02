@@ -78,3 +78,11 @@ describe("DashboardShell layout", () => {
     expect(markup).not.toContain("Signal confidence");
   });
 });
+
+describe("DashboardShell robustness", () => {
+  it("renders a payload without sourceHealth instead of crashing", () => {
+    const partial = { ...payload, sourceHealth: undefined } as unknown as DashboardPayload;
+    const markup = renderToStaticMarkup(createElement(DashboardShell, { initialData: partial }));
+    expect(markup).toContain("Data feeds: all 0 working");
+  });
+});

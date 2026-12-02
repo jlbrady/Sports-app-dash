@@ -57,13 +57,21 @@ export function formatShortDate(value: string | null | undefined): string | null
 /** "Today", "Tomorrow" or "Friday, Dec 5", in Eastern time. */
 export function dayLabel(value: Date, now: Date): string {
   const key = dayKeyFormatter.format(value);
-  if (key === dayKeyFormatter.format(now)) {
+  const today = dayKeyFormatter.format(now);
+  if (key === today) {
     return "Today";
   }
-  if (key === dayKeyFormatter.format(new Date(now.getTime() + 86_400_000))) {
+  if (key === nextCalendarDay(today)) {
     return "Tomorrow";
   }
   return dayLabelFormatter.format(value);
+}
+
+/** The Eastern calendar day after "YYYY-MM-DD" (DST-safe: calendar math, not +24 h). */
+function nextCalendarDay(key: string): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return next.toISOString().slice(0, 10);
 }
 
 /** "in 3 h 20 min", "in 2 days", "now" (for a featured upcoming game). */

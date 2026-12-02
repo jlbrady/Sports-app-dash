@@ -91,7 +91,10 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
       window.clearInterval(poll);
       window.clearInterval(clock);
     };
-  }, [refreshData]);
+    // Mount once: refreshData is an effect event (a new function each render). Listing it
+    // would restart the 60 s poll on every 30 s clock tick, so the poll would never fire.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const leagues = Array.from(new Set(data.teams.map((team) => team.league))) as DashboardLeague[];
   const teams = data.teams
@@ -103,7 +106,8 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
     );
   const liveCount = data.teams.filter((team) => team.state === "live").length;
   const weekCount = data.teams.filter((team) => team.state === "upcoming").length + liveCount;
-  const feedProblems = data.sourceHealth.filter(
+  const health = data.sourceHealth ?? [];
+  const feedProblems = health.filter(
     (source) => source.status !== "ok" && !isIdleSource(source)
   );
   const updated = new Date(data.generatedAt);
@@ -221,12 +225,12 @@ export function DashboardShell({ initialData }: { initialData: DashboardPayload 
             sx={{ color: "text.secondary" }}
           >
             {feedProblems.length === 0
-              ? `Data feeds: all ${data.sourceHealth.length} working`
-              : `Data feeds: ${feedProblems.length} of ${data.sourceHealth.length} need attention`}
+              ? `Data feeds: all ${health.length} working`
+              : `Data feeds: ${feedProblems.length} of ${health.length} need attention`}
           </Button>
           <Collapse id="board-feeds" in={showFeeds}>
             <Box sx={{ mt: 1 }}>
-              <SourceHealthPanel health={data.sourceHealth} />
+              <SourceHealthPanel health={health} />
             </Box>
           </Collapse>
         </Box>

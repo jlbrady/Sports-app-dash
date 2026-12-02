@@ -6,8 +6,9 @@
 export type SortValue = string | number | boolean | null | undefined;
 export type SortDirection = "asc" | "desc";
 
-const EMPTY = new Set(["", "—", "–", "-", "n/a", "na", "none", "unknown", "pending"]);
-const NUMERIC = /^[+\-−]?\s*[$€£]?\s*[+\-−]?\s*\d[\d,]*(\.\d+)?\s*(¢|%|c|ms|s|x|bp)?$/i;
+// Placeholders only: real words such as "Pending" or "unknown" sort as text.
+const EMPTY = new Set(["", "—", "–", "-", "n/a"]);
+const NUMERIC = /^[+\-−]?\s*[$€£]?\s*[+\-−]?\s*\d[\d,]*(\.\d+)?\s*(¢|%|c|ms|s|x|bp|pts?|points?)?$/i;
 
 // Durations as shown in the tables: "45s", "3m 10s", "2h 5m", "1d 4h".
 const DURATION = /^(?:(\d+(?:\.\d+)?)\s*d)?\s*(?:(\d+(?:\.\d+)?)\s*h)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in)?)?\s*(?:(\d+(?:\.\d+)?)\s*s)?$/i;
@@ -31,7 +32,8 @@ export function normalizeSortValue(value: SortValue): number | string | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;
   }
-  const text = value.trim();
+  // "12s old", "3m ago": the age itself.
+  const text = value.trim().replace(/\s+(old|ago)$/i, "");
   if (EMPTY.has(text.toLowerCase())) {
     return null;
   }

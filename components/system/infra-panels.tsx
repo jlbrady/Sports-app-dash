@@ -76,8 +76,8 @@ export function ProcessesPanel({ system }: { system: SystemHealthDto }) {
 }
 
 type ContainerRow =
-  | { kind: "container"; name: string; state: string; ok: boolean; upSeconds: number | null; restarts: number }
-  | { kind: "service"; name: string; state: string; ok: boolean; upSeconds: null; restarts: null };
+  | { kind: "container"; id: string; name: string; state: string; ok: boolean; upSeconds: number | null; restarts: number }
+  | { kind: "service"; id: string; name: string; state: string; ok: boolean; upSeconds: null; restarts: null };
 
 export function ContainersPanel({ system }: { system: SystemHealthDto }) {
   const now = Date.parse(system.generated_at ?? "") || Date.now();
@@ -86,6 +86,7 @@ export function ContainersPanel({ system }: { system: SystemHealthDto }) {
       const started = c.started_at ? Date.parse(c.started_at) : NaN;
       return {
         kind: "container",
+        id: c.name, // unique; two containers can share a compose service name
         name: c.service ?? c.name,
         state: c.oom_killed ? "out of memory" : (c.state ?? "unknown"),
         ok: Boolean(c.running && !c.oom_killed),
@@ -94,7 +95,7 @@ export function ContainersPanel({ system }: { system: SystemHealthDto }) {
       };
     }),
     ...Object.entries(system.host?.services ?? {}).map(
-      ([name, state]): ContainerRow => ({ kind: "service", name, state, ok: state === "active", upSeconds: null, restarts: null })
+      ([name, state]): ContainerRow => ({ kind: "service", id: name, name, state, ok: state === "active", upSeconds: null, restarts: null })
     )
   ];
   const { rows, sort, onSort } = useTableSort(rowsIn, {
@@ -118,7 +119,7 @@ export function ContainersPanel({ system }: { system: SystemHealthDto }) {
           </TableHead>
           <TableBody>
             {rows.map((r) => (
-              <TableRow key={`${r.kind}:${r.name}`}>
+              <TableRow key={`${r.kind}:${r.id}`}>
                 <TableCell sx={mono}>{r.name}</TableCell>
                 <TableCell>
                   <StatusPill label={r.state} status={r.ok ? "ok" : "critical"} />

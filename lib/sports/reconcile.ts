@@ -136,7 +136,10 @@ function reconcileTeam(teamKey: TeamKey, snapshots: SourceSnapshot[]): Dashboard
     homeAway: baseCandidate.homeAway,
     startTime: scheduleCandidate?.startTime ?? baseCandidate.startTime,
     score: state === "live" ? scoreCandidate?.score ?? baseCandidate.score : baseCandidate.score,
-    broadcasts: withUsualChannel(broadcastChoice.broadcasts, team.regionalNetwork, baseCandidate.homeAway),
+    broadcasts:
+      broadcastChoice.source === "manual"
+        ? broadcastChoice.broadcasts // an owner's override is authoritative
+        : withUsualChannel(broadcastChoice.broadcasts, team.regionalNetwork, baseCandidate.homeAway),
     gameUrl: candidates.find((c) => c.gameUrl && matchesEvent(c, baseCandidate))?.gameUrl ?? null,
     statusText: state === "live" ? scoreCandidate?.statusText ?? baseCandidate.statusText ?? null : null,
     seasonContext,
@@ -268,9 +271,9 @@ export function withUsualChannel(
   if (!regionalNetwork || (side !== "home" && side !== "away")) {
     return broadcasts;
   }
-  const covered = broadcasts.some(
-    (b) => b.market === side || (b.market === "national" && b.kind === "tv")
-  );
+  // Any national feed (TV or a streaming exclusive such as Prime Video or Apple TV) or the
+  // team's own feed means the regional network is not a safe guess.
+  const covered = broadcasts.some((b) => b.market === side || b.market === "national");
   return covered
     ? broadcasts
     : [...broadcasts, { name: regionalNetwork, kind: "tv", market: side, inferred: true }];

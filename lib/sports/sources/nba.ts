@@ -11,6 +11,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot> {
   const nbaTeams = trackedTeams.filter((team) => team.league === "NBA");
   let parsedCount = 0;
+  const failures: string[] = [];
 
   // Schedule pages only. cdn.nba.com's scoreboard answers 403 (Akamai) from data-centre
   // networks including Vercel, so it was a permanent "degraded" feed; ESPN supplies the live
@@ -22,7 +23,8 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
       if (team.scheduleUrl) {
         try {
           pageCandidate = await fetchNbaScheduleCandidate(team.scheduleUrl, team, now);
-        } catch {
+        } catch (error) {
+          failures.push(error instanceof Error ? error.message : "NBA schedule page failed");
           pageCandidate = null;
         }
       }
@@ -35,10 +37,17 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
     })
   );
 
+  const pages = nbaTeams.filter((team) => team.scheduleUrl).length;
+  if (pages > 0 && failures.length === pages) {
+    // Every page failed: an outage, not an off-season (the board shows the cached copy).
+    throw new Error(failures[0]);
+  }
+
   return {
     source: "nba",
     stale: false,
     parsedCount,
+    ...(failures.length ? { error: `${failures.length} of ${pages} schedule pages failed: ${failures[0]}` } : {}),
     candidates: Object.fromEntries(pageEntries)
   };
 }

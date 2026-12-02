@@ -55,11 +55,16 @@ export async function fetchNcaaSnapshot(now = new Date()): Promise<SourceSnapsho
  * or the only URL on an older page.
  */
 export function extractNcaaJsonEndpoint(html: string) {
-  const urls = [...html.matchAll(/"(https:\\\/\\\/sdataprod\.ncaa\.com[^"]+)"/g)].map((match) =>
+  const array = html.match(/"json":\[([^\]]*)\]/)?.[1];
+  if (!array) {
+    return null;
+  }
+  const urls = [...array.matchAll(/"(https:\\\/\\\/sdataprod\.ncaa\.com[^"]+)"/g)].map((match) =>
     match[1].replaceAll("\\/", "/").replaceAll("\\u0026", "&").replaceAll('\\"', '"')
   );
 
-  return urls.find((url) => url.includes("GetContests")) ?? (urls.length === 1 ? urls[0] : null);
+  // The day's contests; else the array's last URL (contests come last in every version seen).
+  return urls.find((url) => url.includes("GetContests")) ?? urls.at(-1) ?? null;
 }
 
 function collectContestObjects(value: JsonLike): Array<Record<string, JsonLike>> {
