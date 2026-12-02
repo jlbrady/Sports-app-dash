@@ -379,6 +379,8 @@ export interface OpportunityView {
 /** Another book's candidate for the same game when the best-venue strategy entered. */
 export interface BestVenueAlternativeView {
   bookLabel: string;
+  /** The candidate's line when it differs from the trade's ("Spread -2.5 AWAY"); null if same. */
+  lineLabel: string | null;
   qualified: boolean;
   askLabel: string;
   evPerContractLabel: string;
@@ -396,7 +398,7 @@ export interface TradeView {
   alternatives: BestVenueAlternativeView[];
   strategyLabel: string;
   /** "Taker" (ssd-paper-ev, fills at the ask) or "Maker" (ssd-paper-maker, resting bids). */
-  strategyKind: "Taker" | "Maker";
+  strategyKind: "Taker" | "Maker" | "Best venue";
   eventName: string;
   sport: string;
   league: string;

@@ -55,6 +55,7 @@ export default async function ResearchPerformancePage({ searchParams }: { search
           freshness.summary,
           freshness.series,
           freshness.tradeClv,
+          freshness.best,
           sourceStatus("server health", health)
         ]}
       />
@@ -151,21 +152,15 @@ export default async function ResearchPerformancePage({ searchParams }: { search
           </Box>
 
           <PerformanceBreakdown
-            description="The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
+            description={
+              book === "kalshi"
+                ? "The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
+                : "Strategies with positions on the selected book. The $1 best-venue strategy takes one position per game on the most lucrative book."
+            }
             groupHeader="Strategy"
             rows={view.breakdownByStrategy}
             title="By strategy"
           />
-
-          {best.data ? (
-            <BestVenuePanel
-              freshness={freshness.best}
-              summary={best.data.summary}
-              trades={best.data.trades.map(toTradeView)}
-            />
-          ) : (
-            <SourceNotice status={freshness.best} />
-          )}
 
           <PerformanceChart points={view.series} />
 
@@ -203,6 +198,17 @@ export default async function ResearchPerformancePage({ searchParams }: { search
           </Box>
         </>
       ) : null}
+
+      {/* Independent of the summary above: shown whenever its own data loads. */}
+      {best.data ? (
+        <BestVenuePanel
+          freshness={freshness.best}
+          summary={best.data.summary}
+          trades={best.data.trades.map(toTradeView)}
+        />
+      ) : (
+        <SourceNotice status={freshness.best} />
+      )}
     </Box>
   );
 }

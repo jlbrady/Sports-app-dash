@@ -206,28 +206,19 @@ export async function getObservations(
 }
 
 /**
- * Paper trades for a book. Kalshi: the Kalshi strategies (unchanged default). Novig/ProphetX:
- * the best-venue strategy's positions there (the only strategy trading them). All books:
- * every strategy, the best-venue one included.
+ * Paper trades for a book. Kalshi: the Kalshi strategies ($10 taker, retired maker; the
+ * unchanged default). Novig/ProphetX: the best-venue strategy's positions there (the only
+ * strategy trading them). All books: every strategy, the best-venue one included.
  */
 export async function getDemoTrades(book: Book = "kalshi"): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
-  return load(`trades:${book}`, "Paper trades", async (client) => {
-    const pages = (params: { venue?: string; strategy_id?: string }) =>
-      fetchAllPages(
-        (offset, limit) => client.getTrades({ environment: getResearchEnvironment(), ...params, limit, offset }),
-        MAX_ROWS,
-        (item) => item.demo_trade_id
-      );
-    if (book !== "all") {
-      return pages({ venue: venueParam(book) });
-    }
-    const [standard, best] = await Promise.all([
-      pages({ venue: "all" }),
-      pages({ venue: "all", strategy_id: BEST_STRATEGY_ID })
-    ]);
-    const items = [...standard.items, ...best.items];
-    return { items, total: standard.total + best.total, limit: items.length, offset: 0 };
-  });
+  return load(`trades:${book}`, "Paper trades", (client) =>
+    fetchAllPages(
+      (offset, limit) =>
+        client.getTrades({ environment: getResearchEnvironment(), venue: venueParam(book), limit, offset }),
+      MAX_ROWS,
+      (item) => item.demo_trade_id
+    )
+  );
 }
 
 /** The $1 best-venue paper strategy: per-book summary and its positions on every book. */

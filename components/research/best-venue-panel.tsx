@@ -53,7 +53,7 @@ export function BestVenuePanel({
     ev: (t) => t.evPerContractValue,
     expected: (t) => t.expectedPnlValue,
     result: (t) => (t.status === "open" ? null : t.netPnlValue),
-    others: (t) => t.alternatives.filter((a) => a.qualified).length,
+    others: (t) => t.alternatives.filter((a) => a.qualified && !a.lineLabel).length,
     opened: (t) => Date.parse(t.openedAtIso)
   });
   const booksHead = { sort: books.sort, onSort: books.onSort };
@@ -107,8 +107,8 @@ export function BestVenuePanel({
               Positions ({trades.length})
             </Typography>
             <Typography color="text.secondary" variant="caption">
-              Prices in cents per $1 contract. Other books: what each offered on the same game at entry; a book
-              without a price did not qualify (hover for why).
+              Prices in cents per $1 contract. Other books: what the other books offered on the same game at entry
+              (a different line is named in brackets); &ldquo;not eligible&rdquo; books did not qualify (hover for why).
             </Typography>
           </Box>
           <TableContainer sx={{ overflowX: "auto" }}>
@@ -149,17 +149,22 @@ export function BestVenuePanel({
                       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
                         {trade.alternatives.length === 0 ? (
                           <Typography color="text.secondary" variant="caption">
-                            No other book listed this line
+                            No other book listed this game
                           </Typography>
                         ) : (
                           trade.alternatives.map((alt, index) => (
-                            <Tooltip key={`${alt.bookLabel}-${index}`} title={alt.reason}>
+                            <Tooltip
+                              key={`${alt.bookLabel}-${index}`}
+                              title={
+                                alt.qualified
+                                  ? `Qualified (expected ${alt.expectedProfitLabel} on the position); ${trade.bookLabel} was more lucrative`
+                                  : `Not eligible: ${alt.reason}`
+                              }
+                            >
                               <Chip
-                                label={
-                                  alt.qualified
-                                    ? `${alt.bookLabel} ${alt.askLabel} · ${alt.evPerContractLabel}`
-                                    : `${alt.bookLabel} · not eligible`
-                                }
+                                label={`${alt.bookLabel}${alt.lineLabel ? ` (${alt.lineLabel})` : ""} ${
+                                  alt.qualified ? `${alt.askLabel} · ${alt.evPerContractLabel}` : "· not eligible"
+                                }`}
                                 size="small"
                                 variant="outlined"
                               />

@@ -50,6 +50,7 @@ describe("book in view models", () => {
       })
     ).toEqual({
       bookLabel: "Kalshi",
+      lineLabel: null,
       qualified: true,
       askLabel: "50.0¢",
       evPerContractLabel: "+4.00¢",
@@ -95,12 +96,11 @@ describe("requests per book", () => {
     expect(urls[2]).toContain("venue=prophetx");
   });
 
-  it("merges the best-venue strategy into All books", async () => {
-    const result = await getDemoTrades("all");
-    expect(result.data?.items.map((t) => t.demo_trade_id).sort()).toEqual(["best-1", "std-1"]);
-    expect(result.data?.total).toBe(2);
-    expect(urls.every((url) => url.includes("venue=all"))).toBe(true);
-    expect(urls.some((url) => url.includes(`strategy_id=${BEST_STRATEGY_ID}`))).toBe(true);
+  it("asks for everything with venue=all (the backend includes the best-venue strategy)", async () => {
+    await getDemoTrades("all");
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("venue=all");
+    expect(urls[0]).not.toContain("strategy_id");
   });
 });
 
@@ -129,10 +129,20 @@ describe("best-venue trades", () => {
       is_simulated: true,
       data_environment: "live",
       venue: "prophetx",
-      entry_alternatives: [{ venue: "kalshi", qualified: true, reason: "r", ask: "0.52", ev_per_contract: "0.01", expected_profit: "0.02" }]
+      market: { market_id: "m", market_type: "SPREAD", period: "FULL_GAME", strike: "-2.5", is_live: false, venue: "prophetx", venue_ticker: "x", yes_side: "HOME" },
+      entry_alternatives: [
+        { venue: "prophetx", qualified: true, reason: "r", market_type: "TOTAL", strike: "44.5", side: "OVER" },
+        { venue: "novig", qualified: false, reason: "stale reference", market_type: "MONEY", strike: null, side: "HOME" },
+        { venue: "kalshi", qualified: true, reason: "r", ask: "0.52", ev_per_contract: "0.01", expected_profit: "0.02", market_type: "SPREAD", strike: "-2.5", side: "HOME" }
+      ]
     } as unknown as DemoTradeDto);
     expect(view.bookLabel).toBe("ProphetX");
     expect(view.isBestVenue).toBe(true);
-    expect(view.alternatives.map((a) => a.bookLabel)).toEqual(["Kalshi"]);
+    expect(view.strategyKind).toBe("Best venue");
+    // The chosen book's own other lines are dropped; the same line comes first, others are named.
+    expect(view.alternatives.map((a) => [a.bookLabel, a.lineLabel])).toEqual([
+      ["Kalshi", null],
+      ["Novig", "ML HOME"]
+    ]);
   });
 });

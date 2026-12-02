@@ -473,10 +473,11 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
   return {
     bookLabel: bookLabel(dto.venue ?? dto.market?.venue),
     isBestVenue: dto.strategy_id === BEST_STRATEGY_ID,
-    alternatives: (dto.entry_alternatives ?? []).map(toAlternativeView),
+    alternatives: otherBooks(dto).map((alt) => toAlternativeView(alt, dto)),
     id: dto.demo_trade_id,
     strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
-    strategyKind: dto.strategy_id === MAKER_STRATEGY_ID ? "Maker" : "Taker",
+    strategyKind:
+      dto.strategy_id === MAKER_STRATEGY_ID ? "Maker" : dto.strategy_id === BEST_STRATEGY_ID ? "Best venue" : "Taker",
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
@@ -1144,11 +1145,40 @@ function decimalOrNull(value: string | number | null | undefined): number | null
   return Number.isFinite(number) ? number : null;
 }
 
+/**
+ * The other books' candidates at entry: the same game on a different book (the chosen book's
+ * own other lines are not alternatives). Same-line candidates first.
+ */
+function otherBooks(dto: DemoTradeDto): BestVenueCandidateDto[] {
+  const venue = (dto.venue ?? dto.market?.venue ?? "kalshi").toLowerCase();
+  return (dto.entry_alternatives ?? [])
+    .filter((alt) => (alt.venue ?? "kalshi").toLowerCase() !== venue)
+    .sort((a, b) => Number(!sameLine(a, dto)) - Number(!sameLine(b, dto)));
+}
+
+function sameLine(alt: BestVenueCandidateDto, dto: DemoTradeDto): boolean {
+  const strike = (value: unknown) => (value === null || value === undefined || value === "" ? null : Number(value));
+  return (
+    (alt.market_type ?? "").toUpperCase() === (dto.market?.market_type ?? "").toUpperCase() &&
+    strike(alt.strike) === strike(dto.market?.strike) &&
+    (alt.side ?? "").toUpperCase() === (dto.selection ?? "").toUpperCase()
+  );
+}
+
+const MARKET_SHORT: Record<string, string> = { MONEY: "ML", SPREAD: "Spread", TOTAL: "Total" };
+
 /** Another book's candidate at entry, formatted (prices in cents per $1 contract). */
-export function toAlternativeView(candidate: BestVenueCandidateDto): BestVenueAlternativeView {
+export function toAlternativeView(candidate: BestVenueCandidateDto, trade?: DemoTradeDto): BestVenueAlternativeView {
   const profit = decimalOrNull(candidate.expected_profit);
+  const line =
+    trade && !sameLine(candidate, trade)
+      ? [MARKET_SHORT[(candidate.market_type ?? "").toUpperCase()] ?? candidate.market_type, candidate.strike, candidate.side]
+          .filter(Boolean)
+          .join(" ")
+      : null;
   return {
     bookLabel: bookLabel(candidate.venue),
+    lineLabel: line,
     qualified: Boolean(candidate.qualified),
     askLabel: formatCents(decimalOrNull(candidate.ask), { digits: 1 }),
     evPerContractLabel: formatCents(decimalOrNull(candidate.ev_per_contract), { signed: true, digits: 2 }),
