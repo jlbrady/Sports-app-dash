@@ -39,6 +39,7 @@ const RULES: Rule[] = [
   { test: /sportsnet|\bsn1?\b|\bsn ?now\b/i, label: "Sportsnet+ (Canada)", url: "https://watch.sportsnet.ca/" },
   { test: /\btsn\b/i, label: "TSN+ (Canada)", url: "https://www.tsn.ca/live" },
   { test: /\btva\b/i, label: "TVA Sports (Canada)", url: "https://www.tvasports.ca/" },
+  { test: /nfl network|nfl\+|\bnfln\b/i, label: "NFL+", url: "https://www.nfl.com/plus/" },
   { test: /nba tv|league pass/i, label: "NBA League Pass", url: "https://www.nba.com/watch/league-pass-stream" },
   { test: /nhl network|nhl\.tv/i, label: "NHL.tv", url: "https://www.nhl.com/tv" },
   { test: /mlb network|mlb\.tv/i, label: "MLB.tv", url: "https://www.mlb.com/tv" }
@@ -58,6 +59,8 @@ export function leaguePackage(league: DashboardLeague): WatchLink | null {
       return { label: "ESPN+ (NHL Power Play)", url: "https://plus.espn.com/nhl" };
     case "MLB":
       return { label: "MLB.tv", url: "https://www.mlb.com/tv" };
+    case "NFL":
+      return { label: "NFL Sunday Ticket", url: "https://tv.youtube.com/nfl-sunday-ticket/" };
     default:
       return null;
   }

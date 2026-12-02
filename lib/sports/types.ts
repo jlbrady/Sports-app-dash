@@ -7,9 +7,12 @@ export type TeamKey =
   | "rangers"
   | "red-sox"
   | "celtics"
-  | "bruins";
+  | "bruins"
+  | "jets"
+  | "giants"
+  | "patriots";
 
-export type DashboardLeague = "MLB" | "NBA" | "NHL" | "NCAAF" | "NCAAMB" | "NCAAH";
+export type DashboardLeague = "MLB" | "NBA" | "NHL" | "NFL" | "NCAAF" | "NCAAMB" | "NCAAH";
 export type DashboardState = "live" | "upcoming" | "season-complete" | "source-error";
 export type CandidateState = "live" | "upcoming" | "final";
 export type HomeAway = "home" | "away" | "neutral" | null;

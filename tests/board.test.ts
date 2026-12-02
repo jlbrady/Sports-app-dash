@@ -95,6 +95,9 @@ describe("where to watch", () => {
     expect(watchLink("MyMi")).toBeNull();
     expect(leaguePackage("NBA")?.label).toBe("NBA League Pass");
     expect(leaguePackage("NCAAF")).toBeNull();
+    expect(leaguePackage("NFL")?.label).toBe("NFL Sunday Ticket");
+    expect(watchLink("NFL Network")?.label).toBe("NFL+");
+    expect(watchLink("Prime Video")?.label).toBe("Prime Video");
   });
 
   it("adds the regional network only when no national TV or team-side feed is listed", () => {

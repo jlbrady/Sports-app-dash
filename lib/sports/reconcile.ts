@@ -395,6 +395,8 @@ function getRelevantSources(league: DashboardTeam["league"]) {
       return ["nba", "espn"];
     case "NHL":
       return ["nhl"];
+    case "NFL":
+      return ["espn"];
     case "NCAAF":
       return ["espn", "mgoblue"];
     default:
