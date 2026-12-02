@@ -1,3 +1,4 @@
+import { compareSortValues } from "@/lib/ui/sort";
 import type {
   DataEnvironment,
   DemoTradeDto,
@@ -811,7 +812,16 @@ export function countPositiveExpectedReturns(views: OpportunityView[]) {
   ).length;
 }
 
-export type OpportunitySortKey = "expectedReturn" | "edge" | "detected" | "event";
+export type OpportunitySortKey =
+  | "expectedReturn"
+  | "edge"
+  | "detected"
+  | "event"
+  | "market"
+  | "selection"
+  | "ask"
+  | "fair"
+  | "status";
 
 export function sortOpportunities(
   views: OpportunityView[],
@@ -831,6 +841,16 @@ export function sortOpportunities(
         );
       case "event":
         return left.eventName.localeCompare(right.eventName) * factor;
+      case "market":
+        return compareSortValues(left.marketLabel, right.marketLabel, direction);
+      case "selection":
+        return compareSortValues(left.selectionLabel, right.selectionLabel, direction);
+      case "ask":
+        return compareSortValues(left.marketPriceCents, right.marketPriceCents, direction);
+      case "fair":
+        return compareSortValues(left.fairProbabilityCents, right.fairProbabilityCents, direction);
+      case "status":
+        return compareSortValues(left.statusLabel, right.statusLabel, direction);
       default:
         // Rows with a stale reference always sort below current ones.
         if (left.referenceValid !== right.referenceValid) {

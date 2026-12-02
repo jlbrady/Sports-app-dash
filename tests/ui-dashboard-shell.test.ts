@@ -40,12 +40,13 @@ describe("DashboardShell", () => {
     expect(markup).toContain('id="main-content"');
   });
 
-  it("renders the football card with its season context", () => {
+  it("renders the team tile with its season context", () => {
     const markup = renderToStaticMarkup(createElement(DashboardShell, { initialData: payload }));
 
-    expect(markup).toContain("Season context");
+    expect(markup).toContain("Teams");
     expect(markup).toContain("#19 AP Poll");
     expect(markup).toContain("1st in Big Ten");
+    expect(markup).toContain("2-0");
   });
 
   it("gives the league filter an accessible name and the status panel a live region", () => {
@@ -62,6 +63,18 @@ describe("DashboardShell", () => {
     );
 
     expect(empty).toContain("No teams on the board");
-    expect(empty).toContain("Force refresh");
+    expect(empty).toContain("Refresh");
+  });
+});
+
+describe("DashboardShell layout", () => {
+  it("features the next game, lists it in this week's schedule and keeps feed health as a footnote", () => {
+    const markup = renderToStaticMarkup(createElement(DashboardShell, { initialData: payload }));
+
+    expect(markup).toContain("Next up");
+    expect(markup).toContain("This week");
+    expect(markup).toContain("vs Oklahoma");
+    expect(markup).toContain("Data feeds: all 0 working");
+    expect(markup).not.toContain("Signal confidence");
   });
 });

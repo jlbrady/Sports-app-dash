@@ -87,3 +87,64 @@ describe("reconcileDashboard", () => {
     });
   });
 });
+
+describe("broadcasts the tracked team's fans can watch", () => {
+  const game = {
+    teamKey: "knicks" as const,
+    state: "upcoming" as const,
+    opponent: "Milwaukee Bucks",
+    homeAway: "away" as const,
+    startTime: "2026-12-03T01:00:00Z",
+    scoreSource: "espn" as const,
+    scheduleSource: "espn" as const,
+    broadcastSource: "espn" as const
+  };
+
+  it("drops the opponent's local feed and shows the team's usual channel instead", () => {
+    const payload = reconcileDashboard([
+      makeSnapshot("espn", {
+        knicks: makeCandidate({
+          ...game,
+          broadcasts: [
+            { name: "MyMi", kind: "tv", market: "home" },
+            { name: "Bucks App", kind: "streaming", market: "home" }
+          ],
+          gameUrl: "https://www.espn.com/nba/game/_/gameId/401910080"
+        })
+      })
+    ]);
+    const knicks = payload.teams.find((team) => team.teamKey === "knicks");
+
+    expect(knicks?.broadcasts).toEqual([{ name: "MSG", kind: "tv", market: "away", inferred: true }]);
+    expect(knicks?.gameUrl).toBe("https://www.espn.com/nba/game/_/gameId/401910080");
+  });
+
+  it("keeps national feeds and the team's own side", () => {
+    const payload = reconcileDashboard([
+      makeSnapshot("espn", {
+        knicks: makeCandidate({
+          ...game,
+          broadcasts: [
+            { name: "ESPN", kind: "tv", market: "national" },
+            { name: "MSG", kind: "tv", market: "away" },
+            { name: "MyMi", kind: "tv", market: "home" }
+          ]
+        })
+      })
+    ]);
+    const knicks = payload.teams.find((team) => team.teamKey === "knicks");
+
+    expect(knicks?.broadcasts.map((b) => b.name)).toEqual(["ESPN", "MSG"]);
+  });
+
+  it("keeps a team's season context when it has no game in the window", () => {
+    const context = { record: "94-68", ranking: null, lastResult: null };
+    const payload = reconcileDashboard([
+      { ...makeSnapshot("espn", {}), contexts: { yankees: context } }
+    ]);
+    const yankees = payload.teams.find((team) => team.teamKey === "yankees");
+
+    expect(yankees?.state).toBe("season-complete");
+    expect(yankees?.seasonContext).toEqual(context);
+  });
+});

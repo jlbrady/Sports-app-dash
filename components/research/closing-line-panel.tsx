@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Alert,
   Box,
@@ -12,6 +14,7 @@ import {
   Typography
 } from "@mui/material";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { EmptyState, Section } from "@/components/research/section";
 import type { ClosingLineView } from "@/lib/research/types";
 import { SourceNotice } from "@/components/research/source-notice";
@@ -30,7 +33,28 @@ const NUM = { textAlign: "right", whiteSpace: "nowrap" } as const;
 const VISIBLE_ROWS = 15;
 
 export function ClosingLinePanel({ view, freshness }: { view: ClosingLineView; freshness?: SourceStatus }) {
-  const rows = view.items.slice(0, VISIBLE_ROWS);
+  const items = useTableSort(view.items, {
+    event: (i) => i.eventName,
+    line: (i) => i.lineSourceLabel,
+    ask: (i) => i.entryAskLabel,
+    fee: (i) => i.entryFeeLabel,
+    edge: (i) => i.entryRawEdgeLabel,
+    status: (i) => i.statusLabel,
+    close: (i) => i.closeFairLabel,
+    clv: (i) => i.netClvLabel
+  });
+  // Sorted across every item, then the first VISIBLE_ROWS shown.
+  const rows = items.rows.slice(0, VISIBLE_ROWS);
+  const cohorts = useTableSort(view.byLineSource, {
+    line: (c) => c.label,
+    candidates: (c) => c.candidates,
+    closed: (c) => c.closed,
+    events: (c) => c.closedEvents,
+    mean: (c) => c.meanLabel.split("±")[0],
+    evidence: (c) => c.sampleSufficient
+  });
+  const cohortHead = { sort: cohorts.sort, onSort: cohorts.onSort };
+  const itemHead = { sort: items.sort, onSort: items.onSort };
 
   return (
     <Section
@@ -89,16 +113,16 @@ export function ClosingLinePanel({ view, freshness }: { view: ClosingLineView; f
             <Table aria-label="Closing-line value by reference line" size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Reference line</TableCell>
-                  <TableCell sx={NUM}>Candidates</TableCell>
-                  <TableCell sx={NUM}>Closed</TableCell>
-                  <TableCell sx={NUM}>Closed events</TableCell>
-                  <TableCell sx={NUM}>Mean net CLV</TableCell>
-                  <TableCell>Evidence</TableCell>
+                  <SortableHeader id="line" {...cohortHead}>Reference line</SortableHeader>
+                  <SortableHeader id="candidates" sx={NUM} {...cohortHead}>Candidates</SortableHeader>
+                  <SortableHeader id="closed" sx={NUM} {...cohortHead}>Closed</SortableHeader>
+                  <SortableHeader id="events" sx={NUM} {...cohortHead}>Closed events</SortableHeader>
+                  <SortableHeader id="mean" sx={NUM} {...cohortHead}>Mean net CLV</SortableHeader>
+                  <SortableHeader id="evidence" {...cohortHead}>Evidence</SortableHeader>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {view.byLineSource.map((cohort) => (
+                {cohorts.rows.map((cohort) => (
                   <TableRow key={cohort.key}>
                     <TableCell sx={{ fontWeight: 600 }}>{cohort.label}</TableCell>
                     <TableCell sx={NUM}>{cohort.candidates}</TableCell>
@@ -121,14 +145,14 @@ export function ClosingLinePanel({ view, freshness }: { view: ClosingLineView; f
           <Table aria-label="Closing-line candidates" size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Event · market</TableCell>
-                <TableCell>Line</TableCell>
-                <TableCell sx={NUM}>Entry ask</TableCell>
-                <TableCell sx={NUM}>Fee</TableCell>
-                <TableCell sx={NUM}>Raw edge</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell sx={NUM}>Close fair</TableCell>
-                <TableCell sx={NUM}>Net CLV</TableCell>
+                <SortableHeader id="event" {...itemHead}>Event · market</SortableHeader>
+                <SortableHeader id="line" {...itemHead}>Line</SortableHeader>
+                <SortableHeader id="ask" sx={NUM} {...itemHead}>Entry ask</SortableHeader>
+                <SortableHeader id="fee" sx={NUM} {...itemHead}>Fee</SortableHeader>
+                <SortableHeader id="edge" sx={NUM} {...itemHead}>Raw edge</SortableHeader>
+                <SortableHeader id="status" {...itemHead}>Status</SortableHeader>
+                <SortableHeader id="close" sx={NUM} {...itemHead}>Close fair</SortableHeader>
+                <SortableHeader id="clv" sx={NUM} {...itemHead}>Net CLV</SortableHeader>
               </TableRow>
             </TableHead>
             <TableBody>

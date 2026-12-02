@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
  * healthy state when data is missing ("unknown" is never green).
  */
 export default async function SystemPage() {
-  const [{ overview, system }, monitoring] = await Promise.all([loadSystem({ includeBoard: true }), getMonitoring()]);
+  const [{ overview, system }, monitoring] = await Promise.all([loadSystem(), getMonitoring()]);
   const data = system.data;
   const checkedAt = new Date().toISOString();
 

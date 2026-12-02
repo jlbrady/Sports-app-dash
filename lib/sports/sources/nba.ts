@@ -1,33 +1,10 @@
 import { load } from "cheerio";
 
 import { trackedTeams } from "@/config/tracked-teams";
-import { fetchJson, fetchText } from "@/lib/sports/fetch-utils";
+import { fetchText } from "@/lib/sports/fetch-utils";
 import { chooseLiveOrNext, inferBroadcastKind, matchTeamAlias, normalizeBroadcasts } from "@/lib/sports/source-helpers";
 import { cleanLine, normalizeName } from "@/lib/sports/text-utils";
 import type { BroadcastInfo, SourceCandidate, SourceSnapshot } from "@/lib/sports/types";
-
-interface NbaScoreboardResponse {
-  scoreboard?: {
-    games?: NbaGame[];
-  };
-}
-
-interface NbaGame {
-  gameStatus?: number;
-  gameTimeUTC?: string;
-  homeTeam?: {
-    teamId?: number;
-    teamName?: string;
-    teamCity?: string;
-    score?: number;
-  };
-  awayTeam?: {
-    teamId?: number;
-    teamName?: string;
-    teamCity?: string;
-    score?: number;
-  };
-}
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -35,35 +12,9 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
   const nbaTeams = trackedTeams.filter((team) => team.league === "NBA");
   let parsedCount = 0;
 
-  // cdn.nba.com is blocked from some networks (Akamai 403). The schedule pages below are
-  // an independent path, so a scoreboard failure must not take the whole source down.
-  let scoreboardData: NbaScoreboardResponse = {};
-  let scoreboardError: unknown = null;
-
-  try {
-    scoreboardData = await fetchJson<NbaScoreboardResponse>(
-      "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
-    );
-  } catch (error) {
-    scoreboardError = error;
-  }
-
-  const scoreboardCandidates = new Map<string, SourceCandidate[]>();
-  for (const team of nbaTeams) {
-    scoreboardCandidates.set(team.teamKey, []);
-  }
-
-  for (const game of scoreboardData.scoreboard?.games ?? []) {
-    for (const team of nbaTeams) {
-      const candidate = toNbaScoreboardCandidate(game, team.leagueTeamId ?? 0, team.teamKey);
-
-      if (candidate) {
-        scoreboardCandidates.get(team.teamKey)?.push(candidate);
-        parsedCount += 1;
-      }
-    }
-  }
-
+  // Schedule pages only. cdn.nba.com's scoreboard answers 403 (Akamai) from data-centre
+  // networks including Vercel, so it was a permanent "degraded" feed; ESPN supplies the live
+  // score and state for the same games (lib/sports/sources/espn.ts).
   const pageEntries = await Promise.all(
     nbaTeams.map(async (team) => {
       let pageCandidate: SourceCandidate | null = null;
@@ -80,66 +31,18 @@ export async function fetchNbaSnapshot(now = new Date()): Promise<SourceSnapshot
         parsedCount += 1;
       }
 
-      const combined = [
-        ...(scoreboardCandidates.get(team.teamKey) ?? []),
-        ...(pageCandidate ? [pageCandidate] : [])
-      ];
-
-      return [team.teamKey, chooseLiveOrNext(combined, now) ?? null] as const;
+      return [team.teamKey, pageCandidate ? chooseLiveOrNext([pageCandidate], now) ?? null : null] as const;
     })
   );
-
-  if (parsedCount === 0 && scoreboardError) {
-    throw scoreboardError;
-  }
 
   return {
     source: "nba",
     stale: false,
     parsedCount,
-    ...(scoreboardError
-      ? { error: scoreboardError instanceof Error ? scoreboardError.message : "NBA scoreboard unavailable" }
-      : {}),
     candidates: Object.fromEntries(pageEntries)
   };
 }
 
-function toNbaScoreboardCandidate(
-  game: NbaGame,
-  teamId: number,
-  teamKey: SourceCandidate["teamKey"]
-) {
-  const isAway = game.awayTeam?.teamId === teamId;
-
-  if (!isAway && game.homeTeam?.teamId !== teamId) {
-    return null;
-  }
-
-  const tracked = isAway ? game.awayTeam : game.homeTeam;
-  const opponent = isAway ? game.homeTeam : game.awayTeam;
-  const state = mapNbaState(game.gameStatus);
-
-  if (!state) {
-    return null;
-  }
-
-  return {
-    teamKey,
-    state,
-    opponent: `${opponent?.teamCity ?? ""} ${opponent?.teamName ?? ""}`.trim() || null,
-    homeAway: isAway ? "away" : "home",
-    startTime: game.gameTimeUTC ?? null,
-    score: state === "live"
-      ? {
-          team: Number(tracked?.score ?? 0),
-          opponent: Number(opponent?.score ?? 0)
-        }
-      : null,
-    broadcasts: [],
-    scoreSource: "nba",
-    scheduleSource: "nba"
-  } satisfies SourceCandidate;
-}
 
 async function fetchNbaScheduleCandidate(scheduleUrl: string, team: (typeof trackedTeams)[number], now: Date) {
   const html = await fetchText(scheduleUrl);
@@ -286,14 +189,3 @@ function extractBroadcastsFromEvent(event: Record<string, JsonValue>): Broadcast
   return broadcasts;
 }
 
-function mapNbaState(gameStatus?: number) {
-  if (gameStatus === 2) {
-    return "live" as const;
-  }
-
-  if (gameStatus === 1) {
-    return "upcoming" as const;
-  }
-
-  return null;
-}

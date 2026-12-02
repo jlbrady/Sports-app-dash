@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Box,
   LinearProgress,
@@ -12,6 +14,7 @@ import {
 } from "@mui/material";
 
 import { Section } from "@/components/research/section";
+import { SortableHeader, useTableSort } from "@/components/sortable";
 import { StatusPill } from "@/components/system/status";
 import type { SystemHealthDto } from "@/lib/system/types";
 import { formatBytes, formatDuration } from "@/lib/system/view";
@@ -20,7 +23,13 @@ const mono = { fontFamily: "var(--font-mono)" } as const;
 
 /** Busiest processes over the host agent's last minute; a non-container one is a red flag. */
 export function ProcessesPanel({ system }: { system: SystemHealthDto }) {
-  const rows = system.host?.top_processes ?? [];
+  const { rows, sort, onSort } = useTableSort(system.host?.top_processes ?? [], {
+    process: (p) => p.name,
+    runs: (p) => p.container ?? "host system",
+    cpu: (p) => p.cpu_percent,
+    memory: (p) => p.rss_bytes
+  });
+  const head = { sort, onSort };
   return (
     <Section
       description="Share of the whole machine over the last minute. The API and runner run in containers; a busy system process usually means a fault."
@@ -31,10 +40,10 @@ export function ProcessesPanel({ system }: { system: SystemHealthDto }) {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Process</TableCell>
-              <TableCell>Runs in</TableCell>
-              <TableCell align="right">CPU</TableCell>
-              <TableCell align="right">Memory</TableCell>
+              <SortableHeader id="process" {...head}>Process</SortableHeader>
+              <SortableHeader id="runs" {...head}>Runs in</SortableHeader>
+              <SortableHeader align="right" id="cpu" {...head}>CPU</SortableHeader>
+              <SortableHeader align="right" id="memory" {...head}>Memory</SortableHeader>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -66,49 +75,61 @@ export function ProcessesPanel({ system }: { system: SystemHealthDto }) {
   );
 }
 
+type ContainerRow =
+  | { kind: "container"; name: string; state: string; ok: boolean; upSeconds: number | null; restarts: number }
+  | { kind: "service"; name: string; state: string; ok: boolean; upSeconds: null; restarts: null };
+
 export function ContainersPanel({ system }: { system: SystemHealthDto }) {
-  const containers = system.host?.containers ?? [];
-  const services = Object.entries(system.host?.services ?? {});
-  const now = Date.now();
+  const now = Date.parse(system.generated_at ?? "") || Date.now();
+  const rowsIn: ContainerRow[] = [
+    ...(system.host?.containers ?? []).map((c): ContainerRow => {
+      const started = c.started_at ? Date.parse(c.started_at) : NaN;
+      return {
+        kind: "container",
+        name: c.service ?? c.name,
+        state: c.oom_killed ? "out of memory" : (c.state ?? "unknown"),
+        ok: Boolean(c.running && !c.oom_killed),
+        upSeconds: c.running && Number.isFinite(started) ? (now - started) / 1000 : null,
+        restarts: c.restart_count ?? 0
+      };
+    }),
+    ...Object.entries(system.host?.services ?? {}).map(
+      ([name, state]): ContainerRow => ({ kind: "service", name, state, ok: state === "active", upSeconds: null, restarts: null })
+    )
+  ];
+  const { rows, sort, onSort } = useTableSort(rowsIn, {
+    name: (r) => r.name,
+    state: (r) => r.state,
+    up: (r) => r.upSeconds,
+    restarts: (r) => r.restarts
+  });
+  const head = { sort, onSort };
   return (
     <Section description="Docker containers and the system services they depend on." flush title="Containers and services">
       <TableContainer sx={{ overflowX: "auto" }}>
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>State</TableCell>
-              <TableCell align="right">Up for</TableCell>
-              <TableCell align="right">Restarts</TableCell>
+              <SortableHeader id="name" {...head}>Name</SortableHeader>
+              <SortableHeader id="state" {...head}>State</SortableHeader>
+              <SortableHeader align="right" id="up" {...head}>Up for</SortableHeader>
+              <SortableHeader align="right" id="restarts" {...head}>Restarts</SortableHeader>
             </TableRow>
           </TableHead>
           <TableBody>
-            {containers.map((c) => {
-              const started = c.started_at ? Date.parse(c.started_at) : NaN;
-              return (
-                <TableRow key={c.name}>
-                  <TableCell sx={mono}>{c.service ?? c.name}</TableCell>
-                  <TableCell>
-                    <StatusPill label={c.oom_killed ? "out of memory" : (c.state ?? "unknown")} status={c.running && !c.oom_killed ? "ok" : "critical"} />
-                  </TableCell>
-                  <TableCell align="right" sx={mono}>
-                    {c.running && Number.isFinite(started) ? formatDuration((now - started) / 1000) : "—"}
-                  </TableCell>
-                  <TableCell align="right" sx={mono}>{c.restart_count ?? 0}</TableCell>
-                </TableRow>
-              );
-            })}
-            {services.map(([name, state]) => (
-              <TableRow key={name}>
-                <TableCell sx={mono}>{name}</TableCell>
+            {rows.map((r) => (
+              <TableRow key={`${r.kind}:${r.name}`}>
+                <TableCell sx={mono}>{r.name}</TableCell>
                 <TableCell>
-                  <StatusPill label={state} status={state === "active" ? "ok" : "critical"} />
+                  <StatusPill label={r.state} status={r.ok ? "ok" : "critical"} />
                 </TableCell>
-                <TableCell align="right">system service</TableCell>
-                <TableCell align="right">—</TableCell>
+                <TableCell align="right" sx={r.kind === "container" ? mono : undefined}>
+                  {r.kind === "service" ? "system service" : r.upSeconds !== null ? formatDuration(r.upSeconds) : "—"}
+                </TableCell>
+                <TableCell align="right" sx={mono}>{r.restarts ?? "—"}</TableCell>
               </TableRow>
             ))}
-            {containers.length + services.length === 0 ? (
+            {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4}>Not reported.</TableCell>
               </TableRow>

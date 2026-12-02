@@ -3,6 +3,7 @@ import { trackedTeams } from "@/config/tracked-teams";
 import { fetchJson } from "@/lib/sports/fetch-utils";
 import { chooseLiveOrNext, inferBroadcastKind, matchTeamAlias, normalizeBroadcasts } from "@/lib/sports/source-helpers";
 import type {
+  BroadcastMarket,
   CandidateState,
   ScoreInfo,
   SeasonResult,
@@ -45,8 +46,13 @@ export interface EspnCompetition {
   date?: string;
   neutralSite?: boolean;
   competitors?: EspnCompetitor[];
-  broadcasts?: Array<{ names?: string[]; media?: { shortName?: string } }>;
-  geoBroadcasts?: Array<{ media?: { shortName?: string } }>;
+  broadcasts?: Array<{
+    names?: string[];
+    media?: { shortName?: string };
+    /** The scoreboard sends "national"/"home"/"away"; the schedule sends `{ type: "Home" }`. */
+    market?: string | { type?: string };
+  }>;
+  geoBroadcasts?: Array<{ media?: { shortName?: string }; market?: string | { type?: string } }>;
   venue?: { fullName?: string };
   status?: { type?: { state?: string; completed?: boolean; shortDetail?: string; description?: string } };
 }
@@ -55,6 +61,7 @@ export interface EspnEvent {
   id?: string;
   date?: string;
   name?: string;
+  links?: Array<{ href?: string; rel?: string[] }>;
   competitions?: EspnCompetition[];
   status?: { type?: { state?: string; completed?: boolean } };
 }
@@ -128,12 +135,14 @@ export async function fetchEspnSnapshot(now = new Date()): Promise<SourceSnapsho
 
       return {
         candidate: candidate ? { ...candidate, context: context ?? null } : null,
+        context: context ?? null,
         parsed: events.length
       };
     })
   );
 
   const candidates: Partial<Record<TeamKey, SourceCandidate | null>> = {};
+  const contexts: Partial<Record<TeamKey, TeamSeasonContext>> = {};
   let parsedCount = 0;
   let successes = 0;
   let failures = 0;
@@ -144,6 +153,9 @@ export async function fetchEspnSnapshot(now = new Date()): Promise<SourceSnapsho
     if (result.status === "fulfilled") {
       successes += 1;
       candidates[team.teamKey] = result.value.candidate;
+      if (result.value.context) {
+        contexts[team.teamKey] = result.value.context;
+      }
       parsedCount += result.value.parsed;
       return;
     }
@@ -162,7 +174,8 @@ export async function fetchEspnSnapshot(now = new Date()): Promise<SourceSnapsho
     source: "espn",
     stale: false,
     parsedCount,
-    candidates
+    candidates,
+    contexts
   };
 }
 
@@ -269,7 +282,8 @@ export function toEspnCandidate(event: EspnEvent, team: TrackedTeam): SourceCand
     scoreSource: "espn",
     scheduleSource: "espn",
     broadcastSource: broadcasts.length > 0 ? "espn" : undefined,
-    statusText: competition.status?.type?.shortDetail ?? competition.status?.type?.description ?? null
+    statusText: competition.status?.type?.shortDetail ?? competition.status?.type?.description ?? null,
+    gameUrl: espnGameUrl(event)
   } satisfies SourceCandidate;
 }
 
@@ -399,21 +413,42 @@ function readScoreValue(value: EspnCompetitor["score"]) {
 }
 
 function toEspnBroadcasts(competition: EspnCompetition) {
-  const names = [
-    ...(competition.broadcasts ?? []).flatMap((broadcast) => [
-      ...(broadcast.names ?? []),
-      broadcast.media?.shortName ?? ""
-    ]),
-    ...(competition.geoBroadcasts ?? []).map((broadcast) => broadcast.media?.shortName ?? "")
-  ].filter(Boolean);
+  const entries = [
+    ...(competition.broadcasts ?? []).flatMap((broadcast) =>
+      [...(broadcast.names ?? []), broadcast.media?.shortName ?? ""].map((name) => ({
+        name,
+        market: broadcast.market
+      }))
+    ),
+    ...(competition.geoBroadcasts ?? []).map((broadcast) => ({
+      name: broadcast.media?.shortName ?? "",
+      market: broadcast.market
+    }))
+  ].filter((entry) => Boolean(entry.name));
 
   return normalizeBroadcasts(
-    names.map((name) => ({
-      name,
-      kind: inferBroadcastKind(name),
-      market: "national" as const
+    entries.map((entry) => ({
+      name: entry.name,
+      kind: inferBroadcastKind(entry.name),
+      market: espnMarket(entry.market)
     }))
   );
+}
+
+/** ESPN's market for a broadcast: a team's local feed is "home"/"away", never national. */
+export function espnMarket(market: string | { type?: string } | undefined): BroadcastMarket {
+  const token = (typeof market === "string" ? market : market?.type ?? "").toLowerCase();
+
+  return token === "home" ? "home" : token === "away" ? "away" : "national";
+}
+
+/** The ESPN game page (gamecast, box score), from the event's own links. */
+export function espnGameUrl(event: EspnEvent): string | null {
+  const href = (event.links ?? [])
+    .map((link) => link.href ?? "")
+    .find((url) => /^https:\/\/www\.espn\.com\/[a-z-]+\/game\/_\/gameId\/\d+/.test(url));
+
+  return href ? href.replace(/(gameId\/\d+).*$/, "$1") : null;
 }
 
 function readEspnRecord(info: EspnTeamResponse | null) {

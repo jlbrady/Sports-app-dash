@@ -23,15 +23,6 @@ const NOW = Date.parse("2026-12-01T12:00:00Z");
 const okProbe: ApiProbe = { ok: true, status: 200, latencyMs: 180, error: null, checkedAt: "2026-12-01T12:00:00Z" };
 const liveReport = { source: "python-api" as const, fetchedAt: "2026-12-01T11:59:50Z", error: null };
 const build = { commit: "72cf198abcdef", region: "iad1", environment: "production" };
-const healthyBoard = {
-  sources: [
-    { source: "mlb", status: "ok" as const, stale: false, parsedCount: 3, candidateCount: 3 },
-    { source: "espn", status: "ok" as const, stale: false, parsedCount: 9, candidateCount: 9 }
-  ],
-  generatedAt: "2026-12-01T11:58:00Z",
-  error: null
-};
-
 const check = (id: string, group: string, status: SystemCheckDto["status"], summary = "s"): SystemCheckDto => ({
   id,
   group,
@@ -42,21 +33,19 @@ const check = (id: string, group: string, status: SystemCheckDto["status"], summ
 
 describe("website checks", () => {
   it("are healthy when the API answers fast, the report is fresh and the feeds are fine", () => {
-    const checks = websiteChecks({ probe: okProbe, report: liveReport, board: healthyBoard, build, now: NOW });
+    const checks = websiteChecks({ probe: okProbe, report: liveReport, build, now: NOW });
     expect(checks.map((c) => [c.id, c.status])).toEqual([
       ["website_api_probe", "ok"],
       ["website_report", "ok"],
-      ["website_board", "ok"],
       ["website_build", "ok"]
     ]);
-    expect(checks[3].summary).toBe("Commit 72cf198");
+    expect(checks[2].summary).toBe("Commit 72cf198");
   });
 
   it("flag an unreachable API as critical and an old cached report as a warning", () => {
     const checks = websiteChecks({
       probe: { ok: false, status: null, latencyMs: null, error: "fetch failed", checkedAt: "x" },
       report: { source: "stale", fetchedAt: "2026-12-01T10:00:00Z", error: "System health: 502" },
-      board: { sources: null, generatedAt: null, error: "timeout" },
       build: { commit: null, region: null, environment: null },
       now: NOW
     });
@@ -64,38 +53,12 @@ describe("website checks", () => {
     expect(byId.website_api_probe.status).toBe("critical");
     expect(byId.website_report.status).toBe("warn");
     expect(byId.website_report.summary).toContain("2h 0m");
-    expect(byId.website_board.status).toBe("unknown");
+    expect(byId.website_board).toBeUndefined();
   });
 
-  it("treat every Board feed failing as critical and some failing as a warning", () => {
-    const failing = {
-      ...healthyBoard,
-      sources: healthyBoard.sources.map((s) => ({ ...s, status: "error" as const, error: "HTTP 500" }))
-    };
-    const all = websiteChecks({ probe: okProbe, report: liveReport, board: failing, build, now: NOW });
-    expect(all.find((c) => c.id === "website_board")?.status).toBe("critical");
-
-    const one = { ...healthyBoard, sources: [failing.sources[0], healthyBoard.sources[1]] };
-    const some = websiteChecks({ probe: okProbe, report: liveReport, board: one, build, now: NOW });
-    const board = some.find((c) => c.id === "website_board");
-    expect(board?.status).toBe("warn");
-    expect(board?.detail).toContain("mlb: HTTP 500");
-  });
-
-  it("do not count an empty off-season feed as a fault", () => {
-    const offSeason = {
-      ...healthyBoard,
-      sources: [
-        { source: "mlb", status: "degraded" as const, stale: false, parsedCount: 0, candidateCount: 0 },
-        healthyBoard.sources[1]
-      ]
-    };
-    const board = websiteChecks({ probe: okProbe, report: liveReport, board: offSeason, build, now: NOW }).find(
-      (c) => c.id === "website_board"
-    );
-    expect(board?.status).toBe("ok");
-    expect(board?.summary).toBe("1 of 2 feeds returning games");
-    expect(board?.detail).toContain("No games listed (off-season or none scheduled): mlb.");
+  it("never include the Board's sports feeds (owner: board data must not affect system status)", () => {
+    const checks = websiteChecks({ probe: okProbe, report: liveReport, build, now: NOW });
+    expect(checks.some((c) => c.id.includes("board"))).toBe(false);
   });
 });
 

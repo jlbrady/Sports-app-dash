@@ -20,6 +20,8 @@ import {
 } from "@mui/material";
 import { Fragment, useMemo, useState } from "react";
 
+import { SortableHeader, useTableSort } from "@/components/sortable";
+
 import { EmptyState, Section } from "@/components/research/section";
 import type { TradeView } from "@/lib/research/types";
 import { sortTrades } from "@/lib/research/adapter";
@@ -156,8 +158,20 @@ function ExpandCell({ open, onToggle }: { open: boolean; onToggle: () => void })
   );
 }
 
-function OpenPositions({ trades }: { trades: TradeView[] }) {
+function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { rows: trades, sort, onSort } = useTableSort(rows, {
+    event: (t) => `${t.eventName} ${t.marketLabel} ${t.selectionLabel}`,
+    starts: (t) => (t.startsAtIso ? Date.parse(t.startsAtIso) : null),
+    ask: (t) => t.entryAskLabel,
+    contracts: (t) => t.quantityLabel,
+    fee: (t) => t.feePerContractLabel,
+    ev: (t) => t.evPerContractValue,
+    expected: (t) => t.expectedPnlValue,
+    line: (t) => t.lineSourceLabel,
+    opened: (t) => Date.parse(t.openedAtIso)
+  });
+  const head = { sort, onSort };
 
   if (trades.length === 0) {
     return (
@@ -176,15 +190,15 @@ function OpenPositions({ trades }: { trades: TradeView[] }) {
         <TableHead>
           <TableRow>
             <TableCell padding="checkbox" />
-            <TableCell>Event · market · selection</TableCell>
-            <TableCell>Starts</TableCell>
-            <TableCell sx={NUM}>Entry ask</TableCell>
-            <TableCell sx={NUM}>Contracts</TableCell>
-            <TableCell sx={NUM}>Fee / ct</TableCell>
-            <TableCell sx={NUM}>EV / ct</TableCell>
-            <TableCell sx={NUM}>Exp. P&amp;L</TableCell>
-            <TableCell>Line</TableCell>
-            <TableCell>Opened</TableCell>
+            <SortableHeader id="event" {...head}>Event · market · selection</SortableHeader>
+            <SortableHeader id="starts" {...head}>Starts</SortableHeader>
+            <SortableHeader id="ask" sx={NUM} {...head}>Entry ask</SortableHeader>
+            <SortableHeader id="contracts" sx={NUM} {...head}>Contracts</SortableHeader>
+            <SortableHeader id="fee" sx={NUM} {...head}>Fee / ct</SortableHeader>
+            <SortableHeader id="ev" sx={NUM} {...head}>EV / ct</SortableHeader>
+            <SortableHeader id="expected" sx={NUM} {...head}>Exp. P&amp;L</SortableHeader>
+            <SortableHeader id="line" {...head}>Line</SortableHeader>
+            <SortableHeader id="opened" {...head}>Opened</SortableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -248,8 +262,19 @@ const RESULT_COLOR: Record<string, "success" | "error" | "default"> = {
   lost: "error"
 };
 
-function SettledTrades({ trades }: { trades: TradeView[] }) {
+function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { rows: trades, sort, onSort } = useTableSort(rows, {
+    event: (t) => `${t.eventName} ${t.marketLabel} ${t.selectionLabel}`,
+    result: (t) => t.statusLabel,
+    ask: (t) => t.entryAskLabel,
+    stake: (t) => t.stakeLabel,
+    expected: (t) => t.expectedPnlValue,
+    realized: (t) => t.netPnlValue,
+    line: (t) => t.lineSourceLabel,
+    settled: (t) => (t.closedAtIso ? Date.parse(t.closedAtIso) : null)
+  });
+  const head = { sort, onSort };
 
   if (trades.length === 0) {
     return (
@@ -268,14 +293,14 @@ function SettledTrades({ trades }: { trades: TradeView[] }) {
         <TableHead>
           <TableRow>
             <TableCell padding="checkbox" />
-            <TableCell>Event · market · selection</TableCell>
-            <TableCell>Result</TableCell>
-            <TableCell sx={NUM}>Entry ask</TableCell>
-            <TableCell sx={NUM}>Stake</TableCell>
-            <TableCell sx={NUM}>Exp. P&amp;L at entry</TableCell>
-            <TableCell sx={NUM}>Realized P&amp;L</TableCell>
-            <TableCell>Line</TableCell>
-            <TableCell>Settled</TableCell>
+            <SortableHeader id="event" {...head}>Event · market · selection</SortableHeader>
+            <SortableHeader id="result" {...head}>Result</SortableHeader>
+            <SortableHeader id="ask" sx={NUM} {...head}>Entry ask</SortableHeader>
+            <SortableHeader id="stake" sx={NUM} {...head}>Stake</SortableHeader>
+            <SortableHeader id="expected" sx={NUM} {...head}>Exp. P&amp;L at entry</SortableHeader>
+            <SortableHeader id="realized" sx={NUM} {...head}>Realized P&amp;L</SortableHeader>
+            <SortableHeader id="line" {...head}>Line</SortableHeader>
+            <SortableHeader id="settled" {...head}>Settled</SortableHeader>
           </TableRow>
         </TableHead>
         <TableBody>
