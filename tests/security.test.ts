@@ -23,17 +23,21 @@ describe("owner gate", () => {
 
   it("is off without SITE_PASSWORD and enforced with it", async () => {
     const { NextRequest } = await import("next/server");
-    const open = proxy(new NextRequest("https://example.test/research"));
+    const open = await proxy(new NextRequest("https://example.test/research"));
     expect(open.status).toBe(200);
 
     process.env.SITE_PASSWORD = "pw";
-    const denied = proxy(new NextRequest("https://example.test/research"));
-    expect(denied.status).toBe(401);
-    expect(denied.headers.get("www-authenticate")).toContain("Basic");
-    const allowed = proxy(
+    const page = await proxy(new NextRequest("https://example.test/research?book=all"));
+    expect(page.status).toBe(307);
+    expect(page.headers.get("location")).toBe("https://example.test/login?next=%2Fresearch%3Fbook%3Dall");
+    const api = await proxy(new NextRequest("https://example.test/api/dashboard"));
+    expect(api.status).toBe(401);
+    expect(api.headers.get("www-authenticate")).toBeNull();
+    const allowed = await proxy(
       new NextRequest("https://example.test/research", { headers: { authorization: basic("owner", "pw") } })
     );
     expect(allowed.status).toBe(200);
+    expect((await proxy(new NextRequest("https://example.test/login"))).status).toBe(200);
   });
 
   it("sends the research API token only when configured", () => {

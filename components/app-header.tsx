@@ -1,10 +1,11 @@
 "use client";
 
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import MonitorHeartRoundedIcon from "@mui/icons-material/MonitorHeartRounded";
 import PaidRoundedIcon from "@mui/icons-material/PaidRounded";
 import ScienceRoundedIcon from "@mui/icons-material/ScienceRounded";
-import { Box, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -58,10 +59,11 @@ interface HeaderStatus {
 }
 
 /** Overall health for the System nav dot, polled while the tab is visible. */
-function useSystemStatus(): HeaderStatus | null {
+function useSystemStatus(enabled: boolean): HeaderStatus | null {
   const [state, setState] = useState<HeaderStatus | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     const load = async () => {
       if (document.visibilityState !== "visible") return;
@@ -84,9 +86,17 @@ function useSystemStatus(): HeaderStatus | null {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
     };
-  }, []);
+  }, [enabled]);
 
   return state;
+}
+
+async function signOut() {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    window.location.assign("/login");
+  }
 }
 
 function isActive(pathname: string, href: string) {
@@ -99,7 +109,10 @@ function isActive(pathname: string, href: string) {
 
 export function AppHeader() {
   const pathname = usePathname() ?? "/";
-  const systemStatus = useSystemStatus();
+  const onLogin = pathname === "/login";
+  const systemStatus = useSystemStatus(!onLogin);
+
+  if (onLogin) return null;
 
   return (
     <>
@@ -242,6 +255,11 @@ export function AppHeader() {
             );
           })}
           <TradingModeToggle />
+          <Tooltip title="Sign out of this device">
+            <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: "text.secondary" }}>
+              <LogoutRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
         </Box>
       </Stack>
       </Box>
