@@ -392,7 +392,7 @@ export interface TradeView {
   id: string;
   /** The book traded (Kalshi for every strategy but the best-venue one). */
   bookLabel: string;
-  /** The $1 best-venue strategy (ssd-paper-ev-best). */
+  /** The $10 best-venue strategy (ssd-paper-ev-best). */
   isBestVenue: boolean;
   /** Other books' candidates at entry (best-venue strategy only). */
   alternatives: BestVenueAlternativeView[];

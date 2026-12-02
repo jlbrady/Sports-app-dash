@@ -381,7 +381,7 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
         <MenuItem value="ALL">All strategies</MenuItem>
         <MenuItem value="Taker">Taker (buys at the ask)</MenuItem>
         <MenuItem value="Maker">Maker (resting bids)</MenuItem>
-        <MenuItem value="Best venue">Best venue ($1, any book)</MenuItem>
+        <MenuItem value="Best venue">Best venue ($10, any book)</MenuItem>
       </TextField>
       <TextField label="League" onChange={(event) => setLeague(event.target.value)} select size="small" sx={{ minWidth: 130 }} value={league}>
         <MenuItem value="ALL">All leagues</MenuItem>
@@ -405,7 +405,7 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
     <Stack spacing={3} sx={{ minWidth: 0 }}>
       <Section
         action={filters}
-        description="Simulated entries assumed filled at the observed ask: $10 for the Kalshi strategies, $1 for the best-venue strategy. EV and expected P&L are model estimates, not results."
+        description="Simulated entries assumed filled at the observed ask: $10 for every strategy (best-venue positions opened before Dec 2 were $1). EV and expected P&L are model estimates, not results."
         flush
         notice={freshness ? <SourceNotice status={freshness} /> : undefined}
         title={`Open positions (${open.length})`}
