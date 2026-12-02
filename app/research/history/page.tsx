@@ -1,6 +1,7 @@
 import { Box } from "@mui/material";
 
 import { LiveStatus } from "@/components/research/live-status";
+import { parseBook } from "@/lib/research/books";
 import { sourceStatus } from "@/lib/research/freshness";
 import { OpportunitiesTable } from "@/components/research/opportunities-table";
 import { toOpportunityView } from "@/lib/research/adapter";
@@ -8,8 +9,9 @@ import { getHealth, getHistoricalOpportunities } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
-export default async function ResearchHistoryPage() {
-  const [history, health] = await Promise.all([getHistoricalOpportunities(), getHealth()]);
+export default async function ResearchHistoryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const book = parseBook((await searchParams).book);
+  const [history, health] = await Promise.all([getHistoricalOpportunities(book), getHealth()]);
   const views = (history.data?.items ?? []).map(toOpportunityView);
 
   return (

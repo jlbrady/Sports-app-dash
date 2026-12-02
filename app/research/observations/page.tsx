@@ -2,6 +2,7 @@ import { Box } from "@mui/material";
 
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { parseBook } from "@/lib/research/books";
 import { sourceStatus } from "@/lib/research/freshness";
 import { ObservationsTable } from "@/components/research/observations-table";
 import { toObservationListItemView } from "@/lib/research/adapter";
@@ -9,8 +10,9 @@ import { getHealth, getObservations } from "@/lib/research/service";
 
 export const dynamic = "force-dynamic";
 
-export default async function ResearchObservationsPage() {
-  const [observations, health] = await Promise.all([getObservations(), getHealth()]);
+export default async function ResearchObservationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const book = parseBook((await searchParams).book);
+  const [observations, health] = await Promise.all([getObservations(book), getHealth()]);
   const views = (observations.data?.items ?? []).map(toObservationListItemView);
   const censusCount = views.filter((view) => view.scopeLabel === "Census").length;
   const attached = views.length - censusCount;

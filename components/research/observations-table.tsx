@@ -44,6 +44,7 @@ export function ObservationsTable({
   const { rows, sort, onSort } = useTableSort(filtered, {
     event: (r) => r.eventName,
     selection: (r) => `${r.selectionLabel} ${r.marketLabel}`,
+    book: (r) => r.bookLabel,
     scope: (r) => r.scopeLabel,
     price: (r) => r.marketPricePercent,
     fair: (r) => r.fairProbabilityPercent,
@@ -108,6 +109,7 @@ export function ObservationsTable({
             <TableRow>
               <SortableHeader id="event" {...head}>Event</SortableHeader>
               <SortableHeader id="selection" {...head}>Selection</SortableHeader>
+              <SortableHeader id="book" {...head}>Book</SortableHeader>
               <SortableHeader id="scope" {...head}>Scope</SortableHeader>
               <SortableHeader align="right" id="price" {...head}>Market price</SortableHeader>
               <SortableHeader align="right" id="fair" {...head}>Fair prob.</SortableHeader>
@@ -119,7 +121,7 @@ export function ObservationsTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} sx={{ py: 4, textAlign: "center" }}>
+                <TableCell colSpan={9} sx={{ py: 4, textAlign: "center" }}>
                   <Typography color="text.secondary" variant="body2">
                     No observations match these filters.
                   </Typography>
@@ -139,6 +141,9 @@ export function ObservationsTable({
                   <Typography color="text.secondary" variant="caption">
                     {row.marketLabel}
                   </Typography>
+                </TableCell>
+                <TableCell>
+                  <Chip label={row.bookLabel} size="small" variant="outlined" />
                 </TableCell>
                 <TableCell>
                   <Stack alignItems="flex-start" spacing={0.5}>

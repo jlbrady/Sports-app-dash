@@ -6,6 +6,15 @@ when they ship together.
 
 ## Unreleased
 
+### Added
+
+- **Book selector on Research** (Kalshi · Novig · ProphetX · All books, kept in the URL as
+  `?book=` and across tabs): opportunities, paper trades, results, history and observations for
+  each book, with a sortable Book column. Kalshi sends exactly the requests it always did.
+- **Best-venue strategy panel** on Results: entries, open/settled, realized P&L and the average
+  margin over the next-best book, per book; every position with the other books' offers at
+  entry (backend PR: trades expose `venue`, `fee_basis`, `venue_ref`, `entry_alternatives`).
+
 ### Changed
 
 - **Board (`/`) rebuilt**: the live or next game first, with where to watch; this week's games

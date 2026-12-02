@@ -1,5 +1,8 @@
+import { BEST_STRATEGY_ID, bookLabel } from "@/lib/research/books";
 import { compareSortValues } from "@/lib/ui/sort";
 import type {
+  BestVenueAlternativeView,
+  BestVenueCandidateDto,
   DataEnvironment,
   DemoTradeDto,
   DemoTradeStatus,
@@ -362,7 +365,8 @@ export function toObservationListItemView(dto: ObservationListItemDto): Observat
       : "not provided",
     environment: dto.data_environment,
     scopeLabel: dto.opportunity_id ? "Opportunity" : "Census",
-    rawEdgePoints: formatEdgePoints(dto.raw_edge)
+    rawEdgePoints: formatEdgePoints(dto.raw_edge),
+    bookLabel: bookLabel(dto.market?.venue)
   };
 }
 
@@ -378,6 +382,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
   const selectionLabel = dto.selection_label ?? formatSelectionLabel(dto.selection, dto.market, dto.event);
 
   return {
+    bookLabel: bookLabel(dto.market?.venue),
     id: dto.opportunity_id,
     referenceValid: latest?.allowances?.fair_valid !== false,
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
@@ -466,6 +471,9 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
             : dto.settlement_price.toFixed(4);
 
   return {
+    bookLabel: bookLabel(dto.venue ?? dto.market?.venue),
+    isBestVenue: dto.strategy_id === BEST_STRATEGY_ID,
+    alternatives: (dto.entry_alternatives ?? []).map(toAlternativeView),
     id: dto.demo_trade_id,
     strategyLabel: `${dto.strategy_id} v${dto.strategy_version}`,
     strategyKind: dto.strategy_id === MAKER_STRATEGY_ID ? "Maker" : "Taker",
@@ -821,7 +829,8 @@ export type OpportunitySortKey =
   | "selection"
   | "ask"
   | "fair"
-  | "status";
+  | "status"
+  | "book";
 
 export function sortOpportunities(
   views: OpportunityView[],
@@ -851,6 +860,8 @@ export function sortOpportunities(
         return compareSortValues(left.fairProbabilityCents, right.fairProbabilityCents, direction);
       case "status":
         return compareSortValues(left.statusLabel, right.statusLabel, direction);
+      case "book":
+        return compareSortValues(left.bookLabel, right.bookLabel, direction);
       default:
         // Rows with a stale reference always sort below current ones.
         if (left.referenceValid !== right.referenceValid) {
@@ -1122,5 +1133,26 @@ export function toRealizedPnlKpi(input: {
     value: formatCurrency(input.realizedNetPnl, { signed: true }),
     detail: `${input.closedTrades} settled paper trades. A short sample proves nothing.`,
     tone: input.realizedNetPnl >= 0 ? "positive" : "negative"
+  };
+}
+
+function decimalOrNull(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+/** Another book's candidate at entry, formatted (prices in cents per $1 contract). */
+export function toAlternativeView(candidate: BestVenueCandidateDto): BestVenueAlternativeView {
+  const profit = decimalOrNull(candidate.expected_profit);
+  return {
+    bookLabel: bookLabel(candidate.venue),
+    qualified: Boolean(candidate.qualified),
+    askLabel: formatCents(decimalOrNull(candidate.ask), { digits: 1 }),
+    evPerContractLabel: formatCents(decimalOrNull(candidate.ev_per_contract), { signed: true, digits: 2 }),
+    expectedProfitLabel: profit === null ? "—" : formatCurrency(profit, { signed: true }),
+    reason: candidate.reason
   };
 }

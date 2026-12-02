@@ -2,6 +2,7 @@ import { Box } from "@mui/material";
 
 import { KpiRow } from "@/components/research/kpi-row";
 import { LiveStatus } from "@/components/research/live-status";
+import { parseBook } from "@/lib/research/books";
 import { sourceStatus } from "@/lib/research/freshness";
 import { TradesTable } from "@/components/research/trades-table";
 import { formatCurrency, toRealizedPnlKpi, toTradeView } from "@/lib/research/adapter";
@@ -9,8 +10,13 @@ import { getDemoTrades, getHealth, getPerformanceSummary } from "@/lib/research/
 
 export const dynamic = "force-dynamic";
 
-export default async function ResearchTradesPage() {
-  const [trades, summary, health] = await Promise.all([getDemoTrades(), getPerformanceSummary(), getHealth()]);
+export default async function ResearchTradesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const book = parseBook((await searchParams).book);
+  const [trades, summary, health] = await Promise.all([
+    getDemoTrades(book),
+    getPerformanceSummary(book),
+    getHealth()
+  ]);
   const views = (trades.data?.items ?? []).map(toTradeView);
   const s = summary.data;
 
@@ -31,7 +37,7 @@ export default async function ResearchTradesPage() {
           {
             label: "Open positions",
             value: s ? String(s.open_trades) : "—",
-            detail: s ? `${formatCurrency(s.open_staked ?? 0)} simulated stake, taker and retired maker` : "Unavailable"
+            detail: s ? `${formatCurrency(s.open_staked ?? 0)} simulated stake${book === "kalshi" ? ", taker and retired maker" : ""}` : "Unavailable"
           },
           {
             label: "Expected P&L, open",

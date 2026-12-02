@@ -64,7 +64,7 @@ describe("paper demo presentation", () => {
     );
 
     expect(markup).toContain("Simulated · no real orders");
-    expect(markup).toContain("Positions are simulated $10 taker");
+    expect(markup).toContain("positions are simulated $10 taker");
   });
 
   it("separates open estimates from settled results and shows the reference line", () => {

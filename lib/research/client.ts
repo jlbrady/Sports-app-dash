@@ -1,4 +1,5 @@
 import type {
+  BestVenueSummaryDto,
   DemoTradeDto,
   HealthDto,
   ListEnvelope,
@@ -107,6 +108,7 @@ export interface ResearchClient {
     detected_after?: string;
     detected_before?: string;
     environment?: string;
+    venue?: string;
     limit?: number;
     offset?: number;
   }): Promise<ListEnvelope<OpportunityDto>>;
@@ -126,6 +128,7 @@ export interface ResearchClient {
     observed_after?: string;
     observed_before?: string;
     environment?: string;
+    venue?: string;
     limit?: number;
     offset?: number;
   }): Promise<ListEnvelope<ObservationListItemDto>>;
@@ -136,16 +139,19 @@ export interface ResearchClient {
     opened_after?: string;
     opened_before?: string;
     environment?: string;
+    venue?: string;
+    strategy_id?: string;
     limit?: number;
     offset?: number;
   }): Promise<ListEnvelope<DemoTradeDto>>;
-  getPerformanceSummary(params?: { strategy_id?: string; environment?: string }): Promise<PerformanceSummaryDto>;
-  getPerformanceSeries(params?: { strategy_id?: string; environment?: string; since?: string; bucket?: "day" | "hour" }): Promise<PerformancePointDto[]>;
+  getPerformanceSummary(params?: { strategy_id?: string; environment?: string; venue?: string }): Promise<PerformanceSummaryDto>;
+  getPerformanceSeries(params?: { strategy_id?: string; environment?: string; venue?: string; since?: string; bucket?: "day" | "hour" }): Promise<PerformancePointDto[]>;
   getHealth(): Promise<HealthDto>;
   getMonitoring(): Promise<MonitoringDto>;
   getSystemHealth(): Promise<SystemHealthDto>;
-  getClosingLine(params?: { environment?: string; limit?: number }): Promise<ClosingLineReportDto>;
-  getTradeClosingLine(params?: { environment?: string }): Promise<TradeClosingLineReportDto>;
+  getClosingLine(params?: { environment?: string; venue?: string; limit?: number }): Promise<ClosingLineReportDto>;
+  getTradeClosingLine(params?: { environment?: string; venue?: string; strategy_id?: string }): Promise<TradeClosingLineReportDto>;
+  getBestVenueSummary(params?: { environment?: string }): Promise<BestVenueSummaryDto>;
   getMakerOrders(params?: { environment?: string; limit?: number }): Promise<MakerOrderReportDto>;
 }
 
@@ -311,6 +317,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getTradeClosingLine(params = {}) {
       return request<TradeClosingLineReportDto>("/api/v1/evaluation/closing-line/trades", params);
+    },
+    async getBestVenueSummary(params = {}) {
+      return request<BestVenueSummaryDto>("/api/v1/paper/best/summary", params);
     },
     async getMakerOrders(params = {}) {
       return request<MakerOrderReportDto>("/api/v1/paper/maker/orders", params);

@@ -2,8 +2,10 @@
 
 import { Box, Tab, Tabs } from "@mui/material";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+
+import { parseBook, withBook } from "@/lib/research/books";
 
 const tabs = [
   { href: "/research", label: "Opportunities" },
@@ -15,6 +17,8 @@ const tabs = [
 
 export function ResearchTabs() {
   const pathname = usePathname() ?? "/research";
+  // The selected book travels with every tab.
+  const book = parseBook(useSearchParams()?.get("book"));
   const routeIndex = Math.max(
     0,
     tabs.findIndex((tab) => tab.href === pathname)
@@ -35,7 +39,7 @@ export function ResearchTabs() {
         {tabs.map((tab) => (
           <Tab
             component={Link}
-            href={tab.href}
+            href={withBook(tab.href, book)}
             key={tab.href}
             label={tab.label}
             sx={{ fontWeight: 600, textTransform: "none" }}

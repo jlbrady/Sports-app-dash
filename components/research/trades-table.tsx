@@ -162,6 +162,7 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const { rows: trades, sort, onSort } = useTableSort(rows, {
     event: (t) => `${t.eventName} ${t.marketLabel} ${t.selectionLabel}`,
+    book: (t) => t.bookLabel,
     starts: (t) => (t.startsAtIso ? Date.parse(t.startsAtIso) : null),
     ask: (t) => t.entryAskLabel,
     contracts: (t) => t.quantityLabel,
@@ -191,6 +192,7 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
           <TableRow>
             <TableCell padding="checkbox" />
             <SortableHeader id="event" {...head}>Event · market · selection</SortableHeader>
+            <SortableHeader id="book" {...head}>Book</SortableHeader>
             <SortableHeader id="starts" {...head}>Starts</SortableHeader>
             <SortableHeader id="ask" sx={NUM} {...head}>Entry ask</SortableHeader>
             <SortableHeader id="contracts" sx={NUM} {...head}>Contracts</SortableHeader>
@@ -210,6 +212,9 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
                   <ExpandCell onToggle={() => setExpanded(open ? null : trade.id)} open={open} />
                   <TableCell>
                     <EventCell trade={trade} />
+                  </TableCell>
+                  <TableCell>
+                    <Chip label={trade.bookLabel} size="small" variant="outlined" />
                   </TableCell>
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{trade.startsAtEt}</TableCell>
                   <TableCell sx={NUM}>{trade.entryAskLabel}</TableCell>
@@ -241,7 +246,7 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell colSpan={10} sx={{ p: 0 }}>
+                  <TableCell colSpan={11} sx={{ p: 0 }}>
                     <Collapse in={open} unmountOnExit>
                       <Details trade={trade} />
                     </Collapse>
@@ -266,6 +271,7 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const { rows: trades, sort, onSort } = useTableSort(rows, {
     event: (t) => `${t.eventName} ${t.marketLabel} ${t.selectionLabel}`,
+    book: (t) => t.bookLabel,
     result: (t) => t.statusLabel,
     ask: (t) => t.entryAskLabel,
     stake: (t) => t.stakeLabel,
@@ -279,7 +285,7 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
   if (trades.length === 0) {
     return (
       <EmptyState
-        detail="Results appear once Kalshi publishes a finalized result for a position's market."
+        detail="Results appear once the venue publishes a final result for a position's market (ProphetX: the matching Kalshi contract)."
         title="No settled trades yet"
       />
     );
@@ -294,6 +300,7 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
           <TableRow>
             <TableCell padding="checkbox" />
             <SortableHeader id="event" {...head}>Event · market · selection</SortableHeader>
+            <SortableHeader id="book" {...head}>Book</SortableHeader>
             <SortableHeader id="result" {...head}>Result</SortableHeader>
             <SortableHeader id="ask" sx={NUM} {...head}>Entry ask</SortableHeader>
             <SortableHeader id="stake" sx={NUM} {...head}>Stake</SortableHeader>
@@ -314,6 +321,9 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
                     <EventCell trade={trade} />
                   </TableCell>
                   <TableCell>
+                    <Chip label={trade.bookLabel} size="small" variant="outlined" />
+                  </TableCell>
+                  <TableCell>
                     <Chip color={RESULT_COLOR[trade.status] ?? "default"} label={trade.statusLabel} size="small" variant="outlined" />
                   </TableCell>
                   <TableCell sx={NUM}>{trade.entryAskLabel}</TableCell>
@@ -328,7 +338,7 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
                   <TableCell sx={{ whiteSpace: "nowrap" }}>{trade.closedAtEt ?? "—"}</TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell colSpan={9} sx={{ p: 0 }}>
+                  <TableCell colSpan={10} sx={{ p: 0 }}>
                     <Collapse in={open} unmountOnExit>
                       <Details trade={trade} />
                     </Collapse>
@@ -391,7 +401,7 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
     <Stack spacing={3} sx={{ minWidth: 0 }}>
       <Section
         action={filters}
-        description="Simulated $10 entries assumed filled at the observed Kalshi ask. EV and expected P&L are model estimates, not results."
+        description="Simulated entries assumed filled at the observed ask: $10 for the Kalshi strategies, $1 for the best-venue strategy. EV and expected P&L are model estimates, not results."
         flush
         notice={freshness ? <SourceNotice status={freshness} /> : undefined}
         title={`Open positions (${open.length})`}
@@ -399,7 +409,7 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
         <OpenPositions trades={open} />
       </Section>
       <Section
-        description="Settled only from Kalshi's finalized market result. Realized P&L includes the entry fee."
+        description="Settled only from the venue's final result (ProphetX publishes none: the matching Kalshi contract). Realized P&L includes the fee (ProphetX: 2% of net winnings)."
         flush
         title={`Settled (${settled.length})`}
       >
