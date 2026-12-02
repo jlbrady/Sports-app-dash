@@ -122,7 +122,7 @@ export function OpportunitiesTable({
             )
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 0.25 }} variant="body2">
-            Prices and EV in cents per $1-payout contract. EV after fee = fair − ask − fee at the paper size ($10 Kalshi strategies, $1 best-venue).
+            Prices and EV in cents per $1-payout contract. EV after fee = fair − ask − fee at the $10 paper size.
             Expand a row for its price history.
           </Typography>
         </Box>

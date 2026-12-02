@@ -14,7 +14,7 @@ export const BOOK_LABELS: Record<Book, string> = {
   all: "All books"
 };
 
-/** The $1 best-venue paper strategy: one position per game on the most lucrative book. */
+/** The $10 best-venue paper strategy: one position per game on the most lucrative book. */
 export const BEST_STRATEGY_ID = "ssd-paper-ev-best";
 
 export function parseBook(value: string | string[] | undefined | null): Book {

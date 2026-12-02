@@ -221,7 +221,7 @@ export async function getDemoTrades(book: Book = "kalshi"): Promise<ResearchResu
   );
 }
 
-/** The $1 best-venue paper strategy: per-book summary and its positions on every book. */
+/** The $10 best-venue paper strategy: per-book summary and its positions on every book. */
 export async function getBestVenue(): Promise<
   ResearchResult<{ summary: BestVenueSummaryDto; trades: DemoTradeDto[] }>
 > {

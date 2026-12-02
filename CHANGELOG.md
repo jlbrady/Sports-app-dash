@@ -6,6 +6,11 @@ when they ship together.
 
 ## Unreleased
 
+### Changed
+
+- The best-venue strategy is now a $10 paper strategy (backend `ssd-paper-ev-best` 1.1.0); copy
+  updated.
+
 ### Added
 
 - **Book selector on Research** (Kalshi · Novig · ProphetX · All books, kept in the URL as

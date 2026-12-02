@@ -155,7 +155,7 @@ export default async function ResearchPerformancePage({ searchParams }: { search
             description={
               book === "kalshi"
                 ? "The taker buys at the observed ask. The maker rested simulated bids below it and was retired on 2026-11-15: many of its fills came on bids no fresh Pinnacle price had confirmed (flagged as stale-reference fills). The all-trades totals include both."
-                : "Strategies with positions on the selected book. The $1 best-venue strategy takes one position per game on the most lucrative book."
+                : "Strategies with positions on the selected book. The $10 best-venue strategy takes one position per game on the most lucrative book."
             }
             groupHeader="Strategy"
             rows={view.breakdownByStrategy}

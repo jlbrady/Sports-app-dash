@@ -34,7 +34,7 @@ export function BookSelector() {
         ))}
       </ToggleButtonGroup>
       <Typography color="text.secondary" variant="caption">
-        Kalshi shows the $10 Kalshi strategies; Novig and ProphetX (paper only) show the $1 best-venue
+        Kalshi shows the $10 Kalshi strategies; Novig and ProphetX (paper only) show the $10 best-venue
         strategy there. All books shows everything, best-venue positions on Kalshi included.
       </Typography>
     </Stack>

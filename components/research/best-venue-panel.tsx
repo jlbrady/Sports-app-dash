@@ -17,7 +17,7 @@ function pnlColor(value: number | null | undefined) {
 }
 
 /**
- * The $1 best-venue paper strategy (`ssd-paper-ev-best`): per game it takes one position on
+ * The $10 best-venue paper strategy (`ssd-paper-ev-best`): per game it takes one position on
  * whichever book (Kalshi, Novig, ProphetX) offers the most expected profit against Pinnacle.
  * Shows each book's share and results, then every entry with what the other books offered.
  */
@@ -62,7 +62,7 @@ export function BestVenuePanel({
   return (
     <Section
       action={<Chip label={`${summary.strategy_id} ${summary.strategy_version}`} size="small" variant="outlined" />}
-      description="One $1 paper position per game, on whichever book (Kalshi, Novig, ProphetX) offers the most expected profit against the Pinnacle fair after that book's fee. Margin: how much more the chosen book's position was expected to make than the best other book that also qualified. Paper only; nothing here is sent to a venue."
+      description="One $10 paper position per game, on whichever book (Kalshi, Novig, ProphetX) offers the most expected profit against the Pinnacle fair after that book's fee. Margin: how much more the chosen book's position was expected to make than the best other book that also qualified. Paper only; nothing here is sent to a venue."
       flush
       notice={freshness ? <SourceNotice status={freshness} /> : undefined}
       title="Best-venue strategy by book"

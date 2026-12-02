@@ -40,7 +40,7 @@ export default function ResearchLayout({ children }: { children: ReactNode }) {
           </Stack>
           <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
             Pregame asks on Kalshi, Novig and ProphetX priced against Pinnacle no-vig odds. Kalshi
-            positions are simulated $10 taker fills; the best-venue strategy takes one $1 position per
+            positions are simulated $10 taker fills; the best-venue strategy takes one $10 position per
             game on whichever book is most lucrative. Results settle from each venue&apos;s final result;
             ProphetX publishes none, so its positions settle from the matching Kalshi contract.
           </Typography>
