@@ -275,3 +275,42 @@ export function priceCents(value: string | null | undefined): string {
   const n = Number(value);
   return Number.isFinite(n) && value !== null && value !== "" ? `${(n * 100).toFixed(1)}¢` : "—";
 }
+
+export interface BalanceView {
+  /** The headline figure, e.g. "$41.20". */
+  value: string;
+  /** What the headline is: "Balance" or "Main wallet". */
+  label: string;
+  /** Extra lines: Kalshi shards, Novig's unread subaccount. */
+  lines: string[];
+  /** When it was read, e.g. "read 30s ago". */
+  age: string | null;
+  /** A failed or old read, shown as a warning. */
+  problem: string | null;
+}
+
+function agoLabel(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)}s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ago`;
+}
+
+/** A book's balance for its card on /live, or null when the backend doesn't report balances. */
+export function balanceView(status: LiveStatusDto, venue: string): BalanceView | null {
+  const b = status.balances?.[venue];
+  if (!b) return null;
+  const novig = venue === "novig";
+  const lines: string[] = [];
+  const shards = Object.entries(b.shards ?? {});
+  if (shards.length > 1 || (shards.length === 1 && b.total != null && shards[0][1] !== b.total)) {
+    for (const [index, amount] of shards) lines.push(`Shard ${index}: ${money(amount)}`);
+  }
+  if (novig) lines.push("Trading subaccount: not read (safety rule)");
+  const age = b.age_seconds == null || !b.read_at ? null : `read ${agoLabel(b.age_seconds)}`;
+  const problem = b.error
+    ? `Last read failed: ${b.error}`
+    : b.stale && b.read_at
+      ? "Balance is more than 5 minutes old"
+      : null;
+  return { value: money(novig ? b.wallet : b.total), label: novig ? "Main wallet" : "Balance", lines, age, problem };
+}
