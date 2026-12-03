@@ -26,15 +26,21 @@ import { useLiveStatus } from "@/components/live/use-live-status";
 import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
 import {
   TOGGLE_META,
+  VENUES,
   contractLabel,
   eventLabel,
+  filledLabel,
   lossUsedPercent,
   money,
   openPercent,
   orderStatusLabel,
   orderTone,
+  strategyLabel,
   toggleState,
-  type Tone
+  venueLabel,
+  venueState,
+  type Tone,
+  type VenueState
 } from "@/lib/live/view";
 
 const TONE_COLOR: Record<Tone, "success" | "error" | "warning" | "default"> = {
@@ -42,6 +48,13 @@ const TONE_COLOR: Record<Tone, "success" | "error" | "warning" | "default"> = {
   bad: "error",
   warn: "warning",
   neutral: "default"
+};
+
+const VENUE_STATE_COLOR: Record<VenueState, "success" | "warning" | "default" | "error"> = {
+  trading: "success",
+  paused: "warning",
+  not_ready: "error",
+  off: "default"
 };
 
 function when(value: string | null | undefined) {
@@ -72,6 +85,7 @@ function Tile({ label, value, sub, children }: { label: string; value: ReactNode
 function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: string }) {
   const { rows, sort, onSort } = useTableSort(orders, {
     sent: (r) => (r.submitted_at ? Date.parse(r.submitted_at) : null),
+    book: (r) => venueLabel(r.venue),
     market: (r) => r.ticker,
     side: (r) => contractLabel(r),
     price: (r) => Number(r.contract_price),
@@ -94,6 +108,7 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
         <TableHead>
           <TableRow>
             <SortableHeader id="sent" {...head}>Sent</SortableHeader>
+            <SortableHeader id="book" {...head}>Book</SortableHeader>
             <SortableHeader id="market" {...head}>Market</SortableHeader>
             <SortableHeader id="side" {...head}>Side</SortableHeader>
             <SortableHeader align="right" id="price" {...head}>Price</SortableHeader>
@@ -107,12 +122,11 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
           {rows.map((row) => (
             <TableRow key={row.live_order_id}>
               <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.submitted_at)}</TableCell>
+              <TableCell>{venueLabel(row.venue)}</TableCell>
               <TableCell sx={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>{row.ticker}</TableCell>
               <TableCell>{contractLabel(row)}</TableCell>
               <TableCell align="right">{Number(row.contract_price).toFixed(2)}</TableCell>
-              <TableCell align="right">
-                {Number(row.filled_count)}/{Number(row.requested_count)}
-              </TableCell>
+              <TableCell align="right">{filledLabel(row)}</TableCell>
               <TableCell align="right">
                 {Number(row.filled_count) > 0
                   ? `${money(row.fill_cost)} + ${money(row.fees)}${row.fills_reconciled ? "" : "*"}`
@@ -122,6 +136,9 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
               <TableCell>
                 <Stack spacing={0.25}>
                   <Chip color={TONE_COLOR[orderTone(row)]} label={orderStatusLabel(row)} size="small" variant="outlined" />
+                  {row.corrections?.length ? (
+                    <Chip color="warning" label={`Re-graded ×${row.corrections.length}`} size="small" />
+                  ) : null}
                   {row.error ? (
                     <Typography color="text.secondary" sx={{ maxWidth: 280 }} variant="caption">
                       {row.error}
@@ -134,6 +151,55 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
         </TableBody>
       </Table>
     </TableContainer>
+  );
+}
+
+function VenuesSection({ status }: { status: LiveStatusDto }) {
+  const multi = status.multi_venue;
+  const totals = status.totals.by_venue ?? {};
+  const counters = multi?.counters ?? {};
+  return (
+    <Section
+      description="Where real money can go. With several books on, each signal goes to the one with the best expected profit at the live size."
+      title="Books"
+    >
+      <Typography sx={{ mb: 1.5 }} variant="body2">
+        Strategy followed: <b>{strategyLabel(status)}</b>
+        {multi?.version ? ` · engine ${multi.version}` : ""}
+      </Typography>
+      <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr" } }}>
+        {VENUES.map((venue) => {
+          const line = venueState(status, venue);
+          const total = totals[venue];
+          return (
+            <Paper key={venue} sx={{ p: 1.5 }} variant="outlined">
+              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                <Typography sx={{ fontWeight: 700 }}>{venueLabel(venue)}</Typography>
+                <Chip color={VENUE_STATE_COLOR[line.state]} label={line.label} size="small" />
+              </Stack>
+              <Typography color="text.secondary" sx={{ display: "block", mt: 0.5 }} variant="caption">
+                {line.detail}
+              </Typography>
+              {total ? (
+                <Typography sx={{ display: "block", mt: 0.75 }} variant="caption">
+                  {total.orders} orders · {total.open} open · {total.settled} settled ·{" "}
+                  {money(total.net_pnl, { signed: true })}
+                  {total.regraded ? ` · ${total.regraded} re-graded` : ""}
+                </Typography>
+              ) : null}
+            </Paper>
+          );
+        })}
+      </Box>
+      {multi?.active ? (
+        <Typography color="text.secondary" sx={{ display: "block", mt: 1.5 }} variant="caption">
+          Since the executor started: {counters.orders_filled ?? 0} filled · {counters.orders_no_fill ?? 0} not filled ·{" "}
+          {counters.skipped ?? 0} skipped ({counters.skipped_price_moved ?? 0} price moved) ·{" "}
+          {counters.unknown_found ?? 0} unclear orders found · {counters.regraded ?? 0} re-grades
+          {multi.last_error ? ` · last error: ${multi.last_error}` : ""}
+        </Typography>
+      ) : null}
+    </Section>
   );
 }
 
@@ -264,7 +330,9 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
         </Typography>
       </Section>
 
-      <Section description="Real positions held now. * = cost not yet confirmed by Kalshi fills." flush title="Open positions">
+      <VenuesSection status={status} />
+
+      <Section description="Real positions held now. * = cost not yet confirmed by the book's fills." flush title="Open positions">
         <OrdersTable empty="No open real-money positions." rows={status.positions} />
       </Section>
 
