@@ -57,6 +57,7 @@ export function blockingGates(status: LiveStatusDto) {
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
   pending_submit: "Sending",
+  acknowledged: "Confirming",
   filled: "Filled",
   partial: "Partly filled",
   no_fill: "Not filled",
@@ -100,5 +101,53 @@ export function eventLabel(action: string): string {
 }
 
 export function contractLabel(order: Pick<LiveOrderDto, "contract_side" | "selection">): string {
+  if (order.contract_side !== "yes" && order.contract_side !== "no") return order.selection;
   return `${order.selection} (${order.contract_side.toUpperCase()})`;
+}
+
+export const VENUES = ["kalshi", "novig", "prophetx"] as const;
+
+const VENUE_LABEL: Record<string, string> = { kalshi: "Kalshi", novig: "Novig", prophetx: "ProphetX" };
+
+/** The book an order went to; rows from before multi-venue trading are Kalshi. */
+export function venueLabel(venue: string | null | undefined): string {
+  const key = venue || "kalshi";
+  return VENUE_LABEL[key] ?? key;
+}
+
+/** Filled amount: Kalshi/Novig whole $1 contracts; ProphetX's USD stake gives fractions. */
+export function filledLabel(order: Pick<LiveOrderDto, "filled_count" | "requested_count">): string {
+  const fmt = (value: string) => {
+    const n = Number(value);
+    return Number.isInteger(n) ? String(n) : n.toFixed(2);
+  };
+  return `${fmt(order.filled_count)}/${fmt(order.requested_count)}`;
+}
+
+export type VenueState = "trading" | "paused" | "not_ready" | "off";
+
+/** One venue's line on the Live page, from the executor's report. */
+export function venueState(status: LiveStatusDto, venue: string): { state: VenueState; label: string; detail: string } {
+  const report = status.multi_venue?.venues?.[venue];
+  if (!report) {
+    return venue === "kalshi"
+      ? { state: "trading", label: "Real money", detail: "Kalshi-only build" }
+      : { state: "off", label: "Off", detail: "this backend has no multi-venue engine" };
+  }
+  if (report.trading) return { state: "trading", label: "Real money", detail: "orders go here when it has the best price" };
+  if (report.problem?.startsWith("paused")) return { state: "paused", label: "Paused", detail: report.problem };
+  if (!report.in_live_venues) {
+    return {
+      state: "off",
+      label: "Off",
+      detail: report.problem ?? `not in LIVE_VENUES on the server${report.client_ready ? " (key ready)" : ""}`
+    };
+  }
+  return { state: "not_ready", label: "Not set up", detail: report.problem ?? "no client" };
+}
+
+export function strategyLabel(status: LiveStatusDto): string {
+  return status.multi_venue?.active
+    ? "Best price across books (ssd-paper-ev-best)"
+    : "Kalshi only (ssd-paper-ev)";
 }

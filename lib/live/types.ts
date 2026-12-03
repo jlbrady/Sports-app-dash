@@ -22,17 +22,41 @@ export interface LiveControlDto {
   reason: string | null;
 }
 
+export type LiveVenue = "kalshi" | "novig" | "prophetx";
+
+/** A correction the venue made after settling (a re-grade); old and new are kept. */
+export interface LiveCorrectionDto {
+  at: string;
+  from: { result: string | null; payout: string | null; net_pnl: string | null };
+  to: { result: string | null; payout: string | null; net_pnl: string | null };
+}
+
 export interface LiveOrderDto {
   live_order_id: string;
+  /** Absent from backends before multi-venue trading: Kalshi. */
+  venue?: LiveVenue | string;
+  venue_order_id?: string | null;
+  corrections?: LiveCorrectionDto[];
   demo_trade_id: string;
   strategy_version: string;
   ticker: string;
   selection: string;
-  contract_side: "yes" | "no";
+  /** "outcome": a Novig/ProphetX order buys the selection itself (no YES/NO). */
+  contract_side: "yes" | "no" | "outcome" | string;
   contract_price: string;
   requested_count: string;
   max_cost: string | null;
-  status: "pending_submit" | "filled" | "partial" | "no_fill" | "rejected" | "error" | "unknown" | "skipped" | string;
+  status:
+    | "pending_submit"
+    | "acknowledged"
+    | "filled"
+    | "partial"
+    | "no_fill"
+    | "rejected"
+    | "error"
+    | "unknown"
+    | "skipped"
+    | string;
   position_status: "none" | "open" | "settled" | "unresolved" | string;
   filled_count: string;
   fill_cost: string | null;
@@ -54,6 +78,34 @@ export interface LiveEventDto {
   action: "arm" | "disarm" | "auto_disarm" | string;
   actor: string;
   note: string | null;
+}
+
+export interface LiveVenueStatusDto {
+  /** Named in the server's LIVE_VENUES. */
+  in_live_venues: boolean;
+  /** The executor holds a working client (key) for it. */
+  client_ready: boolean;
+  /** Real money would be sent here now (when switched on). */
+  trading: boolean;
+  problem: string | null;
+}
+
+export interface LiveVenueTotalsDto {
+  orders: number;
+  open: number;
+  settled: number;
+  net_pnl: string | null;
+  regraded: number;
+}
+
+export interface LiveMultiVenueDto {
+  /** The multi-venue engine runs (LIVE_MIRROR_STRATEGY=ssd-paper-ev-best). */
+  active: boolean;
+  mirror_strategy: string;
+  version: string | null;
+  venues: Record<string, LiveVenueStatusDto>;
+  counters: Record<string, number>;
+  last_error: string | null;
 }
 
 export interface LiveStatusDto {
@@ -98,7 +150,9 @@ export interface LiveStatusDto {
     open_cost: string;
     worst_case_loss: string;
   };
-  totals: { settled_positions: number; net_pnl: string };
+  totals: { settled_positions: number; net_pnl: string; by_venue?: Record<string, LiveVenueTotalsDto> };
+  /** Absent from backends before multi-venue trading. */
+  multi_venue?: LiveMultiVenueDto;
   positions: LiveOrderDto[];
   recent_orders: LiveOrderDto[];
   events: LiveEventDto[];
