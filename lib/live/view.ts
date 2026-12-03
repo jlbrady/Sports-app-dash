@@ -73,7 +73,74 @@ export function orderStatusLabel(order: LiveOrderDto): string {
     return Number.isFinite(pnl) ? (pnl > 0 ? "Won" : pnl < 0 ? "Lost" : "Settled") : "Settled";
   }
   if (order.position_status === "unresolved") return "Unresolved";
+  if (order.status === "rejected" && refusedForLocation(order.error)) return "Refused · location";
+  if (order.status === "rejected" && order.error?.includes("INSUFFICIENT_BALANCE")) return "Refused · balance";
   return ORDER_STATUS_LABEL[order.status] ?? order.status;
+}
+
+/** A venue refusal caused by the owner's location (Novig answers HTTP 451). */
+export function refusedForLocation(error: string | null | undefined): boolean {
+  return Boolean(error && (/\b451\b/.test(error) || /GEOLOCATION/i.test(error)));
+}
+
+export interface VenueAlert {
+  venue: string;
+  severity: "error" | "warning" | "info";
+  title: string;
+  body: string;
+}
+
+const LOCATION_RECENT_MS = 24 * 60 * 60 * 1000;
+
+/** Banners for the top of the Live page: a book paused by the location check or its balance. */
+export function venueAlerts(status: LiveStatusDto, now: number = Date.now()): VenueAlert[] {
+  const alerts: VenueAlert[] = [];
+  for (const [venue, report] of Object.entries(status.multi_venue?.venues ?? {})) {
+    const name = venueLabel(venue);
+    const until = pausedUntil(report.problem);
+    const retry = until ? ` It tries again automatically at ${clock(until)}.` : "";
+    if (report.pause_kind === "location") {
+      alerts.push({
+        venue,
+        severity: "error",
+        title: `${name} is paused: its location check failed`,
+        body:
+          `${name} refused the order because it has not confirmed your location (HTTP 451). ` +
+          `${name} only takes orders after your phone has shared its location in the last 3 days. ` +
+          `Open the ${name} app on your phone with location on and no VPN (orders are refused in AZ, MI and NV).` +
+          retry +
+          " The other books keep trading meanwhile."
+      });
+    } else if (report.pause_kind === "balance") {
+      alerts.push({
+        venue,
+        severity: "warning",
+        title: `${name} is paused: not enough balance`,
+        body: `${name} refused the order for insufficient balance. Add funds to the sillysportsdash-live subaccount in ${name}.${retry} The other books keep trading meanwhile.`
+      });
+    } else if (report.location_failed_at) {
+      const at = Date.parse(report.location_failed_at);
+      if (Number.isFinite(at) && now - at < LOCATION_RECENT_MS) {
+        alerts.push({
+          venue,
+          severity: "info",
+          title: `${name}'s location check failed at ${clock(at)}`,
+          body: `${name} is trading again. If it keeps happening, open the ${name} app on your phone at least every 3 days.`
+        });
+      }
+    }
+  }
+  return alerts;
+}
+
+function pausedUntil(problem: string | null | undefined): number | null {
+  const match = problem?.match(/^paused until (\S+): /);
+  const at = match ? Date.parse(match[1]) : NaN;
+  return Number.isFinite(at) ? at : null;
+}
+
+function clock(ms: number): string {
+  return new Date(ms).toLocaleString("en-US", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" });
 }
 
 export type Tone = "good" | "bad" | "warn" | "neutral";
@@ -93,7 +160,9 @@ export function orderTone(order: LiveOrderDto): Tone {
 const ACTION_LABEL: Record<string, string> = {
   arm: "Real money ON",
   disarm: "Real money OFF",
-  auto_disarm: "Automatic stop"
+  auto_disarm: "Automatic stop",
+  book_on: "Book switched on",
+  book_off: "Book switched off"
 };
 
 export function eventLabel(action: string): string {

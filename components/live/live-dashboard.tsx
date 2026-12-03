@@ -41,6 +41,7 @@ import {
   orderTone,
   strategyLabel,
   toggleState,
+  venueAlerts,
   venueLabel,
   venueState,
   type Tone,
@@ -273,6 +274,14 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
   return (
     <Stack spacing={2.5} sx={{ minWidth: 0 }}>
       {error ? <Alert severity="warning">Showing the last known state: {error}</Alert> : null}
+      {venueAlerts(status).map((alert) => (
+        <Alert key={alert.venue} severity={alert.severity} variant={alert.severity === "info" ? "outlined" : "standard"}>
+          <Typography sx={{ fontWeight: 700 }} variant="body2">
+            {alert.title}
+          </Typography>
+          <Typography variant="body2">{alert.body}</Typography>
+        </Alert>
+      ))}
 
       <Paper
         sx={{
