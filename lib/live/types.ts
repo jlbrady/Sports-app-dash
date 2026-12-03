@@ -33,6 +33,15 @@ export interface LiveCorrectionDto {
 
 export interface LiveOrderDto {
   live_order_id: string;
+  /** The game and the bet in words (absent from older backends). */
+  event_name?: string | null;
+  league?: string | null;
+  market_type?: string | null;
+  line?: string | null;
+  /** "Elon +2.5", "Under 224.5", "UC Irvine moneyline". */
+  bet_label?: string | null;
+  /** Contracts held × expected profit per contract at entry (fair − price − fee). */
+  expected_pnl?: string | null;
   /** Absent from backends before multi-venue trading: Kalshi. */
   venue?: LiveVenue | string;
   venue_order_id?: string | null;
@@ -157,6 +166,8 @@ export interface LiveStatusDto {
     max_open_positions: number;
     open_cost: string;
     worst_case_loss: string;
+    /** Sum of the open positions' expected P&L (absent from older backends). */
+    open_expected_pnl?: string | null;
   };
   totals: { settled_positions: number; net_pnl: string; by_venue?: Record<string, LiveVenueTotalsDto> };
   /** Absent from backends before multi-venue trading. */
@@ -164,6 +175,30 @@ export interface LiveStatusDto {
   positions: LiveOrderDto[];
   recent_orders: LiveOrderDto[];
   events: LiveEventDto[];
+  /** Every paper signal of the mirrored strategy (last 24 h) and what real money did with it. */
+  paper_parity?: LivePaperParityDto;
+}
+
+export interface LivePaperParityItemDto {
+  demo_trade_id: string;
+  opened_at: string | null;
+  event_name: string | null;
+  bet_label: string | null;
+  paper_venue: string;
+  paper_price: string;
+  paper_stake: string | null;
+  live_venue: string | null;
+  live_status: string | null;
+  outcome: "ordered" | "skipped" | "not_considered" | "pending" | string;
+  reason: string | null;
+}
+
+export interface LivePaperParityDto {
+  strategy_id: string;
+  hours: number;
+  counts: Record<string, number>;
+  items: LivePaperParityItemDto[];
+  note: string;
 }
 
 /** What the website's own routes return to the browser. */

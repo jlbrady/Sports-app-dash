@@ -324,16 +324,22 @@ const tradeStatusCopy: Record<DemoTradeStatus, { label: string; tone: TradeView[
   closed: { label: "Closed", tone: "upcoming" }
 };
 
+/** Shown instead of a fair value, edge or EV computed from a placeholder (no usable Pinnacle
+ * price: the backend then stores a 0.5 fair, which made longshots look like +30¢ edges). */
+export const NO_FAIR = "—";
+
 export function toObservationView(dto: ObservationDto): ObservationView {
+  const fairValid = dto.allowances?.fair_valid !== false;
   return {
     id: dto.observation_id,
     observedAtEt: formatEtDateTime(dto.observed_at),
     observedAtIso: dto.observed_at,
     source: dto.source,
+    fairValid,
     marketPricePercent: formatPercentFromDecimal(dto.market_price),
-    fairProbabilityPercent: formatPercentFromDecimal(dto.fair_probability),
-    edgePoints: formatEdgePoints(dto.probability_edge),
-    expectedReturnPercent: formatSignedPercentFromDecimal(dto.expected_return),
+    fairProbabilityPercent: fairValid ? formatPercentFromDecimal(dto.fair_probability) : NO_FAIR,
+    edgePoints: fairValid ? formatEdgePoints(dto.probability_edge) : NO_FAIR,
+    expectedReturnPercent: fairValid ? formatSignedPercentFromDecimal(dto.expected_return) : NO_FAIR,
     quoteAge: formatQuoteAge(dto.quote_age_seconds),
     bookStateLabel: dto.book_state ?? "unknown",
     liquidityLabel: formatLiquidity(dto.available_liquidity)
@@ -365,7 +371,7 @@ export function toObservationListItemView(dto: ObservationListItemDto): Observat
       : "not provided",
     environment: dto.data_environment,
     scopeLabel: dto.opportunity_id ? "Opportunity" : "Census",
-    rawEdgePoints: formatEdgePoints(dto.raw_edge),
+    rawEdgePoints: dto.allowances?.fair_valid === false ? NO_FAIR : formatEdgePoints(dto.raw_edge),
     bookLabel: bookLabel(dto.market?.venue)
   };
 }

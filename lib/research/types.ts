@@ -302,6 +302,8 @@ export interface HealthDto {
  * ------------------------------------------------------------------------------------------ */
 
 export interface ObservationView {
+  /** False when no usable Pinnacle price existed: fair, edge and EV show "—". */
+  fairValid: boolean;
   id: string;
   observedAtEt: string;
   observedAtIso: string;

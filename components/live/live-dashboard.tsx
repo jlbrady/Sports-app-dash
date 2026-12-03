@@ -25,10 +25,11 @@ import { Section } from "@/components/research/section";
 import { SortableHeader, useTableSort } from "@/components/sortable";
 import { BookDialog } from "@/components/live/book-dialog";
 import { requestBook, useLiveStatus } from "@/components/live/use-live-status";
-import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
+import type { LiveOrderDto, LivePaperParityDto, LiveStatusDto } from "@/lib/live/types";
 import {
   TOGGLE_META,
   VENUES,
+  betLabel,
   canSwitchOn,
   hasBookSwitches,
   contractLabel,
@@ -39,6 +40,8 @@ import {
   openPercent,
   orderStatusLabel,
   orderTone,
+  parityLabel,
+  priceCents,
   strategyLabel,
   toggleState,
   venueAlerts,
@@ -87,11 +90,93 @@ function Tile({ label, value, sub, children }: { label: string; value: ReactNode
   );
 }
 
+/** Small amounts read better in cents: +1.5¢; a dollar or more as money. */
+function cents(value: string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (Math.abs(n) >= 1) return money(n, { signed: true });
+  const text = `${Math.abs(n * 100).toFixed(1)}¢`;
+  return n < 0 ? `−${text}` : n > 0 ? `+${text}` : text;
+}
+
+function ParitySection({ parity }: { parity: LivePaperParityDto }) {
+  const counts = parity.counts;
+  const { rows, sort, onSort } = useTableSort(parity.items, {
+    opened: (r) => (r.opened_at ? Date.parse(r.opened_at) : null),
+    bet: (r) => r.bet_label ?? "",
+    paper: (r) => r.paper_venue,
+    live: (r) => parityLabel(r.outcome),
+    reason: (r) => r.reason ?? ""
+  });
+  const head = { sort, onSort };
+  return (
+    <Section
+      description={`Every ${parity.strategy_id} paper trade of the last ${parity.hours} h and what real money did with it. ${parity.note}`}
+      flush
+      title="Paper vs real money"
+    >
+      <Typography sx={{ px: 2.5, pb: 1 }} variant="body2">
+        {counts.signals ?? 0} paper signals · {counts.ordered ?? 0} sent as real orders · {counts.skipped ?? 0} skipped by
+        the executor · {counts.not_considered ?? 0} not mirrored{counts.pending ? ` · ${counts.pending} waiting` : ""}
+      </Typography>
+      {rows.length ? (
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <SortableHeader id="opened" {...head}>Paper opened</SortableHeader>
+                <SortableHeader id="bet" {...head}>Bet</SortableHeader>
+                <SortableHeader id="paper" {...head}>Paper book · price</SortableHeader>
+                <SortableHeader id="live" {...head}>Real money</SortableHeader>
+                <SortableHeader id="reason" {...head}>Why</SortableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.demo_trade_id}>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.opened_at)}</TableCell>
+                  <TableCell sx={{ minWidth: 180 }}>
+                    <Typography variant="body2">{row.bet_label ?? "—"}</Typography>
+                    <Typography color="text.secondary" variant="caption">
+                      {row.event_name ?? ""}
+                    </Typography>
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    {venueLabel(row.paper_venue)} · {priceCents(row.paper_price)}
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      color={row.outcome === "ordered" ? "success" : row.outcome === "skipped" ? "warning" : "default"}
+                      label={row.live_venue ? `${parityLabel(row.outcome)} · ${venueLabel(row.live_venue)}` : parityLabel(row.outcome)}
+                      size="small"
+                      variant="outlined"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Typography color="text.secondary" sx={{ maxWidth: 360 }} variant="caption">
+                      {row.reason ?? (row.live_status === "filled" ? "filled" : "—")}
+                    </Typography>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      ) : (
+        <Typography color="text.secondary" sx={{ px: 2.5, py: 2 }} variant="body2">
+          No paper signals in this window.
+        </Typography>
+      )}
+    </Section>
+  );
+}
+
 function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: string }) {
   const { rows, sort, onSort } = useTableSort(orders, {
     sent: (r) => (r.submitted_at ? Date.parse(r.submitted_at) : null),
     book: (r) => venueLabel(r.venue),
-    market: (r) => r.ticker,
+    market: (r) => betLabel(r),
+    expected: (r) => (r.expected_pnl == null ? null : Number(r.expected_pnl)),
     side: (r) => contractLabel(r),
     price: (r) => Number(r.contract_price),
     filled: (r) => Number(r.filled_count),
@@ -114,11 +199,12 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
           <TableRow>
             <SortableHeader id="sent" {...head}>Sent</SortableHeader>
             <SortableHeader id="book" {...head}>Book</SortableHeader>
-            <SortableHeader id="market" {...head}>Market</SortableHeader>
+            <SortableHeader id="market" {...head}>Bet</SortableHeader>
             <SortableHeader id="side" {...head}>Side</SortableHeader>
             <SortableHeader align="right" id="price" {...head}>Price</SortableHeader>
             <SortableHeader align="right" id="filled" {...head}>Filled</SortableHeader>
             <SortableHeader align="right" id="cost" {...head}>Cost + fees</SortableHeader>
+            <SortableHeader align="right" id="expected" {...head}>Exp. P&amp;L</SortableHeader>
             <SortableHeader align="right" id="pnl" {...head}>P&amp;L</SortableHeader>
             <SortableHeader id="status" {...head}>Status</SortableHeader>
           </TableRow>
@@ -128,7 +214,26 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
             <TableRow key={row.live_order_id}>
               <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.submitted_at)}</TableCell>
               <TableCell>{venueLabel(row.venue)}</TableCell>
-              <TableCell sx={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>{row.ticker}</TableCell>
+              <TableCell sx={{ minWidth: 200 }}>
+                <Typography sx={{ fontWeight: 600 }} variant="body2">
+                  {betLabel(row)}
+                </Typography>
+                {row.event_name ? (
+                  <Typography color="text.secondary" sx={{ display: "block" }} variant="caption">
+                    {row.event_name}
+                    {row.league ? ` · ${row.league}` : ""}
+                  </Typography>
+                ) : null}
+                {row.bet_label ? (
+                  <Typography
+                    color="text.secondary"
+                    sx={{ display: "block", fontFamily: "var(--font-mono)", fontSize: "0.68rem" }}
+                    title="The book's own market id"
+                  >
+                    {row.ticker}
+                  </Typography>
+                ) : null}
+              </TableCell>
               <TableCell>{contractLabel(row)}</TableCell>
               <TableCell align="right">{Number(row.contract_price).toFixed(2)}</TableCell>
               <TableCell align="right">{filledLabel(row)}</TableCell>
@@ -136,6 +241,9 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
                 {Number(row.filled_count) > 0
                   ? `${money(row.fill_cost)} + ${money(row.fees)}${row.fills_reconciled ? "" : "*"}`
                   : "—"}
+              </TableCell>
+              <TableCell align="right" title="Contracts held × (fair − price − fee) at entry">
+                {row.expected_pnl == null ? "—" : cents(row.expected_pnl)}
               </TableCell>
               <TableCell align="right">{money(row.net_pnl, { signed: true })}</TableCell>
               <TableCell>
@@ -315,7 +423,9 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
         ) : null}
       </Paper>
 
-      <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" } }}>
+      <Box
+        sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(5, 1fr)" } }}
+      >
         <Tile
           label="Today (UTC)"
           sub={`${status.today.orders_sent} orders sent · resets ${when(status.today.resets_at)}`}
@@ -348,6 +458,13 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
         >
           <LinearProgress sx={{ borderRadius: 1, height: 6, mt: 1 }} value={openPercent(status)} variant="determinate" />
         </Tile>
+        <Tile
+          label="Open expected P&L"
+          sub={`on ${money(status.exposure.open_cost)} staked · fair − price − fee at entry`}
+          value={
+            status.exposure.open_expected_pnl == null ? "—" : money(status.exposure.open_expected_pnl, { signed: true })
+          }
+        />
         <Tile
           label="All-time live P&L"
           sub={`${status.totals.settled_positions} settled · balance ${money(status.executor.balance ?? null)}`}
@@ -396,6 +513,8 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
       >
         <OrdersTable empty="No real-money orders yet." rows={status.recent_orders} />
       </Section>
+
+      {status.paper_parity ? <ParitySection parity={status.paper_parity} /> : null}
 
       <Section description="Every switch on, switch off and automatic stop." title="Control log">
         {status.events.length ? (

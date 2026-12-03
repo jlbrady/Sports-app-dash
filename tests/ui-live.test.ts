@@ -111,3 +111,79 @@ describe("secrets stay on the server", () => {
     }
   });
 });
+
+describe("Live page: bets, expected P&L and paper vs real money", () => {
+  it("names a ProphetX bet instead of its id and shows expected P&L", () => {
+    const position = liveOrder({
+      venue: "prophetx",
+      ticker: "1704800355:219:ML",
+      bet_label: "Cleveland Cavaliers moneyline",
+      event_name: "Cleveland Cavaliers at Chicago Bulls",
+      league: "NBA",
+      expected_pnl: "0.0082",
+      position_status: "open"
+    });
+    const status = armedStatus({
+      positions: [position],
+      exposure: { ...armedStatus().exposure, open_expected_pnl: "0.09" }
+    });
+    const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
+    expect(html).toContain("Cleveland Cavaliers moneyline");
+    expect(html).toContain("Cleveland Cavaliers at Chicago Bulls · NBA");
+    expect(html).toContain("1704800355:219:ML"); // still there, as the book's id
+    expect(html).toContain("Open expected P&amp;L");
+    expect(html).toContain("+$0.09");
+    expect(html).toContain("+0.8¢");
+  });
+
+  it("falls back to the venue id on an older backend", () => {
+    const status = armedStatus({ positions: [liveOrder({ ticker: "KXNBAGAME-X", position_status: "open" })] });
+    const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
+    expect(html).toContain("KXNBAGAME-X");
+  });
+
+  it("lists every paper signal with what real money did and why", () => {
+    const status = armedStatus({
+      paper_parity: {
+        strategy_id: "ssd-paper-ev-best",
+        hours: 24,
+        counts: { signals: 2, ordered: 1, skipped: 1, not_considered: 0 },
+        note: "Paper trades $10.",
+        items: [
+          {
+            demo_trade_id: "t1",
+            opened_at: "2026-12-03T14:07:03Z",
+            event_name: "South Dakota at North Florida",
+            bet_label: "North Florida -1.5",
+            paper_venue: "kalshi",
+            paper_price: "0.48",
+            paper_stake: "9.60",
+            live_venue: null,
+            live_status: "skipped",
+            outcome: "skipped",
+            reason: "price moved on every qualifying venue; not chased"
+          },
+          {
+            demo_trade_id: "t2",
+            opened_at: "2026-12-03T14:30:07Z",
+            event_name: "Wright St at Milwaukee",
+            bet_label: "Milwaukee moneyline",
+            paper_venue: "novig",
+            paper_price: "0.37",
+            paper_stake: "9.99",
+            live_venue: "novig",
+            live_status: "filled",
+            outcome: "ordered",
+            reason: null
+          }
+        ]
+      }
+    });
+    const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
+    expect(html).toContain("Paper vs real money");
+    expect(html).toContain("2 paper signals · 1 sent as real orders · 1 skipped");
+    expect(html).toContain("price moved on every qualifying venue");
+    expect(html).toContain("Real order · Novig");
+    expect(html).toContain("Kalshi · 48.0¢");
+  });
+});
