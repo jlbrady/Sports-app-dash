@@ -133,8 +133,11 @@ export interface LiveBookBalanceDto {
   shards?: Record<string, string | null>;
   /** Novig: the main (cash) wallet. */
   wallet?: string | null;
-  /** Novig: the trading subaccount (not read by the backend: a safety rule). */
+  /** Novig: the trading subaccount (read since backend PR #74; older backends send a note). */
   subaccount?: string | null;
+  subaccount_read_at?: string | null;
+  subaccount_error?: string | null;
+  /** Older backends only: why the subaccount was not read. */
   subaccount_note?: string;
   read_at?: string | null;
   error?: string | null;
