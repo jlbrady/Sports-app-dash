@@ -126,7 +126,7 @@ export function filledLabel(order: Pick<LiveOrderDto, "filled_count" | "requeste
 
 export type VenueState = "trading" | "paused" | "not_ready" | "off";
 
-/** One venue's line on the Live page, from the executor's report. */
+/** One book's line on the Live page: its switch, and whether real money can reach it. */
 export function venueState(status: LiveStatusDto, venue: string): { state: VenueState; label: string; detail: string } {
   const report = status.multi_venue?.venues?.[venue];
   if (!report) {
@@ -134,16 +134,49 @@ export function venueState(status: LiveStatusDto, venue: string): { state: Venue
       ? { state: "trading", label: "Real money", detail: "Kalshi-only build" }
       : { state: "off", label: "Off", detail: "this backend has no multi-venue engine" };
   }
-  if (report.trading) return { state: "trading", label: "Real money", detail: "orders go here when it has the best price" };
-  if (report.problem?.startsWith("paused")) return { state: "paused", label: "Paused", detail: report.problem };
-  if (!report.in_live_venues) {
+  if (report.switched_on === undefined) {
+    // Backend without book switches: its own report only.
+    if (report.trading) return { state: "trading", label: "Real money", detail: "orders go here when it has the best price" };
+    if (report.problem?.startsWith("paused")) return { state: "paused", label: "Paused", detail: report.problem };
+    if (!report.in_live_venues) {
+      return {
+        state: "off",
+        label: "Off",
+        detail: report.problem ?? `not in LIVE_VENUES on the server${report.client_ready ? " (key ready)" : ""}`
+      };
+    }
+    return { state: "not_ready", label: "Not set up", detail: report.problem ?? "no client" };
+  }
+  if (!report.switched_on) {
     return {
       state: "off",
       label: "Off",
-      detail: report.problem ?? `not in LIVE_VENUES on the server${report.client_ready ? " (key ready)" : ""}`
+      detail: canSwitchOn(status, venue)
+        ? "switched off: gets no real money"
+        : (report.problem ?? "not available on the server")
     };
   }
-  return { state: "not_ready", label: "Not set up", detail: report.problem ?? "no client" };
+  if (report.trading) return { state: "trading", label: "Real money", detail: "competes for each signal on price" };
+  if (report.problem?.startsWith("paused")) return { state: "paused", label: "Paused", detail: report.problem };
+  return { state: "not_ready", label: "On · not ready", detail: report.problem ?? "no working key on the server" };
+}
+
+/** Whether the switch may be turned ON (turning OFF is always allowed). */
+export function canSwitchOn(status: LiveStatusDto, venue: string): boolean {
+  const report = status.multi_venue?.venues?.[venue];
+  if (!report || report.switched_on === undefined) return false; // older backend: no switches
+  return report.can_switch_on ?? false;
+}
+
+/** Whether this backend supports book switches at all. */
+export function hasBookSwitches(status: LiveStatusDto): boolean {
+  return Object.values(status.multi_venue?.venues ?? {}).some((v) => v.switched_on !== undefined);
+}
+
+export function booksOn(status: LiveStatusDto): string[] {
+  return Object.entries(status.multi_venue?.venues ?? {})
+    .filter(([, v]) => v.switched_on)
+    .map(([k]) => k);
 }
 
 export function strategyLabel(status: LiveStatusDto): string {

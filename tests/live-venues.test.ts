@@ -4,7 +4,16 @@ import { describe, expect, it } from "vitest";
 
 import { LiveView } from "@/components/live/live-dashboard";
 import type { LiveMultiVenueDto } from "@/lib/live/types";
-import { contractLabel, filledLabel, strategyLabel, venueLabel, venueState } from "@/lib/live/view";
+import {
+  booksOn,
+  canSwitchOn,
+  contractLabel,
+  filledLabel,
+  hasBookSwitches,
+  strategyLabel,
+  venueLabel,
+  venueState
+} from "@/lib/live/view";
 
 import { armedStatus, liveOrder, liveStatus } from "./live-fixtures";
 
@@ -100,5 +109,55 @@ describe("Live page books", () => {
     expect(html).toContain(">Book<");
     expect(html).toContain("Novig");
     expect(html).toContain("1 unclear orders found");
+  });
+});
+
+describe("book switches", () => {
+  function switched(on: Record<string, boolean>, extra: Partial<Record<string, Record<string, unknown>>> = {}) {
+    const base = multi();
+    const venues = Object.fromEntries(
+      Object.entries(base.venues).map(([k, v]) => [
+        k,
+        { ...v, switched_on: on[k] ?? false, can_switch_on: v.in_live_venues && v.client_ready, ...(extra[k] ?? {}) }
+      ])
+    );
+    return armedStatus({ multi_venue: { ...base, venues } });
+  }
+
+  it("an OFF book says it gets no real money, or why it cannot be switched on", () => {
+    const status = switched(
+      { kalshi: true },
+      { prophetx: { problem: "not allowed on the server: add prophetx to LIVE_VENUES" } }
+    );
+    expect(venueState(status, "novig")).toMatchObject({ state: "off", detail: "switched off: gets no real money" });
+    expect(venueState(status, "prophetx").detail).toContain("LIVE_VENUES");
+    expect(canSwitchOn(status, "novig")).toBe(true);
+    expect(canSwitchOn(status, "prophetx")).toBe(false);
+    expect(booksOn(status)).toEqual(["kalshi"]);
+  });
+
+  it("an ON book that cannot trade says why", () => {
+    const status = switched({ kalshi: true, novig: true });
+    expect(venueState(status, "novig").state).toBe("paused");
+    expect(venueState(status, "kalshi").state).toBe("trading");
+  });
+
+  it("older backends show no switches", () => {
+    expect(hasBookSwitches(liveStatus({ multi_venue: multi() }))).toBe(false);
+    expect(canSwitchOn(liveStatus({ multi_venue: multi() }), "kalshi")).toBe(false);
+    const html = renderToStaticMarkup(createElement(LiveView, { status: liveStatus({ multi_venue: multi() }), error: null }));
+    expect(html).not.toContain("real money\"");
+  });
+
+  it("renders one switch per book; OFF books the server cannot trade are disabled", () => {
+    const status = switched({ kalshi: true });
+    const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
+    for (const name of ["Kalshi", "Novig", "ProphetX"]) expect(html).toContain(`aria-label="${name} real money"`);
+    const inputs = html.match(/<input[^>]*role="switch"[^>]*>/g) ?? [];
+    expect(inputs).toHaveLength(3);
+    const [kalshi, novig, prophetx] = inputs;
+    expect(kalshi).toContain('checked=""');
+    expect(novig).not.toContain("disabled");
+    expect(prophetx).toContain('disabled=""');
   });
 });

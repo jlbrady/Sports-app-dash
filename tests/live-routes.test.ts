@@ -225,3 +225,53 @@ describe("GET /api/live/status", () => {
     expect((await GET()).status).toBe(401);
   });
 });
+
+describe("POST /api/live/control: book switches", () => {
+  it("switching a book ON needs the password and a confirm", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    expect((await control({ book: "novig", on: true })).status).toBe(400);
+    expect((await control({ book: "novig", on: true, confirm: true })).status).toBe(401);
+    expect((await control({ book: "novig", on: true, confirm: true, password: "nope" })).status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const response = await control({ book: "novig", on: true, confirm: true, password: "owner-pw" });
+    expect(response.status).toBe(200);
+    const sent = sentTo(fetchMock);
+    expect(sent.url).toBe("https://api.test/api/v1/live/control");
+    expect(sent.headers["x-live-control-token"]).toBe(TOKEN);
+    expect(sent.body).toMatchObject({ book: "novig", on: true, actor: "website" });
+    expect(sent.body).not.toHaveProperty("password");
+    expect(sent.body).not.toHaveProperty("armed");
+  });
+
+  it("switching a book ON is refused without SITE_PASSWORD", async () => {
+    delete process.env.SITE_PASSWORD;
+    const fetchMock = backendReturns(200, liveStatus());
+    expect((await control({ book: "novig", on: true, confirm: true, password: "x" })).status).toBe(409);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("wrong passwords on book switches count toward the same lockout", async () => {
+    backendReturns(200, liveStatus());
+    for (let i = 0; i < 10; i += 1) await control({ book: "kalshi", on: true, confirm: true, password: "x" });
+    expect((await control({ mode: "live", confirm: true, password: "owner-pw" })).status).toBe(429);
+  }, 20_000);
+
+  it("switching a book OFF needs no password, even without SITE_PASSWORD", async () => {
+    delete process.env.SITE_PASSWORD;
+    const fetchMock = backendReturns(200, liveStatus());
+    expect((await control({ book: "kalshi", on: false })).status).toBe(200);
+    expect(sentTo(fetchMock).body).toMatchObject({ book: "kalshi", on: false });
+  });
+
+  it.each([
+    [{ book: "draftkings", on: true, confirm: true, password: "owner-pw" }],
+    [{ book: "novig", on: "true", confirm: true, password: "owner-pw" }],
+    [{ book: "novig", on: 1, confirm: true, password: "owner-pw" }],
+    [{ book: "novig" }],
+    [{ book: "novig", on: true, mode: "live", confirm: true, password: "owner-pw" }]
+  ])("refuses a malformed book switch %j", async (body) => {
+    const fetchMock = backendReturns(200, liveStatus());
+    expect((await control(body)).status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

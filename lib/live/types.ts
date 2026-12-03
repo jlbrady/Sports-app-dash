@@ -81,11 +81,15 @@ export interface LiveEventDto {
 }
 
 export interface LiveVenueStatusDto {
+  /** The owner's switch for this book on the Live page (absent from older backends). */
+  switched_on?: boolean;
+  /** Allowed on the server and has a working key: switching it on would take effect. */
+  can_switch_on?: boolean;
   /** Named in the server's LIVE_VENUES. */
   in_live_venues: boolean;
   /** The executor holds a working client (key) for it. */
   client_ready: boolean;
-  /** Real money would be sent here now (when switched on). */
+  /** Real money goes here (when real money is on): switched on, allowed, ready, not paused. */
   trading: boolean;
   problem: string | null;
 }
