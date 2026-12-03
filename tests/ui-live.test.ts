@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { LiveDashboard, LiveView } from "@/components/live/live-dashboard";
 import { TradingModeToggle } from "@/components/live/trading-mode-toggle";
 
+import { balanceView } from "@/lib/live/view";
+
 import { armedStatus, liveOrder, liveStatus } from "./live-fixtures";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -185,5 +187,53 @@ describe("Live page: bets, expected P&L and paper vs real money", () => {
     expect(html).toContain("price moved on every qualifying venue");
     expect(html).toContain("Real order · Novig");
     expect(html).toContain("Kalshi · 48.0¢");
+  });
+});
+
+describe("Live page: each book's balance", () => {
+  const balances = {
+    kalshi: { total: "41.20", shards: { "0": "40.00", "1": "1.20" }, read_at: "2026-12-03T18:00:00Z", error: null, age_seconds: 30, stale: false },
+    prophetx: { total: "12.34", read_at: "2026-12-03T17:50:00Z", error: null, age_seconds: 600, stale: true },
+    novig: {
+      wallet: "7.12",
+      subaccount: null,
+      subaccount_note: "not read",
+      read_at: "2026-12-03T17:59:00Z",
+      error: "NovigReadError: Novig read HTTP 429",
+      age_seconds: 90,
+      stale: false
+    }
+  };
+
+  it("formats Kalshi shards, a stale ProphetX read and Novig's wallet with its failed refresh", () => {
+    const status = armedStatus({ balances });
+    expect(balanceView(status, "kalshi")).toEqual({
+      value: "$41.20",
+      label: "Balance",
+      lines: ["Shard 0: $40.00", "Shard 1: $1.20"],
+      age: "read 30s ago",
+      problem: null
+    });
+    expect(balanceView(status, "prophetx")?.problem).toBe("Balance is more than 5 minutes old");
+    expect(balanceView(status, "prophetx")?.age).toBe("read 10m ago");
+    const novig = balanceView(status, "novig");
+    expect(novig?.label).toBe("Main wallet");
+    expect(novig?.value).toBe("$7.12");
+    expect(novig?.lines).toEqual(["Trading subaccount: not read (safety rule)"]);
+    expect(novig?.problem).toContain("HTTP 429");
+  });
+
+  it("shows no shard lines for a single shard holding everything, and nothing on older backends", () => {
+    const one = armedStatus({ balances: { kalshi: { total: "5.00", shards: { "0": "5.00" }, read_at: "x", age_seconds: 5 } } });
+    expect(balanceView(one, "kalshi")?.lines).toEqual([]);
+    expect(balanceView(armedStatus(), "kalshi")).toBeNull();
+  });
+
+  it("renders the balances on each book's card", () => {
+    const html = renderToStaticMarkup(createElement(LiveView, { status: armedStatus({ balances }), error: null }));
+    expect(html).toContain("$41.20");
+    expect(html).toContain("Shard 1: $1.20");
+    expect(html).toContain("Main wallet");
+    expect(html).toContain("Trading subaccount: not read (safety rule)");
   });
 });

@@ -29,6 +29,7 @@ import type { LiveOrderDto, LivePaperParityDto, LiveStatusDto } from "@/lib/live
 import {
   TOGGLE_META,
   VENUES,
+  balanceView,
   betLabel,
   canSwitchOn,
   hasBookSwitches,
@@ -305,6 +306,7 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
         {VENUES.map((venue) => {
           const line = venueState(status, venue);
           const total = totals[venue];
+          const balance = balanceView(status, venue);
           const on = Boolean(status.multi_venue?.venues?.[venue]?.switched_on);
           return (
             <Paper key={venue} sx={{ p: 1.5 }} variant="outlined">
@@ -327,6 +329,29 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
               <Typography color="text.secondary" sx={{ display: "block", mt: 0.5 }} variant="caption">
                 {line.detail}
               </Typography>
+              {balance ? (
+                <Box sx={{ mt: 0.75 }}>
+                  <Typography variant="body2">
+                    {balance.label}: <b>{balance.value}</b>
+                    {balance.age ? (
+                      <Typography color="text.secondary" component="span" variant="caption">
+                        {" "}
+                        · {balance.age}
+                      </Typography>
+                    ) : null}
+                  </Typography>
+                  {balance.lines.map((line) => (
+                    <Typography color="text.secondary" key={line} sx={{ display: "block" }} variant="caption">
+                      {line}
+                    </Typography>
+                  ))}
+                  {balance.problem ? (
+                    <Typography color="warning.main" sx={{ display: "block" }} variant="caption">
+                      {balance.problem}
+                    </Typography>
+                  ) : null}
+                </Box>
+              ) : null}
               {total ? (
                 <Typography sx={{ display: "block", mt: 0.75 }} variant="caption">
                   {total.orders} orders · {total.open} open · {total.settled} settled ·{" "}

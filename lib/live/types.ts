@@ -125,6 +125,23 @@ export interface LiveMultiVenueDto {
   last_error: string | null;
 }
 
+/** One book's balance as last read by the executor (once a minute; read-only). */
+export interface LiveBookBalanceDto {
+  /** Kalshi and ProphetX: the account balance. */
+  total?: string | null;
+  /** Kalshi: each exchange shard's balance (an order spends only its market's shard). */
+  shards?: Record<string, string | null>;
+  /** Novig: the main (cash) wallet. */
+  wallet?: string | null;
+  /** Novig: the trading subaccount (not read by the backend: a safety rule). */
+  subaccount?: string | null;
+  subaccount_note?: string;
+  read_at?: string | null;
+  error?: string | null;
+  age_seconds?: number | null;
+  stale?: boolean;
+}
+
 export interface LiveStatusDto {
   generated_at: string;
   execution_mode: string;
@@ -172,6 +189,8 @@ export interface LiveStatusDto {
   totals: { settled_positions: number; net_pnl: string; by_venue?: Record<string, LiveVenueTotalsDto> };
   /** Absent from backends before multi-venue trading. */
   multi_venue?: LiveMultiVenueDto;
+  /** Each book's balance (absent from older backends). */
+  balances?: Record<string, LiveBookBalanceDto>;
   positions: LiveOrderDto[];
   recent_orders: LiveOrderDto[];
   events: LiveEventDto[];
