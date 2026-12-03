@@ -8,9 +8,13 @@ import {
   booksOn,
   canSwitchOn,
   contractLabel,
+  eventLabel,
   filledLabel,
   hasBookSwitches,
+  orderStatusLabel,
+  refusedForLocation,
   strategyLabel,
+  venueAlerts,
   venueLabel,
   venueState
 } from "@/lib/live/view";
@@ -159,5 +163,60 @@ describe("book switches", () => {
     expect(kalshi).toContain('checked=""');
     expect(novig).not.toContain("disabled");
     expect(prophetx).toContain('disabled=""');
+  });
+});
+
+describe("location and balance notices", () => {
+  const until = "2026-12-05T18:30:00+00:00";
+  function withNovig(extra: Record<string, unknown>) {
+    const base = multi();
+    return armedStatus({
+      multi_venue: { ...base, venues: { ...base.venues, novig: { ...base.venues.novig, ...extra } } }
+    });
+  }
+
+  it("a location pause shows a banner naming the cause and the fix", () => {
+    const status = withNovig({
+      pause_kind: "location",
+      location_failed_at: "2026-12-05T18:00:00+00:00",
+      problem: `paused until ${until}: Novig's location check failed (451): open the Novig app`
+    });
+    const [alert] = venueAlerts(status, Date.parse("2026-12-05T18:01:00Z"));
+    expect(alert).toMatchObject({ venue: "novig", severity: "error" });
+    expect(alert.title).toContain("location check failed");
+    expect(alert.body).toContain("Open the Novig app");
+    expect(alert.body).toContain("tries again automatically");
+    const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
+    expect(html).toContain("Novig is paused: its location check failed");
+  });
+
+  it("a recent location failure that has cleared is an info note; an old one is gone", () => {
+    const status = withNovig({ pause_kind: null, problem: null, location_failed_at: "2026-12-05T18:00:00Z" });
+    expect(venueAlerts(status, Date.parse("2026-12-05T19:00:00Z"))[0].severity).toBe("info");
+    expect(venueAlerts(status, Date.parse("2026-12-07T19:00:00Z"))).toEqual([]);
+  });
+
+  it("a balance pause says to add funds", () => {
+    const status = withNovig({ pause_kind: "balance", problem: `paused until ${until}: Novig refused` });
+    const [alert] = venueAlerts(status);
+    expect(alert.severity).toBe("warning");
+    expect(alert.body).toContain("Add funds");
+  });
+
+  it("no notice when nothing is wrong", () => {
+    expect(venueAlerts(liveStatus())).toEqual([]);
+  });
+
+  it("refused orders say when location or balance was the cause", () => {
+    expect(orderStatusLabel(liveOrder({ status: "rejected", error: "Novig refused the order: HTTP 451 GEOLOCATION_OUT_OF_BOUNDARY" }))).toBe(
+      "Refused · location"
+    );
+    expect(orderStatusLabel(liveOrder({ status: "rejected", error: "HTTP 422 INSUFFICIENT_BALANCE" }))).toBe("Refused · balance");
+    expect(refusedForLocation("HTTP 4510")).toBe(false);
+  });
+
+  it("book switches read well in the control log", () => {
+    expect(eventLabel("book_on")).toBe("Book switched on");
+    expect(eventLabel("book_off")).toBe("Book switched off");
   });
 });

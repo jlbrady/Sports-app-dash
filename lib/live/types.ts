@@ -81,6 +81,10 @@ export interface LiveEventDto {
 }
 
 export interface LiveVenueStatusDto {
+  /** Why the book is paused right now: the owner's location check (Novig 451) or its balance. */
+  pause_kind?: "location" | "balance" | null;
+  /** When the venue last refused because of the owner's location (ISO), if ever since start. */
+  location_failed_at?: string | null;
   /** The owner's switch for this book on the Live page (absent from older backends). */
   switched_on?: boolean;
   /** Allowed on the server and has a working key: switching it on would take effect. */
