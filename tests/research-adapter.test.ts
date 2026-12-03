@@ -328,3 +328,25 @@ describe("strategy labels", () => {
     expect(stale.lineSourceLabel).toBe(STALE_FILL_LABEL);
   });
 });
+
+describe("placeholder fair values", () => {
+  it("shows no fair, edge or EV when the Pinnacle reference was unusable", () => {
+    const base = fixtureObservationItems[1];
+    const view = toObservationListItemView({
+      ...base,
+      fair_probability: "0.5",
+      probability_edge: "0.34",
+      raw_edge: "0.34",
+      expected_return: "0.3359",
+      allowances: { ...(base.allowances ?? {}), fair_valid: false, fair_reason: "missing provider timestamp" }
+    });
+    expect(view.fairValid).toBe(false);
+    expect([view.fairProbabilityPercent, view.edgePoints, view.rawEdgePoints, view.expectedReturnPercent]).toEqual([
+      "—",
+      "—",
+      "—",
+      "—"
+    ]);
+    expect(toObservationListItemView(base).fairValid).toBe(true);
+  });
+});

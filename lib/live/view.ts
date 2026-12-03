@@ -253,3 +253,25 @@ export function strategyLabel(status: LiveStatusDto): string {
     ? "Best price across books (ssd-paper-ev-best)"
     : "Kalshi only (ssd-paper-ev)";
 }
+
+/** The bet in words when the backend names it, else the venue's own market id. */
+export function betLabel(order: Pick<LiveOrderDto, "bet_label" | "ticker">): string {
+  return order.bet_label || order.ticker;
+}
+
+const PARITY_LABEL: Record<string, string> = {
+  ordered: "Real order",
+  skipped: "Skipped",
+  not_considered: "Not mirrored",
+  pending: "Waiting"
+};
+
+export function parityLabel(outcome: string): string {
+  return PARITY_LABEL[outcome] ?? outcome;
+}
+
+/** Paper price as a probability; ProphetX prices are fractions of a dollar like the others. */
+export function priceCents(value: string | null | undefined): string {
+  const n = Number(value);
+  return Number.isFinite(n) && value !== null && value !== "" ? `${(n * 100).toFixed(1)}¢` : "—";
+}

@@ -167,7 +167,11 @@ export function ObservationsTable({
                 <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
                   {row.fairProbabilityPercent}
                 </TableCell>
-                <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
+                <TableCell
+                  align="right"
+                  sx={{ fontFamily: "var(--font-mono)" }}
+                  title={row.fairValid ? undefined : "No current Pinnacle price for this line: no fair value, edge or EV."}
+                >
                   {row.rawEdgePoints}
                 </TableCell>
                 <TableCell align="right" sx={{ fontFamily: "var(--font-mono)" }}>
