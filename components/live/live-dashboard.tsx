@@ -10,6 +10,7 @@ import {
   Paper,
   Skeleton,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -18,15 +19,18 @@ import {
   TableRow,
   Typography
 } from "@mui/material";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Section } from "@/components/research/section";
 import { SortableHeader, useTableSort } from "@/components/sortable";
-import { useLiveStatus } from "@/components/live/use-live-status";
+import { BookDialog } from "@/components/live/book-dialog";
+import { requestBook, useLiveStatus } from "@/components/live/use-live-status";
 import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
 import {
   TOGGLE_META,
   VENUES,
+  canSwitchOn,
+  hasBookSwitches,
   contractLabel,
   eventLabel,
   filledLabel,
@@ -158,9 +162,30 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
   const multi = status.multi_venue;
   const totals = status.totals.by_venue ?? {};
   const counters = multi?.counters ?? {};
+  const switches = hasBookSwitches(status);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function flip(venue: string, on: boolean) {
+    setError(null);
+    if (on) {
+      setAsking(venue); // ON: site password first
+      return;
+    }
+    setBusy(venue); // OFF: never asks for anything
+    try {
+      await requestBook(venue, false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : `Could not switch ${venueLabel(venue)} off`);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <Section
-      description="Where real money can go. With several books on, each signal goes to the one with the best expected profit at the live size."
+      description="Switch each book on or off for real money. Each signal goes to the switched-on book with the best expected profit at the live size. Switching a book on asks for the site password; switching it off never does."
       title="Books"
     >
       <Typography sx={{ mb: 1.5 }} variant="body2">
@@ -171,10 +196,23 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
         {VENUES.map((venue) => {
           const line = venueState(status, venue);
           const total = totals[venue];
+          const on = Boolean(status.multi_venue?.venues?.[venue]?.switched_on);
           return (
             <Paper key={venue} sx={{ p: 1.5 }} variant="outlined">
               <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                <Typography sx={{ fontWeight: 700 }}>{venueLabel(venue)}</Typography>
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                  {switches ? (
+                    <Switch
+                      checked={on}
+                      // OFF is always possible; ON only where the server can trade the book.
+                      disabled={busy === venue || (!on && !canSwitchOn(status, venue))}
+                      slotProps={{ input: { "aria-label": `${venueLabel(venue)} real money` } }}
+                      onChange={(event) => void flip(venue, event.target.checked)}
+                      size="small"
+                    />
+                  ) : null}
+                  <Typography sx={{ fontWeight: 700 }}>{venueLabel(venue)}</Typography>
+                </Stack>
                 <Chip color={VENUE_STATE_COLOR[line.state]} label={line.label} size="small" />
               </Stack>
               <Typography color="text.secondary" sx={{ display: "block", mt: 0.5 }} variant="caption">
@@ -191,6 +229,12 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
           );
         })}
       </Box>
+      {error ? (
+        <Alert severity="error" sx={{ mt: 1.5 }}>
+          {error}
+        </Alert>
+      ) : null}
+      <BookDialog book={asking} onClose={() => setAsking(null)} status={status} />
       {multi?.active ? (
         <Typography color="text.secondary" sx={{ display: "block", mt: 1.5 }} variant="caption">
           Since the executor started: {counters.orders_filled ?? 0} filled · {counters.orders_no_fill ?? 0} not filled ·{" "}

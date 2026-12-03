@@ -87,3 +87,25 @@ export async function requestMode(
   publishLiveStatus(body.status);
   return body.status;
 }
+
+/** Switch one book: ON needs the site password and a confirm (checked by the server route). */
+export async function requestBook(
+  book: string,
+  on: boolean,
+  extra: { password?: string; confirm?: boolean } = {}
+): Promise<LiveStatusDto> {
+  const response = await fetch("/api/live/control", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ book, on, ...extra })
+  });
+  let body: LiveStatusResponse;
+  try {
+    body = (await response.json()) as LiveStatusResponse;
+  } catch {
+    throw new Error(`Switch failed (${response.status})`);
+  }
+  if (!body.ok) throw new Error(body.error);
+  publishLiveStatus(body.status);
+  return body.status;
+}

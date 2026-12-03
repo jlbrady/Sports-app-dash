@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { isSameOrigin, verifySitePassword } from "@/lib/live/auth";
-import { LiveBackendError, setLiveArmed } from "@/lib/live/backend";
-import type { LiveStatusResponse } from "@/lib/live/types";
+import { LIVE_BOOKS, LiveBackendError, setLiveArmed, setLiveBook, type LiveBook } from "@/lib/live/backend";
+import type { LiveStatusDto, LiveStatusResponse } from "@/lib/live/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,9 @@ const WRONG_PASSWORD_DELAY_MS = 750;
  *
  *   { "mode": "live", "password": "...", "confirm": true }  -> real money ON
  *   { "mode": "paper" }                                     -> real money OFF (no password)
+ *   { "book": "novig", "on": true, "password": "...", "confirm": true }
+ *                                                           -> that book may get real money
+ *   { "book": "novig", "on": false }                        -> that book gets none (no password)
  *
  * Same-origin only. ON requires the site password (SITE_PASSWORD) and an explicit confirm;
  * the backend then also requires its control token and a ready executor. This route never
@@ -32,34 +35,64 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "expected a JSON object" }, 400);
   }
 
+  const note = typeof body.note === "string" ? body.note.slice(0, 200) : undefined;
+
+  if ("book" in body) {
+    const book = body.book;
+    if (typeof book !== "string" || !(LIVE_BOOKS as readonly string[]).includes(book)) {
+      return json({ ok: false, error: 'book must be "kalshi", "novig" or "prophetx"' }, 400);
+    }
+    if (body.on !== true && body.on !== false) {
+      return json({ ok: false, error: "on must be true or false" }, 400);
+    }
+    if ("mode" in body) {
+      return json({ ok: false, error: "send either a mode or a book switch" }, 400);
+    }
+    if (body.on) {
+      const refused = await passwordRefusal(body, "confirm to let this book receive real money");
+      if (refused) return refused;
+    }
+    return forward(() => setLiveBook(book as LiveBook, body.on === true, note));
+  }
+
   const mode = body.mode;
   if (mode !== "live" && mode !== "paper") {
     return json({ ok: false, error: 'mode must be "live" or "paper"' }, 400);
   }
 
   if (mode === "live") {
-    if (body.confirm !== true) {
-      return json({ ok: false, error: "confirm the limits to turn on real money" }, 400);
-    }
-    const check = verifySitePassword(body.password);
-    if (check === "not_configured") {
-      return json(
-        { ok: false, error: "Set SITE_PASSWORD on Vercel first: real money needs the site password." },
-        409
-      );
-    }
-    if (check === "locked") {
-      return json({ ok: false, error: "Too many wrong passwords. Try again in 10 minutes." }, 429);
-    }
-    if (check === "wrong") {
-      await new Promise((resolve) => setTimeout(resolve, WRONG_PASSWORD_DELAY_MS));
-      return json({ ok: false, error: "Wrong password." }, 401);
-    }
+    const refused = await passwordRefusal(body, "confirm the limits to turn on real money");
+    if (refused) return refused;
   }
 
-  const note = typeof body.note === "string" ? body.note.slice(0, 200) : undefined;
+  return forward(() => setLiveArmed(mode === "live", note));
+}
+
+/** ON needs an explicit confirm and the site password; null when both are given. */
+async function passwordRefusal(body: Record<string, unknown>, confirmMessage: string) {
+  if (body.confirm !== true) {
+    return json({ ok: false, error: confirmMessage }, 400);
+  }
+  const check = verifySitePassword(body.password);
+  if (check === "not_configured") {
+    return json(
+      { ok: false, error: "Set SITE_PASSWORD on Vercel first: real money needs the site password." },
+      409
+    );
+  }
+  if (check === "locked") {
+    return json({ ok: false, error: "Too many wrong passwords. Try again in 10 minutes." }, 429);
+  }
+  if (check === "wrong") {
+    await new Promise((resolve) => setTimeout(resolve, WRONG_PASSWORD_DELAY_MS));
+    return json({ ok: false, error: "Wrong password." }, 401);
+  }
+  return null;
+}
+
+async function forward(send: () => Promise<LiveStatusDto>) {
   try {
-    const status = await setLiveArmed(mode === "live", note);
+    const status = await send();
     return json({ ok: true, status }, 200);
   } catch (error) {
     const message = error instanceof Error ? error.message : "control request failed";
