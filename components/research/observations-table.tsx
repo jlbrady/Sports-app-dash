@@ -51,7 +51,7 @@ export function ObservationsTable({
     edge: (r) => r.rawEdgePoints,
     return: (r) => r.expectedReturnPercent,
     observed: (r) => Date.parse(r.observedAtIso)
-  });
+  }, { key: "observed", direction: "desc" });
   const head = { sort, onSort };
 
   return (

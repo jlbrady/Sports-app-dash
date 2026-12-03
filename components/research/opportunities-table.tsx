@@ -464,7 +464,7 @@ function ObservationTimeline({ row }: { row: OpportunityView }) {
     edge: (o) => o.edgePoints,
     return: (o) => o.expectedReturnPercent,
     age: (o) => o.quoteAge
-  });
+  }, { key: "observed", direction: "desc" });
   const head = { sort, onSort };
   const [loading, setLoading] = useState(row.observations.length === 0);
   const [error, setError] = useState<string | null>(null);

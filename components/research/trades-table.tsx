@@ -171,7 +171,7 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
     expected: (t) => t.expectedPnlValue,
     line: (t) => t.lineSourceLabel,
     opened: (t) => Date.parse(t.openedAtIso)
-  });
+  }, { key: "opened", direction: "desc" });
   const head = { sort, onSort };
 
   if (trades.length === 0) {
@@ -282,7 +282,7 @@ function SettledTrades({ trades: rows }: { trades: TradeView[] }) {
     realized: (t) => t.netPnlValue,
     line: (t) => t.lineSourceLabel,
     settled: (t) => (t.closedAtIso ? Date.parse(t.closedAtIso) : null)
-  });
+  }, { key: "settled", direction: "desc" });
   const head = { sort, onSort };
 
   if (trades.length === 0) {

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Table, TableHead, TableRow } from "@mui/material";
 import { describe, expect, it } from "vitest";
 
-import { SortableHeader } from "@/components/sortable";
+import { SortableHeader, useTableSort, type SortState } from "@/components/sortable";
 import { compareSortValues, normalizeSortValue, sortRows } from "@/lib/ui/sort";
 
 describe("table sort values", () => {
@@ -102,5 +102,35 @@ describe("review fixes: edges, ages and status words", () => {
     expect(normalizeSortValue("Pending")).toBe("pending");
     expect(normalizeSortValue("unknown")).toBe("unknown");
     expect(normalizeSortValue("—")).toBeNull();
+  });
+});
+
+describe("default order", () => {
+  type Row = { name: string; opened: string | null };
+  const server: Row[] = [
+    { name: "middle", opened: "2026-12-03T12:00:00Z" },
+    { name: "never", opened: null },
+    { name: "newest", opened: "2026-12-03T18:00:00Z" },
+    { name: "oldest", opened: "2026-12-03T06:00:00Z" }
+  ];
+
+  function Names({ initial }: { initial?: SortState }) {
+    const { rows } = useTableSort(
+      server,
+      { opened: (r) => (r.opened ? Date.parse(r.opened) : null) },
+      initial
+    );
+    return createElement("ol", null, ...rows.map((r) => createElement("li", { key: r.name }, r.name)));
+  }
+
+  const names = (initial?: SortState) =>
+    [...renderToStaticMarkup(createElement(Names, { initial })).matchAll(/<li>(\w+)<\/li>/g)].map((m) => m[1]);
+
+  it("opens newest first when the table asks for it, undated rows last", () => {
+    expect(names({ key: "opened", direction: "desc" })).toEqual(["newest", "middle", "oldest", "never"]);
+  });
+
+  it("keeps the server's order without a default", () => {
+    expect(names()).toEqual(["middle", "never", "newest", "oldest"]);
   });
 });
