@@ -55,7 +55,7 @@ export function BestVenuePanel({
     result: (t) => (t.status === "open" ? null : t.netPnlValue),
     others: (t) => t.alternatives.filter((a) => a.qualified && !a.lineLabel).length,
     opened: (t) => Date.parse(t.openedAtIso)
-  });
+  }, { key: "opened", direction: "desc" });
   const booksHead = { sort: books.sort, onSort: books.onSort };
   const entriesHead = { sort: entries.sort, onSort: entries.onSort };
 

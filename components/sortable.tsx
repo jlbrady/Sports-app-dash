@@ -8,12 +8,17 @@ import { nextSort, sortRows, type SortState, type SortValue } from "@/lib/ui/sor
 export type { SortState };
 
 /**
- * Click-to-sort for a table: rows stay in the server's order until a header is clicked; each
- * click on the same header flips the direction, a third returns to the server's order.
- * Numbers and dates start descending (largest/newest first), text ascending.
+ * Click-to-sort for a table: rows start in ``initial``'s order (tables with a time column open
+ * newest first), or the server's order without one. Clicking a header sorts by it; each click
+ * on the same header flips the direction, a third returns to the server's order. Numbers and
+ * dates start descending (largest/newest first), text ascending.
  */
-export function useTableSort<T>(rows: readonly T[], accessors: Record<string, (row: T) => SortValue>) {
-  const [sort, setSort] = useState<SortState>({ key: null, direction: "asc" });
+export function useTableSort<T>(
+  rows: readonly T[],
+  accessors: Record<string, (row: T) => SortValue>,
+  initial?: SortState
+) {
+  const [sort, setSort] = useState<SortState>(initial ?? { key: null, direction: "asc" });
 
   const sorted = useMemo(() => {
     const accessor = sort.key ? accessors[sort.key] : undefined;

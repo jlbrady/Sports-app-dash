@@ -107,7 +107,7 @@ function ParitySection({ parity }: { parity: LivePaperParityDto }) {
     paper: (r) => r.paper_venue,
     live: (r) => parityLabel(r.outcome),
     reason: (r) => r.reason ?? ""
-  });
+  }, { key: "opened", direction: "desc" });
   const head = { sort, onSort };
   return (
     <Section
@@ -183,7 +183,7 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
     cost: (r) => (Number(r.filled_count) > 0 ? Number(r.fill_cost ?? 0) + Number(r.fees ?? 0) : null),
     pnl: (r) => (r.net_pnl === null ? null : Number(r.net_pnl)),
     status: (r) => orderStatusLabel(r)
-  });
+  }, { key: "sent", direction: "desc" });
   const head = { sort, onSort };
   if (!rows.length) {
     return (
