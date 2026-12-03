@@ -196,8 +196,9 @@ describe("Live page: each book's balance", () => {
     prophetx: { total: "12.34", read_at: "2026-12-03T17:50:00Z", error: null, age_seconds: 600, stale: true },
     novig: {
       wallet: "7.12",
-      subaccount: null,
-      subaccount_note: "not read",
+      subaccount: "3.99",
+      subaccount_read_at: "2026-12-03T17:59:00Z",
+      subaccount_error: null,
       read_at: "2026-12-03T17:59:00Z",
       error: "NovigReadError: Novig read HTTP 429",
       age_seconds: 90,
@@ -219,8 +220,20 @@ describe("Live page: each book's balance", () => {
     const novig = balanceView(status, "novig");
     expect(novig?.label).toBe("Main wallet");
     expect(novig?.value).toBe("$7.12");
-    expect(novig?.lines).toEqual(["Trading subaccount: not read (safety rule)"]);
+    expect(novig?.lines).toEqual(["Trading subaccount: $3.99"]);
     expect(novig?.problem).toContain("HTTP 429");
+  });
+
+  it("shows the Novig subaccount's own failed read, and an older backend's safety note", () => {
+    const novig = (sub: Record<string, unknown>) =>
+      balanceView(armedStatus({ balances: { novig: { wallet: "7.12", read_at: "x", age_seconds: 5, ...sub } } }), "novig")?.lines;
+    expect(novig({ subaccount: "3.99", subaccount_error: "NovigReadError: Novig read HTTP 404" })).toEqual([
+      "Trading subaccount: $3.99 (last read failed: NovigReadError: Novig read HTTP 404)"
+    ]);
+    expect(novig({ subaccount: null, subaccount_error: "NOVIG_TRADE_KEY_ID is not set on the server" })).toEqual([
+      "Trading subaccount: not read (NOVIG_TRADE_KEY_ID is not set on the server)"
+    ]);
+    expect(novig({ subaccount: null, subaccount_note: "not read" })).toEqual(["Trading subaccount: not read (safety rule)"]);
   });
 
   it("shows no shard lines for a single shard holding everything, and nothing on older backends", () => {
@@ -234,6 +247,6 @@ describe("Live page: each book's balance", () => {
     expect(html).toContain("$41.20");
     expect(html).toContain("Shard 1: $1.20");
     expect(html).toContain("Main wallet");
-    expect(html).toContain("Trading subaccount: not read (safety rule)");
+    expect(html).toContain("Trading subaccount: $3.99");
   });
 });

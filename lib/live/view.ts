@@ -1,4 +1,4 @@
-import type { LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
+import type { LiveBookBalanceDto, LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
 
 /**
  * Pure view helpers for the real-money toggle and the Live page. No fetching, no state: every
@@ -281,7 +281,7 @@ export interface BalanceView {
   value: string;
   /** What the headline is: "Balance" or "Main wallet". */
   label: string;
-  /** Extra lines: Kalshi shards, Novig's unread subaccount. */
+  /** Extra lines: Kalshi shards, Novig's trading subaccount. */
   lines: string[];
   /** When it was read, e.g. "read 30s ago". */
   age: string | null;
@@ -295,6 +295,14 @@ function agoLabel(seconds: number): string {
   return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ago`;
 }
 
+/** Novig's trading subaccount: its balance, or why it isn't shown (each read fails alone). */
+function subaccountLine(b: LiveBookBalanceDto): string {
+  const failed = b.subaccount_error ? `last read failed: ${b.subaccount_error}` : null;
+  if (b.subaccount != null) return `Trading subaccount: ${money(b.subaccount)}${failed ? ` (${failed})` : ""}`;
+  if (b.subaccount_error) return `Trading subaccount: not read (${b.subaccount_error})`;
+  return b.subaccount_note ? "Trading subaccount: not read (safety rule)" : "Trading subaccount: —";
+}
+
 /** A book's balance for its card on /live, or null when the backend doesn't report balances. */
 export function balanceView(status: LiveStatusDto, venue: string): BalanceView | null {
   const b = status.balances?.[venue];
@@ -305,7 +313,7 @@ export function balanceView(status: LiveStatusDto, venue: string): BalanceView |
   if (shards.length > 1 || (shards.length === 1 && b.total != null && shards[0][1] !== b.total)) {
     for (const [index, amount] of shards) lines.push(`Shard ${index}: ${money(amount)}`);
   }
-  if (novig) lines.push("Trading subaccount: not read (safety rule)");
+  if (novig) lines.push(subaccountLine(b));
   const age = b.age_seconds == null || !b.read_at ? null : `read ${agoLabel(b.age_seconds)}`;
   const problem = b.error
     ? `Last read failed: ${b.error}`
