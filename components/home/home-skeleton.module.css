@@ -1,0 +1,92 @@
+/* Loading placeholder for the home page; mirrors up-next.module.css's layout. */
+.bone {
+  display: block;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--line) 0%, var(--cell-line) 50%, var(--line) 100%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone { animation: none; }
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 24px;
+  background: var(--header);
+  border-bottom: 1px solid var(--line);
+}
+
+.cell { width: 104px; height: 52px; }
+.clock { width: 170px; height: 34px; margin-left: auto; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 8px 56px;
+  padding: 16px 24px 0;
+}
+
+.filters { display: flex; gap: 6px; margin-bottom: 18px; }
+.filter { height: 32px; }
+.heading { width: 180px; height: 14px; margin: 18px 0 10px; }
+
+.board {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 108px 72px minmax(160px, 1.6fr) minmax(100px, 1fr) minmax(90px, 0.9fr);
+  gap: 12px;
+  align-items: center;
+  min-height: 64px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:last-child { border-bottom: 0; }
+.time { width: 70px; height: 26px; }
+.badge { width: 44px; height: 28px; }
+.chips { width: 110px; height: 20px; }
+.edge { width: 90px; height: 22px; justify-self: end; }
+
+.match { display: grid; gap: 6px; }
+.match i:first-child { width: 80%; height: 15px; }
+.match i:last-child { width: 40%; height: 10px; }
+
+.side { padding-top: 32px; }
+
+.mini {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  align-items: center;
+  height: 54px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logo { width: 28px; height: 28px; border-radius: 50%; }
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+}
+
+@media (max-width: 720px) {
+  .strip, .layout { padding-left: 12px; padding-right: 12px; }
+  .row { grid-template-columns: 70px minmax(0, 1fr) 70px; }
+  .badge, .chips { display: none; }
+  .clock { display: none; }
+}

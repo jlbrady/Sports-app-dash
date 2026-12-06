@@ -19,6 +19,7 @@ import { getPageDashboardPayload } from "@/lib/sports/service";
 import type { DashboardLeague, DashboardPayload, DashboardTeam, TeamKey } from "@/lib/sports/types";
 import { leaguePackage, watchLink } from "@/lib/sports/watch-links";
 
+import { getGameScores, type GameScore } from "./scores";
 import { getGameStreams, type GameStream } from "./streams";
 
 export type Health = "ok" | "warn" | "critical" | "unknown";
@@ -134,6 +135,8 @@ export interface HomeSnapshot {
   boardGeneratedAt: string | null;
   /** Game streams listed on ppv.st, matched to games in lib/home/games.ts. */
   streams: GameStream[];
+  /** Today's ESPN scoreboards: in-play games and live scores (lib/home/scores.ts). */
+  scores: GameScore[];
 }
 
 const num = (value: string | number | null | undefined): number | null => {
@@ -307,7 +310,7 @@ export async function loadHomeSnapshot({ sample = false }: { sample?: boolean } 
     return sampleSnapshot();
   }
 
-  const [live, opportunities, system, board, streams] = await Promise.all([
+  const [live, opportunities, system, board, streams, scores] = await Promise.all([
     getLiveStatus().then(
       (data) => ({ data, error: null as string | null }),
       (error: unknown) => ({ data: null, error: error instanceof Error ? error.message : "request failed" })
@@ -315,7 +318,8 @@ export async function loadHomeSnapshot({ sample = false }: { sample?: boolean } 
     getActiveOpportunities("all"),
     getSystemHealth(),
     getPageDashboardPayload().catch(() => null as DashboardPayload | null),
-    getGameStreams()
+    getGameStreams(),
+    getGameScores()
   ]);
 
   // Paper trades only matter while real money is off (or its state is unknown).
@@ -358,6 +362,7 @@ export async function loadHomeSnapshot({ sample = false }: { sample?: boolean } 
       : null,
     teams: board ? board.teams.map(teamFrom) : [],
     boardGeneratedAt: board?.generatedAt ?? null,
-    streams
+    streams,
+    scores
   };
 }

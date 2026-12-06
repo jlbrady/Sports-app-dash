@@ -4,6 +4,7 @@
  */
 import { cleanTeam, gameKey, sameMatch, sameTeam, splitEvent } from "./format";
 import type { HomeEdge, HomePosition, HomeSnapshot, HomeTeam } from "./snapshot";
+import type { GameScore } from "./scores";
 import type { GameStream } from "./streams";
 
 export interface Game {
@@ -18,6 +19,8 @@ export interface Game {
   positions: HomePosition[];
   /** Its stream on ppv.st, when one is listed. */
   stream: GameStream | null;
+  /** ESPN's scoreboard entry, when the game is on one today. */
+  score: GameScore | null;
 }
 
 export const LEAGUE_COLOR: Record<string, string> = {
@@ -67,7 +70,15 @@ export function streamFor(game: Pick<Game, "away" | "home" | "startsAt">, stream
 
 const STREAM_WINDOW_MS = 6 * 3_600_000;
 
-export function buildGames(snap: Pick<HomeSnapshot, "edges" | "positions" | "teams"> & { streams?: GameStream[] }): Game[] {
+/** Same two teams within a few hours (either time unknown counts as near). */
+function near(a: string | null, b: string | null) {
+  if (!a || !b) return true;
+  return Math.abs(new Date(a).getTime() - new Date(b).getTime()) < STREAM_WINDOW_MS;
+}
+
+export function buildGames(
+  snap: Pick<HomeSnapshot, "edges" | "positions" | "teams"> & { streams?: GameStream[]; scores?: GameScore[] }
+): Game[] {
   const games = new Map<string, Game>();
   const ensure = (event: string, league: string, startsAt: string | null, home?: string, away?: string) => {
     const key = gameKey(event);
@@ -83,7 +94,8 @@ export function buildGames(snap: Pick<HomeSnapshot, "edges" | "positions" | "tea
         favourites: [],
         edges: [],
         positions: [],
-        stream: null
+        stream: null,
+        score: null
       };
       games.set(key, game);
     }
@@ -103,6 +115,12 @@ export function buildGames(snap: Pick<HomeSnapshot, "edges" | "positions" | "tea
     game.favourites.push(t);
     if (!game.startsAt) game.startsAt = t.startTime;
   }
+  // Scores: on a game already listed, or a new row for any featured game in play.
+  for (const sc of snap.scores ?? []) {
+    const listed = [...games.values()].find((x) => !x.score && sameMatch([x.away, x.home], [sc.away, sc.home]) && near(x.startsAt, sc.startsAt));
+    const game = listed ?? (sc.state === "in" && sc.featured ? ensure(`${sc.away} at ${sc.home}`, sc.league, sc.startsAt, sc.home, sc.away) : null);
+    if (game) game.score = sc;
+  }
   for (const game of games.values()) {
     game.edges.sort((a, b) => (b.ev ?? 0) - (a.ev ?? 0));
     game.stream = streamFor(game, snap.streams ?? []);
@@ -117,7 +135,8 @@ export function buildGames(snap: Pick<HomeSnapshot, "edges" | "positions" | "tea
 export type Phase = "live" | "started" | "awaiting" | "upcoming";
 
 export function phaseOf(game: Game, now: number): Phase {
-  if (game.favourites.some((t) => t.state === "live")) return "live";
+  if (game.score?.state === "in" || game.favourites.some((t) => t.state === "live")) return "live";
+  if (game.score?.state === "post") return "awaiting";
   if (!game.startsAt) return "upcoming";
   const start = new Date(game.startsAt).getTime();
   if (start > now) return "upcoming";
@@ -126,8 +145,13 @@ export function phaseOf(game: Game, now: number): Phase {
   return now - start > (hours + 0.5) * 3_600_000 ? "awaiting" : "started";
 }
 
-/** Score as away/home, from the favourite's side. */
+/** Score as away/home: ESPN's scoreboard, else the favourite's feed. */
 export function scoreOf(game: Game): { away: number; home: number } | null {
+  const board = game.score?.score;
+  if (board) {
+    // Our away/home can be the other way round from ESPN's.
+    return sameTeam(game.home, game.score!.home) ? board : { away: board.home, home: board.away };
+  }
   const fav = game.favourites.find((t) => t.score);
   if (!fav?.score) return null;
   const favIsHome = sameTeam(game.home, cleanTeam(fav.team));
