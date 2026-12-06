@@ -182,7 +182,7 @@ function nextUp(games: Game[], now: number) {
 }
 
 function statusText(game: Game, phase: Phase) {
-  if (phase === "live") return game.favourites.find((t) => t.state === "live")?.statusText ?? "LIVE";
+  if (phase === "live") return game.score?.detail ?? game.favourites.find((t) => t.state === "live")?.statusText ?? "LIVE";
   if (phase === "awaiting") return "AWAITING RESULT";
   return "STARTED";
 }
@@ -222,8 +222,8 @@ function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; ph
             </>
           ) : phase === "awaiting" ? (
             <>
-              <b className={s.dim}>ENDED</b>
-              <small>result pending</small>
+              <b className={s.dim}>{game.score?.state === "post" ? (game.score.detail ?? "FINAL").toUpperCase() : "ENDED"}</b>
+              {game.positions.length ? <small>result pending</small> : null}
             </>
           ) : (
             <>
@@ -276,7 +276,10 @@ function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; ph
           ) : null}
           {game.positions.length ? <small className={s[tone(exp)]}>model {usd(exp, { signed: true })}</small> : null}
         </span>
-        <span className={u.edge}>
+        <span
+          className={u.edge}
+          title={best ? `Best edge: ${best.selection} on ${venueName(best.book)}. The model expects ${pct(best.ev)} profit per $1 staked at the current price.` : undefined}
+        >
           {best ? (
             <>
               <small>{best.selection}</small>

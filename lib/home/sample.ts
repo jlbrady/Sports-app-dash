@@ -105,6 +105,11 @@ export function sampleSnapshot(): HomeSnapshot {
       { title: "Boston Bruins vs. New York Rangers", teams: ["Boston Bruins", "New York Rangers"], startsAt: at(-70 * M), endsAt: at(110 * M), url: "https://ppv.st/" },
       { title: "Sacramento Kings at Phoenix Suns", teams: ["Sacramento Kings", "Phoenix Suns"], startsAt: at(5.5 * H), endsAt: at(8.5 * H), url: "https://ppv.st/" }
     ],
+    // Invented scoreboard: an in-play game nobody bet on, and a score for a listed game.
+    scores: [
+      { league: "EPL", away: "Arsenal", home: "Tottenham Hotspur", startsAt: at(-50 * M), state: "in", detail: "HT", score: { away: 0, home: 1 }, featured: true },
+      { league: "NBA", away: "Utah Jazz", home: "Portland Trail Blazers", startsAt: at(-80 * M), state: "in", detail: "8:42 - 3rd", score: { away: 71, home: 66 }, featured: true }
+    ],
     teams: TEAMS.map(({ watch, ...team }, i): HomeTeam =>
       withTeamDetails({
         ...team,

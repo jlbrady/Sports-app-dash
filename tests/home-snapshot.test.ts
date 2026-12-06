@@ -10,6 +10,7 @@ const getOpenDemoTrades = vi.fn();
 const getSystemHealth = vi.fn();
 const getPageDashboardPayload = vi.fn();
 const getGameStreams = vi.fn();
+const getGameScores = vi.fn();
 
 vi.mock("@/lib/live/backend", () => ({ getLiveStatus: () => getLiveStatus() }));
 vi.mock("@/lib/research/service", () => ({
@@ -19,6 +20,7 @@ vi.mock("@/lib/research/service", () => ({
 }));
 vi.mock("@/lib/sports/service", () => ({ getPageDashboardPayload: () => getPageDashboardPayload() }));
 vi.mock("@/lib/home/streams", () => ({ getGameStreams: () => getGameStreams() }));
+vi.mock("@/lib/home/scores", () => ({ getGameScores: () => getGameScores() }));
 
 const { loadHomeSnapshot } = await import("@/lib/home/snapshot");
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   getSystemHealth.mockResolvedValue({ data: null, source: "unavailable", error: "down" });
   getPageDashboardPayload.mockResolvedValue({ generatedAt: "2026-12-06T17:00:00Z", teams: [], sourceHealth: [] });
   getGameStreams.mockResolvedValue([]);
+  getGameScores.mockResolvedValue([]);
 });
 
 afterEach(() => {

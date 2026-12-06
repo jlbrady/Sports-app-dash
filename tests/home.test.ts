@@ -6,6 +6,7 @@ import { WatchChips } from "@/components/home/watch-chips";
 import { dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
 import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
 import { currentEdges, withTeamDetails, type HomeEdge, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
+import { parseScoreboard, type GameScore } from "@/lib/home/scores";
 import { parseStreams, type GameStream } from "@/lib/home/streams";
 
 const NOW = Date.parse("2026-12-06T17:00:00Z"); // noon ET, Sunday
@@ -105,6 +106,55 @@ describe("home games", () => {
 
     const over = buildGames({ teams: [], positions: [position({ startsAt: iso(-5 * H) })], edges: [] })[0];
     expect(phaseOf(over, NOW)).toBe("awaiting");
+  });
+});
+
+describe("live scores", () => {
+  const espn = {
+    events: [
+      {
+        date: iso(-H),
+        competitions: [
+          {
+            date: iso(-H),
+            status: { type: { state: "in", shortDetail: "HT" } },
+            competitors: [
+              { homeAway: "home", score: "1", team: { displayName: "Tottenham Hotspur" } },
+              { homeAway: "away", score: "0", team: { displayName: "Arsenal" } }
+            ]
+          }
+        ]
+      },
+      { competitions: [{ status: { type: { state: "pre" } }, competitors: [{ homeAway: "home", score: "0", team: { displayName: "A" } }, { homeAway: "away", team: { displayName: "B" } }] }] },
+      { competitions: [{ status: { type: { state: "weird" } }, competitors: [] }] }
+    ]
+  };
+
+  it("reads ESPN's scoreboard: teams, state, status and score (none before kick-off)", () => {
+    const scores = parseScoreboard("EPL", espn);
+    expect(scores).toHaveLength(2);
+    expect(scores[0]).toMatchObject({ league: "EPL", away: "Arsenal", home: "Tottenham Hotspur", state: "in", detail: "HT", score: { away: 0, home: 1 }, featured: true });
+    expect(scores[1].score).toBeNull();
+    expect(parseScoreboard("EPL", null)).toEqual([]);
+  });
+
+  it("adds a featured game in play with nothing on it, and puts scores on listed games", () => {
+    const [arsenal] = parseScoreboard("EPL", espn);
+    const unfeatured: GameScore = { ...arsenal, league: "NCAAB", away: "Marist", home: "Iona", featured: false };
+    // Listed the other way round (home first): the score must follow the teams.
+    const listed = position({ event: "Iona at Marist", league: "NCAAB", startsAt: iso(-H) });
+    const games = buildGames({ teams: [], positions: [listed], edges: [], scores: [arsenal, unfeatured, { ...arsenal, away: "X", home: "Y", featured: false }] });
+    expect(games.map((g) => `${g.away} at ${g.home}`).sort()).toEqual(["Arsenal at Tottenham Hotspur", "Iona at Marist"]);
+    const iona = games.find((g) => g.away === "Iona")!;
+    expect(phaseOf(iona, NOW)).toBe("live");
+    expect(scoreOf(iona)).toEqual({ away: 1, home: 0 });
+    const spurs = games.find((g) => g.away === "Arsenal")!;
+    expect(phaseOf(spurs, NOW)).toBe("live");
+    expect(scoreOf(spurs)).toEqual({ away: 0, home: 1 });
+    // Over: a game with a bet waits for its result; one without is not added at all.
+    const over = buildGames({ teams: [], positions: [listed], edges: [], scores: [{ ...unfeatured, state: "post", detail: "Final" }, { ...arsenal, state: "post" }] });
+    expect(over).toHaveLength(1);
+    expect(phaseOf(over[0], NOW)).toBe("awaiting");
   });
 });
 
