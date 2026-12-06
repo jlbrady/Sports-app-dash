@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import { AppThemeProvider } from "@/components/app-theme-provider";
 import { AppHeader } from "@/components/app-header";
+import { ViewerProvider } from "@/components/viewer";
+import { isSignedIn } from "@/lib/security/viewer";
 import "./globals.css";
 
 const bodyFont = IBM_Plex_Sans({
@@ -24,18 +26,21 @@ export const metadata: Metadata = {
     "Grafana-inspired sports control room for New York teams and Michigan basketball and hockey."
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: ReactNode;
 }>) {
+  const signedIn = await isSignedIn();
   return (
     <html lang="en" className={`${bodyFont.variable} ${monoFont.variable}`}>
       <body>
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <AppThemeProvider>
-            <AppHeader />
-            {children}
+            <ViewerProvider signedIn={signedIn}>
+              <AppHeader />
+              {children}
+            </ViewerProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>
       </body>

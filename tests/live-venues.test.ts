@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { ViewerProvider } from "@/components/viewer";
 import { LiveView } from "@/components/live/live-dashboard";
 import type { LiveMultiVenueDto } from "@/lib/live/types";
 import {
@@ -163,6 +164,16 @@ describe("book switches", () => {
     expect(kalshi).toContain('checked=""');
     expect(novig).not.toContain("disabled");
     expect(prophetx).toContain('disabled=""');
+  });
+
+  it("shows a visitor every switch, all disabled (the site is readable without sign-in)", () => {
+    const status = switched({ kalshi: true });
+    const html = renderToStaticMarkup(
+      createElement(ViewerProvider, { signedIn: false }, createElement(LiveView, { status, error: null }))
+    );
+    const inputs = html.match(/<input[^>]*role="switch"[^>]*>/g) ?? [];
+    expect(inputs).toHaveLength(3);
+    for (const input of inputs) expect(input).toContain('disabled=""');
   });
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
+import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import MonitorHeartRoundedIcon from "@mui/icons-material/MonitorHeartRounded";
 import PaidRoundedIcon from "@mui/icons-material/PaidRounded";
@@ -14,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { TradingModeToggle } from "@/components/live/trading-mode-toggle";
 import { StatusDot } from "@/components/system/status";
+import { useSignedIn } from "@/components/viewer";
 import type { CheckStatus } from "@/lib/system/types";
 
 interface NavItem {
@@ -111,6 +113,7 @@ export function AppHeader() {
   const pathname = usePathname() ?? "/";
   const onLogin = pathname === "/login";
   const systemStatus = useSystemStatus(!onLogin);
+  const signedIn = useSignedIn();
 
   if (onLogin) return null;
 
@@ -255,11 +258,25 @@ export function AppHeader() {
             );
           })}
           <TradingModeToggle />
-          <Tooltip title="Sign out of this device">
-            <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: "text.secondary" }}>
-              <LogoutRoundedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {signedIn ? (
+            <Tooltip title="Sign out of this device">
+              <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: "text.secondary" }}>
+                <LogoutRoundedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          ) : (
+            <Tooltip title="Viewing read-only. Sign in to change anything.">
+              <IconButton
+                aria-label="Sign in"
+                component={Link}
+                href={`/login?next=${encodeURIComponent(pathname)}`}
+                size="small"
+                sx={{ color: "#2f5b9a" }}
+              >
+                <LoginRoundedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
       </Stack>
       </Box>

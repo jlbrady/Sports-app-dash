@@ -25,6 +25,7 @@ import { Section } from "@/components/research/section";
 import { SortableHeader, useTableSort } from "@/components/sortable";
 import { BookDialog } from "@/components/live/book-dialog";
 import { requestBook, useLiveStatus } from "@/components/live/use-live-status";
+import { useSignedIn } from "@/components/viewer";
 import type { LiveOrderDto, LivePaperParityDto, LiveStatusDto } from "@/lib/live/types";
 import {
   TOGGLE_META,
@@ -273,6 +274,7 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
   const totals = status.totals.by_venue ?? {};
   const counters = multi?.counters ?? {};
   const switches = hasBookSwitches(status);
+  const signedIn = useSignedIn();
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -315,8 +317,8 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
                   {switches ? (
                     <Switch
                       checked={on}
-                      // OFF is always possible; ON only where the server can trade the book.
-                      disabled={busy === venue || (!on && !canSwitchOn(status, venue))}
+                      // Signed in: OFF is always possible; ON only where the server can trade the book.
+                      disabled={!signedIn || busy === venue || (!on && !canSwitchOn(status, venue))}
                       slotProps={{ input: { "aria-label": `${venueLabel(venue)} real money` } }}
                       onChange={(event) => void flip(venue, event.target.checked)}
                       size="small"

@@ -8,6 +8,15 @@ when they ship together.
 
 ### Changed
 
+- **Readable without signing in; every change needs sign-in** (owner decision 2026-12-06).
+  Visitors may read every page and read API; the Paper/Live switch, the book switches and a
+  forced board rebuild need the owner's session (or Basic auth). The switch route re-checks
+  sign-in itself. Visitors see the switches disabled and a Sign in icon in the header. Anyone
+  with the URL can now see balances, bets and system details; crawlers are still asked to stay
+  out (`robots.txt`, `X-Robots-Tag`).
+
+### Changed
+
 - **Home page (`/`) is now Up Next** (owner's pick of the 2026-12-06 prototypes): one list, by
   day, of every game that matters — favourite teams, open bets and the model's edges — with a
   live ticker, the real-money figures across the top (each linking to `/live`), your teams with
