@@ -8,6 +8,28 @@ when they ship together.
 
 ### Changed
 
+- **Home page (`/`) is now Up Next** (owner's pick of the 2026-12-06 prototypes): one list, by
+  day, of every game that matters — favourite teams, open bets and the model's edges — with a
+  live ticker, the real-money figures across the top (each linking to `/live`), your teams with
+  record and last five, where to watch this week, real-money results and system health. Blue
+  or Navy colours (picked in the filter bar, remembered per device, `?theme=navy`). Read-only:
+  the Paper/Live switch stays in the header and on `/live`. While real money is off, open paper
+  trades show as outlined "paper" chips; real money is solid. Games that started without a
+  feed saying they're live show "Started", then "Awaiting result", never "Live".
+- Channel chips open the app that streams each channel; a channel assumed from the team's usual
+  network is marked "usual".
+- Removed the old board components (`dashboard-shell.tsx`, `components/board/*`,
+  `source-health-panel.tsx`, `lib/sports/board-view.ts`); feed health stays on `/system`.
+
+### Added
+
+- **ppv.st stream links** (owner request 2026-12-06): a "▶ ppv.st" chip on a game when
+  ppv.st's public stream list (`lib/home/streams.ts`, read at most every 5 minutes) has the
+  same two teams starting within 6 hours. Opened in a new tab with no referrer. ppv.st is an
+  unofficial stream site, not a licensed broadcaster; a failure just hides the chips.
+
+### Changed
+
 - The best-venue strategy is now a $10 paper strategy (backend `ssd-paper-ev-best` 1.1.0); copy
   updated.
 

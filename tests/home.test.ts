@@ -1,0 +1,179 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { WatchChips } from "@/components/home/watch-chips";
+import { dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
+import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
+import { withTeamDetails, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
+import { parseStreams, type GameStream } from "@/lib/home/streams";
+
+const NOW = Date.parse("2026-12-06T17:00:00Z"); // noon ET, Sunday
+const H = 3_600_000;
+const iso = (offset: number) => new Date(NOW + offset).toISOString();
+
+function team(overrides: Partial<Parameters<typeof withTeamDetails>[0]> = {}): HomeTeam {
+  return withTeamDetails({
+    teamKey: "knicks",
+    team: "New York Knicks",
+    league: "NBA",
+    opponent: "Boston Celtics",
+    homeAway: "away",
+    state: "upcoming",
+    startTime: iso(5 * H),
+    score: null,
+    statusText: null,
+    record: "16-8",
+    ranking: null,
+    standing: "2nd in Atlantic",
+    url: null,
+    form: ["W", "L"],
+    broadcasts: [],
+    ...overrides
+  });
+}
+
+function position(overrides: Partial<HomePosition> = {}): HomePosition {
+  return {
+    id: "p1",
+    event: "New York Knicks at Boston Celtics",
+    league: "NBA",
+    bet: "Knicks",
+    venue: "kalshi",
+    price: 0.4,
+    cost: 10,
+    expectedPnl: 0.3,
+    startsAt: iso(5 * H),
+    settledAt: null,
+    state: "open",
+    netPnl: null,
+    real: true,
+    ...overrides
+  };
+}
+
+describe("home formatting", () => {
+  it("labels tomorrow by calendar day across daylight-saving changes", () => {
+    // 23:30 EST Sat Mar 7 2026: DST starts Mar 8, so +24 h lands on Mar 9.
+    const springNight = Date.parse("2026-03-08T04:30:00Z");
+    expect(dayLabel("2026-03-08T17:00:00Z", springNight)).toBe("Tomorrow");
+    // 00:30 EDT Sun Nov 1 2026: the day is 25 h long, so +24 h is still Nov 1.
+    const fallNight = Date.parse("2026-11-01T04:30:00Z");
+    expect(dayLabel("2026-11-02T17:00:00Z", fallNight)).toBe("Tomorrow");
+    expect(dayLabel("2026-11-01T17:00:00Z", fallNight)).toBe("Today");
+  });
+
+  it("matches teams loosely but never a different school", () => {
+    expect(sameTeam("Michigan Basketball", "Michigan")).toBe(true);
+    expect(sameTeam("Michigan", "Michigan Wolverines")).toBe(true);
+    expect(sameTeam("Michigan", "Michigan State")).toBe(false);
+    expect(sameTeam("Rangers", "New York Rangers")).toBe(true);
+    expect(sameTeam("New York Rangers", "New York Knicks")).toBe(false);
+    expect(sameMatch(["Boston Bruins", "New York Rangers"], ["New York Rangers", "Boston Bruins"])).toBe(true);
+  });
+
+  it("shortens club names but keeps college schools whole", () => {
+    expect(nickname("Portland Trail Blazers", "NBA")).toBe("Trail Blazers");
+    expect(nickname("Phoenix Suns", "NBA")).toBe("Suns");
+    expect(nickname("Michigan State", "NCAAB")).toBe("Michigan State");
+    expect(nickname("Michigan Basketball", "NCAAMB")).toBe("Michigan");
+  });
+});
+
+describe("home games", () => {
+  it("folds a favourite's game, its bets and edges into one game, both favourites included", () => {
+    const knicks = team();
+    const celtics = team({ teamKey: "celtics", team: "Boston Celtics", opponent: "New York Knicks", homeAway: "home" });
+    const games = buildGames({
+      teams: [knicks, celtics],
+      positions: [position()],
+      edges: []
+    });
+    expect(games).toHaveLength(1);
+    expect(games[0].favourites.map((t) => t.teamKey)).toEqual(["knicks", "celtics"]);
+    expect(games[0].positions).toHaveLength(1);
+  });
+
+  it("says live only when the feed does, and awaiting result once a game is long over", () => {
+    const live = buildGames({ teams: [team({ state: "live", startTime: iso(-H), score: { team: 50, opponent: 48 } })], positions: [], edges: [] })[0];
+    expect(phaseOf(live, NOW)).toBe("live");
+    // Knicks away: score is away 50, home 48.
+    expect(scoreOf(live)).toEqual({ away: 50, home: 48 });
+
+    const started = buildGames({ teams: [], positions: [position({ startsAt: iso(-H) })], edges: [] })[0];
+    expect(phaseOf(started, NOW)).toBe("started");
+
+    const over = buildGames({ teams: [], positions: [position({ startsAt: iso(-5 * H) })], edges: [] })[0];
+    expect(phaseOf(over, NOW)).toBe("awaiting");
+  });
+});
+
+describe("ppv.st streams", () => {
+  const payload = {
+    streams: [
+      {
+        category: "Basketball",
+        streams: [
+          { name: "Washington Wizards vs. New York Knicks", uri_name: "nba/2026-12-06/wsh-ny", starts_at: NOW / 1000, ends_at: NOW / 1000 + 10_800, always_live: 0 },
+          { name: "NBA TV", uri_name: "nba-tv", starts_at: 0, ends_at: 0, always_live: 1 },
+          { name: "Bad Path at Somewhere", uri_name: "../../x?y=1", starts_at: NOW / 1000, always_live: 0 }
+        ]
+      },
+      { category: "24/7 Streams", streams: [{ name: "24/7 South Park", uri_name: "247-south-park", always_live: 1 }] }
+    ]
+  };
+
+  it("keeps real games only and builds the stream page link", () => {
+    const streams = parseStreams(payload);
+    expect(streams).toHaveLength(1);
+    expect(streams[0]).toMatchObject({
+      teams: ["Washington Wizards", "New York Knicks"],
+      url: "https://ppv.st/live/nba/2026-12-06/wsh-ny",
+      startsAt: new Date(NOW).toISOString()
+    });
+    expect(parseStreams(null)).toEqual([]);
+    expect(parseStreams({ streams: "nope" })).toEqual([]);
+  });
+
+  it("matches a game to its stream by both teams and a nearby start", () => {
+    const [stream] = parseStreams(payload);
+    const game = { away: "Washington Wizards", home: "New York Knicks", startsAt: iso(30 * 60_000) };
+    expect(streamFor(game, [stream])).toBe(stream);
+    expect(streamFor({ ...game, startsAt: iso(30 * H) }, [stream])).toBeNull();
+    expect(streamFor({ ...game, startsAt: null }, [stream])).toBeNull();
+    const michigan: GameStream = { title: "Michigan State at Indiana", teams: ["Michigan State", "Indiana"], startsAt: iso(0), endsAt: null, url: "https://ppv.st/live/x" };
+    expect(streamFor({ away: "Michigan", home: "Indiana", startsAt: iso(0) }, [michigan])).toBeNull();
+  });
+});
+
+describe("watch chips", () => {
+  it("links channels to their streaming apps in a new tab and marks a usual channel", () => {
+    const html = renderToStaticMarkup(
+      createElement(WatchChips, {
+        team: team({ broadcasts: [{ name: "ESPN", inferred: false }, { name: "MSG", inferred: true }], url: "https://www.espn.com/nba/game/_/gameId/1" })
+      })
+    );
+    expect(html).toContain('href="https://www.espn.com/watch/"');
+    expect(html).toContain('href="https://www.msgplus.tv/"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain("usual");
+    expect(html).toContain("Usually on MSG");
+    expect(html).toContain("Gamecast");
+  });
+
+  it("falls back to the league package, and never links a channel with no known app", () => {
+    expect(renderToStaticMarkup(createElement(WatchChips, { team: team() }))).toContain("NBA League Pass");
+    const html = renderToStaticMarkup(createElement(WatchChips, { team: team({ broadcasts: [{ name: "MyMi", inferred: false }] }) }));
+    expect(html).toContain("MyMi");
+    expect(html).not.toContain("<a");
+  });
+
+  it("adds the ppv.st stream without sending a referrer", () => {
+    const stream: GameStream = { title: "Knicks game", teams: ["A", "B"], startsAt: null, endsAt: null, url: "https://ppv.st/live/nba/x" };
+    const html = renderToStaticMarkup(createElement(WatchChips, { team: null, stream }));
+    expect(html).toContain('href="https://ppv.st/live/nba/x"');
+    expect(html).toContain('referrerPolicy="no-referrer"');
+    expect(html).toContain("ppv.st");
+  });
+});

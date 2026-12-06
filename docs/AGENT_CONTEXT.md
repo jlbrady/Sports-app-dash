@@ -39,10 +39,22 @@ Per team it shows:
 - season context where available (record, standing, AP ranking, last result),
 - whether the data is fresh or served from a cached/degraded snapshot.
 
-Layout since 2026-12-02 (`components/dashboard-shell.tsx`, `components/board/*`): the live or
-next game featured with where to watch; "This week" grouped by Eastern day with channel chips
-linking to the streaming app (`lib/sports/watch-links.ts`) and the ESPN gamecast; team tiles;
-feed health in a collapsible footer. The Board's feeds are not part of `/system`.
+Since 2026-12-06 the home page is **Up Next** (`app/page.tsx` → `lib/home/snapshot.ts` →
+`components/home/up-next.tsx`): one list, by day, of every game that matters — tracked teams
+(from this board), open bets and the backend's active edges — folded into one row per game
+(`lib/home/games.ts`), with channel chips linking to the streaming app
+(`lib/sports/watch-links.ts`; inferred "usual" channels marked), a "▶ ppv.st" chip when
+ppv.st's stream list has the game (`lib/home/streams.ts`), the real-money figures across the
+top (links to `/live`), the team list, where to watch this week, real-money results and the
+system roll-up. Blue/Navy colour picker (localStorage, `?theme=`). It refreshes with the
+research pages' `useResearchRefresh` (30 s, paused while hidden). Read-only: it never touches
+the arm switch. No fabricated data: when the trading backend is unreachable the money and edge
+parts are empty and a notice says what failed; `lib/home/sample.ts` is served only by
+`next dev` with `?sample=1`. Styled with CSS Modules (owner decision; see `AGENTS.md`).
+
+From 2026-12-02 to 2026-12-06: the live or next game featured with where to watch; "This week"
+grouped by Eastern day; team tiles; feed health in a collapsible footer (removed). The Board's
+feeds are not part of `/system`.
 
 Before 2026-12-02: KPI panels (live games, next windows, tracked teams, feed health), a league
 filter, an attention queue, a source-ladder explainer and a **provider health** panel that reports
@@ -83,7 +95,7 @@ Routes (all server-rendered on demand):
 
 | Route | Implementation |
 | --- | --- |
-| `/` | `app/page.tsx` → `getDashboardPayload()` → `DashboardShell` |
+| `/` | `app/page.tsx` → `loadHomeSnapshot()` (live status, active edges, open paper trades, system health, board, ppv.st streams) → `UpNext` |
 | `/api/dashboard` | `app/api/dashboard/route.ts` (GET, `?force=1` bypasses the cache) |
 | `/api/research/opportunities/[opportunity_id]/observations` | server-side proxy to the Python observation-history endpoint |
 | `/research` | active opportunities (`app/research/page.tsx`) |
@@ -108,7 +120,7 @@ pages declare `dynamic = "force-dynamic"`. There is no `middleware.ts`, no `src/
 Sports-app-dash/
   app/
     layout.tsx                  Root layout: next/font (IBM Plex Sans/Mono), MUI providers, AppHeader
-    page.tsx                    "/" server component → DashboardShell
+    page.tsx                    "/" server component → loadHomeSnapshot → UpNext
     api/dashboard/route.ts      GET /api/dashboard[?force=1]
     research/
       layout.tsx                Research shell: hero, ResearchTabs, <main id="main-content">
@@ -118,10 +130,8 @@ Sports-app-dash/
       performance/page.tsx      Performance summary + chart
   components/
     app-header.tsx              Site header/nav (Board, Research Lab), skip link, sticky, responsive
-    dashboard-shell.tsx         Page-level CLIENT component for the board (hero, KPIs, filters,
-                                polling, grid, attention queue, source ladder, provider health)
-    team-card.tsx               CLIENT card: matchup, scoreboard, clock/watch/source, season context
-    source-health-panel.tsx     Per-provider health (ok/degraded/error, parsed vs in-window counts)
+    home/                       Home page (Up Next): up-next.tsx (CLIENT), money-strip.tsx,
+                                teams.tsx, watch-chips.tsx, CSS Modules
     app-theme-provider.tsx      CLIENT MUI ThemeProvider + CssBaseline
     research/
       research-tabs.tsx         CLIENT route-aware tabs
@@ -137,6 +147,12 @@ Sports-app-dash/
     tracked-teams.ts            Source of truth for tracked teams: key, names, league, order,
                                 league ids, ESPN sport path + team id, logo, brand colours, aliases,
                                 schedule URL, default source mix
+  lib/home/
+    snapshot.ts                 Server-only loader for the home page (no sample fallback)
+    games.ts                    One record per game; live/started/awaiting phases; stream match
+    streams.ts                  ppv.st public stream list, 5-minute cache, failure → no chips
+    format.ts                   Client-safe formatters (Eastern time, DST-correct day labels)
+    sample.ts                   Invented layout data, `next dev` + ?sample=1 only
   lib/sports/
     types.ts                    Domain types incl. TeamSeasonContext/SeasonResult/SourceHealth
     service.ts                  Per-source fetch + 60s in-memory cache + Promise.allSettled
@@ -179,7 +195,7 @@ upstream providers
         ↓  DashboardPayload { generatedAt, teams, sourceHealth }
         ├─ app/page.tsx (first paint)
         └─ /api/dashboard → client polling / force refresh
-        ↓  DashboardShell (useState) → TeamCard / SourceHealthPanel
+        ↓  lib/home/snapshot.ts (with live status, edges, paper trades, streams) → UpNext
 ```
 
 Precedence rules (`reconcile.ts`):
@@ -249,7 +265,9 @@ lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
 
 ## State management
 
-- Board: all state lives in `DashboardShell` (`data`, `isRefreshing`, `refreshError`,
+- Home (`/`): server-rendered snapshot, refreshed by `useResearchRefresh` (30 s, paused while
+  hidden); client state is the filter, the open row and the Blue/Navy choice (localStorage).
+- Old board (removed 2026-12-06): all state lived in `DashboardShell` (`data`, `isRefreshing`, `refreshError`,
   `selectedLeague`). Refresh runs through React 19 `useEffectEvent`, is applied inside
   `startTransition`, and is polled every 60s. No context/store/query library, no persistence, no
   URL state.
@@ -366,15 +384,14 @@ at the repo root and is not gitignored.
 | Feature / behaviour | Route | Primary component | State | Data source | Utilities |
 | --- | --- | --- | --- | --- | --- |
 | Site header + navigation | all | `components/app-header.tsx` | `usePathname` | — | `app/layout.tsx` |
-| Board first paint | `/` | `dashboard-shell.tsx` | server render | `lib/sports/service.ts` | `reconcile.ts` |
-| Auto/force refresh | `/` | `DashboardShell` | `useState` + `useEffectEvent` + 60s interval | `/api/dashboard[?force=1]` | `service.ts` cache |
+| Home first paint | `/` | `components/home/up-next.tsx` | server render | `lib/home/snapshot.ts` | `lib/home/games.ts` |
+| Auto refresh | `/` | `UpNext` | `useResearchRefresh` (30 s) | `router.refresh()` | research/board caches |
 | Team card (score, opponent, clock, watch) | `/` | `team-card.tsx` | — | per-league adapters | `source-helpers.chooseLiveOrNext` |
 | Season context (record, standing, AP rank, last result) | `/` | `team-card.tsx` → `SeasonContextPanel` | — | ESPN `/teams/{id}`, `/rankings`, `/schedule` | `reconcile.pickSeasonContext` |
 | Michigan football | `/` | football card + filter chip | — | ESPN CFB + MGoBlue football page | `sources/espn.ts`, `sources/mgoblue.ts` |
 | Broadcast/watch row + overrides | `/` | `team-card.tsx` | — | mgoblue/ESPN/league feeds + `data/manual-overrides.json` | `normalizeBroadcasts`, `inferBroadcastKind` |
-| Feed health + attention queue | `/` | `dashboard-shell.tsx` | derived | snapshot `stale`/`error` | `reconcile.isTeamStale`, `hasRelevantFailure` |
 | Provider health panel | `/` | `source-health-panel.tsx` | derived | `DashboardPayload.sourceHealth` | `reconcile.buildSourceHealth` |
-| League filter + card ordering | `/` | `dashboard-shell.tsx` | `selectedLeague` | payload | `priorityOrder`, `trackedTeams[].order` |
+| Filters, Blue/Navy colours | `/` | `UpNext` | `useState` + localStorage | snapshot | `lib/home/games.ts` |
 | Time parsing for schedule pages | — | — | — | MGoBlue/NCAA HTML | `fetch-utils.toIsoFromLocalText` (DST-correct) |
 | Research opportunities | `/research` | `opportunities-table.tsx` | client filters/sort/expand | `lib/research/service.ts` | `adapter.ts` |
 | Research history | `/research/history` | `opportunities-table.tsx` (history mode) | same | service | `adapter.ts` |
@@ -438,14 +455,14 @@ Never re-derive quantitative values in JavaScript, and never call the Python API
 7. **Fixture drift risk in the research section.** Fixtures mirror the contract today; every fixture
    field must stay either API-supplied or adapter-derived (`tests/research-fixtures.test.ts` guards
    the trade maths and series, and `docs/API_CONTRACT_REQUESTS.md` tracks the gaps).
-8. **`DashboardShell` remains a large client component**, and the unmerged
+8. The old `DashboardShell` was removed 2026-12-06 (home is Up Next); the unmerged
    `codex-customizable-dashboard-preview` branch touches the same file.
 
 **Low impact**
 
 9. Missing favicon/icon metadata (`/favicon.ico` 404) and hot-linked team logos with no fallback
    when a CDN is blocked (backlog B-4).
-10. Duplicated `leagueLabels` maps in `dashboard-shell.tsx` and `team-card.tsx`.
+10. ppv.st (stream links) is an unofficial site with an undocumented API; it can vanish or change shape (the chips then disappear).
 11. Tailwind/PostCSS configured but unused; `tsconfig.tsbuildinfo` not gitignored.
 
 ---

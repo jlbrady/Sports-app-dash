@@ -221,6 +221,18 @@ export async function getDemoTrades(book: Book = "kalshi"): Promise<ResearchResu
   );
 }
 
+/** Open paper trades on every book, for the home page (settled ones are never read here). */
+export async function getOpenDemoTrades(): Promise<ResearchResult<ListEnvelope<DemoTradeDto>>> {
+  return load("trades:open:all", "Open paper trades", (client) =>
+    fetchAllPages(
+      (offset, limit) =>
+        client.getTrades({ status: "open", environment: getResearchEnvironment(), venue: venueParam("all"), limit, offset }),
+      MAX_ROWS,
+      (item) => item.demo_trade_id
+    )
+  );
+}
+
 /** The $10 best-venue paper strategy: per-book summary and its positions on every book. */
 export async function getBestVenue(): Promise<
   ResearchResult<{ summary: BestVenueSummaryDto; trades: DemoTradeDto[] }>
