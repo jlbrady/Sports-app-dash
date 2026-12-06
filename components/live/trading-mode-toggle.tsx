@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { ArmDialog } from "@/components/live/arm-dialog";
 import { requestMode, useLiveStatus } from "@/components/live/use-live-status";
+import { useSignedIn } from "@/components/viewer";
 import { TOGGLE_META, toggleState } from "@/lib/live/view";
 
 const PAPER = "#2f5b9a";
@@ -20,6 +21,7 @@ export function TradingModeToggle() {
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const signedIn = useSignedIn();
   const state = toggleState(error && !status ? null : status);
   const live = state === "live" || state === "live_blocked";
 
@@ -54,7 +56,7 @@ export function TradingModeToggle() {
 
   return (
     <>
-      <Tooltip title={TOGGLE_META[state].hint}>
+      <Tooltip title={signedIn ? TOGGLE_META[state].hint : `${TOGGLE_META[state].hint} Sign in to switch.`}>
         <Box
           aria-label="Trading mode"
           role="group"
@@ -69,7 +71,7 @@ export function TradingModeToggle() {
         >
           <ButtonBase
             aria-pressed={!live}
-            disabled={busy || state === "unknown"}
+            disabled={busy || state === "unknown" || !signedIn}
             onClick={goPaper}
             sx={segment(!live && state !== "unknown", PAPER)}
           >
@@ -77,7 +79,7 @@ export function TradingModeToggle() {
           </ButtonBase>
           <ButtonBase
             aria-pressed={live}
-            disabled={busy || state === "unknown"}
+            disabled={busy || state === "unknown" || !signedIn}
             onClick={() => (live ? undefined : setDialog(true))}
             sx={segment(live, LIVE)}
           >
@@ -86,7 +88,7 @@ export function TradingModeToggle() {
           </ButtonBase>
         </Box>
       </Tooltip>
-      <ArmDialog onClose={() => setDialog(false)} open={dialog} status={status} />
+      <ArmDialog onClose={() => setDialog(false)} open={dialog && signedIn} status={status} />
       <Snackbar
         anchorOrigin={{ horizontal: "center", vertical: "bottom" }}
         autoHideDuration={4000}

@@ -307,11 +307,16 @@ lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
 - **Board: no environment variables.** All board sources are keyless.
 - **Research: `RESEARCH_API_BASE_URL`** (server-only, optional) overrides the hosted API URL.
   Never prefix it with `NEXT_PUBLIC_`.
-- **Owner gate: `SITE_PASSWORD`** (+ optional `SITE_USERNAME`) turns on the owner gate for
-  every page and API route (`proxy.ts`): sign in at `/login` (signed HttpOnly session cookie,
-  `lib/security/session.ts`; 7 days, or 90 days renewed on each visit with "Trust this device"),
-  or HTTP Basic auth for scripts (`curl -u`). Pages redirect to `/login`, APIs answer 401. It is
-  also the password the Paper/Live switch asks for again. Real money cannot be turned on without it.
+- **Owner gate: `SITE_PASSWORD`** (+ optional `SITE_USERNAME`) turns on the owner gate
+  (`proxy.ts`, `lib/security/viewer.ts`). Since 2026-12-06 (owner decision) anyone may **read**
+  (GET/HEAD pages and read APIs); every **change** — any other method, and a forced
+  `/api/dashboard?force=1` — needs sign-in at `/login` (signed HttpOnly session cookie,
+  `lib/security/session.ts`; 7 days, or 90 days renewed on each visit with "Trust this device")
+  or HTTP Basic auth for scripts (`curl -u`); otherwise APIs answer 401 "Sign in to change
+  anything". `app/api/live/control` re-checks sign-in itself. Visitors see the Paper/Live switch
+  and the book switches disabled and a Sign in icon in the header (`components/viewer.tsx`).
+  It is also the password the Paper/Live switch asks for again. Real money cannot be turned on
+  without it. Everything shown is public to anyone with the URL (crawlers are asked to stay out).
 - **`SESSION_SECRET`** (server-only, optional): mixed into the session signing key. Setting or
   changing it (or changing `SITE_PASSWORD`) signs out every device; then redeploy.
 - **Real-money switch: `LIVE_CONTROL_TOKEN`** (server-only, 32+ chars) must equal the backend's

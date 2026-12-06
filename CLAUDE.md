@@ -12,8 +12,12 @@ Read `AGENTS.md` and `docs/AGENT_CONTEXT.md` before changing code.
   responses or logs. `RESEARCH_API_TOKEN`, `RESEARCH_API_BASE_URL`, `SITE_PASSWORD`,
   `SITE_USERNAME`, `SESSION_SECRET` and `LIVE_CONTROL_TOKEN` are server-only (`tests/ui-live.test.ts` checks
   client components never name them).
-- Never weaken `proxy.ts` (owner gate), its signed login session (`lib/security/session.ts`:
-  HttpOnly cookie, 7 days or 90 days renewed on use for a trusted device, owner request
-  2026-12-02), or the security headers in `next.config.ts`.
+- The site is **readable without signing in; every change needs sign-in** (owner decision
+  2026-12-06). Never weaken that: `proxy.ts` lets visitors GET/HEAD only (no forced
+  `/api/dashboard?force=1`), `app/api/live/control` re-checks sign-in itself, and
+  `lib/security/viewer.ts` is the one sign-in check. Never add a write route, server action or
+  GET with side effects that a visitor could reach, and never weaken the signed login session
+  (`lib/security/session.ts`: HttpOnly cookie, 7 days or 90 days renewed on use for a trusted
+  device, owner request 2026-12-02) or the security headers in `next.config.ts`.
 - Never spend money or raise a recurring cost (Vercel plan, paid APIs). Ask the owner.
 - Validate with `npx tsc --noEmit`, `npm test` and `npm run build`.

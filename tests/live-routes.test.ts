@@ -9,7 +9,10 @@ import { armedStatus, liveStatus } from "./live-fixtures";
 const ORIGIN = "https://sillysportsdash.com";
 const TOKEN = "c".repeat(64);
 
-function control(body: unknown, headers: Record<string, string> = { origin: ORIGIN, host: "sillysportsdash.com" }) {
+/** The owner's browser: same origin and signed in (HTTP Basic here; the session cookie is equivalent). */
+const OWNER = { origin: ORIGIN, host: "sillysportsdash.com", authorization: `Basic ${btoa("owner:owner-pw")}` };
+
+function control(body: unknown, headers: Record<string, string> = OWNER) {
   return POST(
     new Request(`${ORIGIN}/api/live/control`, {
       method: "POST",
@@ -43,6 +46,27 @@ afterEach(() => {
   delete process.env.LIVE_CONTROL_TOKEN;
   delete process.env.RESEARCH_API_BASE_URL;
   delete process.env.RESEARCH_API_TOKEN;
+});
+
+describe("POST /api/live/control: visitors (site readable without sign-in)", () => {
+  const VISITOR = { origin: ORIGIN, host: "sillysportsdash.com" };
+
+  it("refuses a visitor's switch in either direction without calling the backend", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    for (const body of [{ mode: "paper" }, { mode: "live", password: "owner-pw", confirm: true }, { book: "novig", on: false }]) {
+      const response = await control(body, VISITOR);
+      expect(response.status).toBe(401);
+      expect((await response.json()).error).toBe("Sign in to change anything");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a wrong Basic password as a visitor", async () => {
+    const fetchMock = backendReturns(200, liveStatus());
+    const response = await control({ mode: "paper" }, { ...VISITOR, authorization: `Basic ${btoa("owner:nope")}` });
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/live/control: turning real money ON", () => {
