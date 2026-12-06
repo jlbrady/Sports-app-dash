@@ -225,7 +225,9 @@ export function moneyFrom(status: LiveStatusDto): HomeMoney {
       state: v.state,
       stateLabel: v.label,
       detail: v.detail,
-      balance: balance ? num(balance.value.replace(/[$,]/g, "")) : null,
+      // Novig trades from its "sillysportsdash-live" subaccount (owner, 2026-12-06): show that,
+      // never the main wallet, and nothing ("—") when the subaccount could not be read.
+      balance: id === "novig" ? num(status.balances?.novig?.subaccount) : balance ? num(balance.value.replace(/[$,]/g, "")) : null,
       open: totals?.open ?? status.positions.filter((p) => (p.venue ?? "kalshi") === id).length,
       netPnl: num(totals?.net_pnl)
     };
