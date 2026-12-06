@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { WatchChips } from "@/components/home/watch-chips";
 import { dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
 import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
-import { withTeamDetails, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
+import { currentEdges, withTeamDetails, type HomeEdge, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
 import { parseStreams, type GameStream } from "@/lib/home/streams";
 
 const NOW = Date.parse("2026-12-06T17:00:00Z"); // noon ET, Sunday
@@ -105,6 +105,16 @@ describe("home games", () => {
 
     const over = buildGames({ teams: [], positions: [position({ startsAt: iso(-5 * H) })], edges: [] })[0];
     expect(phaseOf(over, NOW)).toBe("awaiting");
+  });
+});
+
+describe("current edges", () => {
+  it("keeps only a positive expected return at the latest quote, best first", () => {
+    const edge = (id: string, ev: number | null): HomeEdge => ({
+      id, event: "A at B", home: "B", away: "A", league: "NBA", startsAt: null, market: "Moneyline", selection: "A", book: "kalshi", price: 0.5, fair: 0.5, ev
+    });
+    // Still "active" on the backend, but the price moved: −1% and 0 are not edges now.
+    expect(currentEdges([edge("a", 0.01), edge("b", -0.01), edge("c", 0), edge("d", null), edge("e", 0.04)]).map((e) => e.id)).toEqual(["e", "a"]);
   });
 });
 
