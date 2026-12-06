@@ -38,56 +38,46 @@ import type {
   ClosingLineStatus,
   ClosingLineView
 } from "@/lib/research/types";
+import { DEFAULT_ZONE, zoneLabel } from "@/lib/time-zone";
 
-const etDateTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit"
-});
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-const etDate = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  month: "short",
-  day: "numeric"
-});
-
-const etDateLong = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  month: "short",
-  day: "numeric",
-  year: "numeric"
-});
-
-export function formatEtDateTime(value: string | null | undefined) {
-  if (!value) {
-    return "—";
+function formatter(zone: string, style: "dateTime" | "date" | "dateLong") {
+  const key = `${zone}|${style}`;
+  let f = formatters.get(key);
+  if (!f) {
+    const options: Intl.DateTimeFormatOptions =
+      style === "dateTime"
+        ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }
+        : style === "date"
+          ? { month: "short", day: "numeric" }
+          : { month: "short", day: "numeric", year: "numeric" };
+    f = new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone });
+    formatters.set(key, f);
   }
-
-  const parsed = new Date(value);
-
-  return Number.isNaN(parsed.getTime()) ? "—" : `${etDateTime.format(parsed)} ET`;
+  return f;
 }
 
-export function formatEtDate(value: string | null | undefined) {
-  if (!value) {
-    return "—";
-  }
-
+function parse(value: string | null | undefined) {
+  if (!value) return null;
   const parsed = new Date(value);
-
-  return Number.isNaN(parsed.getTime()) ? "—" : etDate.format(parsed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-export function formatEtDateLong(value: string | null | undefined) {
-  if (!value) {
-    return "—";
-  }
+/** "Dec 6, 1:00 PM ET", in the viewer's zone (lib/time-zone.ts; US Eastern by default). */
+export function formatEtDateTime(value: string | null | undefined, zone: string = DEFAULT_ZONE) {
+  const parsed = parse(value);
+  return parsed ? `${formatter(zone, "dateTime").format(parsed)} ${zoneLabel(zone, parsed)}` : "—";
+}
 
-  const parsed = new Date(value);
+export function formatEtDate(value: string | null | undefined, zone: string = DEFAULT_ZONE) {
+  const parsed = parse(value);
+  return parsed ? formatter(zone, "date").format(parsed) : "—";
+}
 
-  return Number.isNaN(parsed.getTime()) ? "—" : `${etDateLong.format(parsed)} ET`;
+export function formatEtDateLong(value: string | null | undefined, zone: string = DEFAULT_ZONE) {
+  const parsed = parse(value);
+  return parsed ? `${formatter(zone, "dateLong").format(parsed)} ${zoneLabel(zone, parsed)}` : "—";
 }
 
 /** Probabilities/edges arrive as decimals in [0,1]; the UI renders percentage points. */
@@ -328,11 +318,11 @@ const tradeStatusCopy: Record<DemoTradeStatus, { label: string; tone: TradeView[
  * price: the backend then stores a 0.5 fair, which made longshots look like +30¢ edges). */
 export const NO_FAIR = "—";
 
-export function toObservationView(dto: ObservationDto): ObservationView {
+export function toObservationView(dto: ObservationDto, zone: string = DEFAULT_ZONE): ObservationView {
   const fairValid = dto.allowances?.fair_valid !== false;
   return {
     id: dto.observation_id,
-    observedAtEt: formatEtDateTime(dto.observed_at),
+    observedAtEt: formatEtDateTime(dto.observed_at, zone),
     observedAtIso: dto.observed_at,
     source: dto.source,
     fairValid,
@@ -358,9 +348,9 @@ const researchDecisionCopy: Record<string, string> = {
   NOT_ENABLED: "Research disabled"
 };
 
-export function toObservationListItemView(dto: ObservationListItemDto): ObservationListItemView {
+export function toObservationListItemView(dto: ObservationListItemDto, zone: string = DEFAULT_ZONE): ObservationListItemView {
   return {
-    ...toObservationView(dto),
+    ...toObservationView(dto, zone),
     eventName: dto.event.display_name,
     league: dto.event.league,
     marketLabel: formatMarketLabel(dto.market, dto.selection),
@@ -376,9 +366,9 @@ export function toObservationListItemView(dto: ObservationListItemDto): Observat
   };
 }
 
-export function toOpportunityView(dto: OpportunityDto): OpportunityView {
+export function toOpportunityView(dto: OpportunityDto, zone: string = DEFAULT_ZONE): OpportunityView {
   const latest = dto.latest_observation ?? null;
-  const observations = (dto.observations ?? []).map(toObservationView);
+  const observations = (dto.observations ?? []).map((item) => toObservationView(item, zone));
   const status = opportunityStatusCopy[dto.status] ?? {
     label: dto.status,
     tone: "idle" as const
@@ -394,7 +384,7 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,
     sport: dto.event?.sport ?? "unknown",
     league: dto.event?.league ?? "unknown",
-    startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
+    startsAtEt: formatEtDateTime(dto.event?.scheduled_start, zone),
     marketLabel: formatMarketLabel(dto.market, dto.selection),
     selectionLabel,
     marketPricePercent: formatPercentFromDecimal(latest?.market_price),
@@ -409,9 +399,9 @@ export function toOpportunityView(dto: OpportunityDto): OpportunityView {
     edgeDecimal: latest?.probability_edge ?? null,
     bestExpectedReturnPercent: formatSignedPercentFromDecimal(dto.best_expected_return ?? null),
     bestEdgePoints: formatEdgePoints(dto.best_probability_edge ?? null),
-    bestObservedAtEt: formatEtDateTime(dto.best_observed_at ?? null),
-    detectedAtEt: formatEtDateTime(dto.last_detected_at),
-    quoteObservedAtEt: formatEtDateTime(latest?.observed_at),
+    bestObservedAtEt: formatEtDateTime(dto.best_observed_at ?? null, zone),
+    detectedAtEt: formatEtDateTime(dto.last_detected_at, zone),
+    quoteObservedAtEt: formatEtDateTime(latest?.observed_at, zone),
     quoteSource: latest?.source ?? "Source not recorded",
     lastDetectedAtIso: dto.last_detected_at,
     status: dto.status,
@@ -446,7 +436,7 @@ export function formatLineSource(value: string | null | undefined) {
   return "Not recorded";
 }
 
-export function toTradeView(dto: DemoTradeDto): TradeView {
+export function toTradeView(dto: DemoTradeDto, zone: string = DEFAULT_ZONE): TradeView {
   const expectedPnl =
     dto.entry_expected_return === null || dto.entry_expected_return === undefined
       ? null
@@ -501,10 +491,10 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     netPnlLabel: formatCurrency(dto.net_pnl, { signed: true }),
     netPnlValue: dto.net_pnl ?? 0,
     returnPercentLabel: formatSignedPercentFromDecimal(dto.return_fraction),
-    openedAtEt: formatEtDateTime(dto.opened_at),
-    closedAtEt: dto.closed_at ? formatEtDateTime(dto.closed_at) : null,
+    openedAtEt: formatEtDateTime(dto.opened_at, zone),
+    closedAtEt: dto.closed_at ? formatEtDateTime(dto.closed_at, zone) : null,
     entrySourceLabel: dto.entry_source ?? "Source not recorded",
-    entryObservedAtEt: formatEtDateTime(dto.entry_observed_at ?? dto.opened_at),
+    entryObservedAtEt: formatEtDateTime(dto.entry_observed_at ?? dto.opened_at, zone),
     entryQuoteAge: formatQuoteAge(dto.entry_quote_age_seconds),
     entryLiquidityLabel: formatLiquidity(dto.entry_available_liquidity),
     entryFeesLabel:
@@ -515,7 +505,7 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     settlementStatus,
     settlementStatusLabel,
     settlementSourceLabel: dto.settlement_source ?? "Settlement source not recorded",
-    settlementObservedAtEt: formatEtDateTime(dto.settlement_observed_at ?? dto.closed_at),
+    settlementObservedAtEt: formatEtDateTime(dto.settlement_observed_at ?? dto.closed_at, zone),
     settlementNote: dto.settlement_note ?? null,
     isSimulated: dto.is_simulated,
     environment: dto.data_environment,
@@ -533,7 +523,7 @@ export function toTradeView(dto: DemoTradeDto): TradeView {
     evPerContractValue: dto.entry_expected_return ?? null,
     expectedPnlLabel: expectedPnl === null ? "—" : formatCurrency(expectedPnl, { signed: true }),
     expectedPnlValue: expectedPnl,
-    startsAtEt: formatEtDateTime(dto.event?.scheduled_start),
+    startsAtEt: formatEtDateTime(dto.event?.scheduled_start, zone),
     startsAtIso: dto.event?.scheduled_start ?? null,
     openedAtIso: dto.opened_at,
     closedAtIso: dto.closed_at ?? null
@@ -568,7 +558,8 @@ const ENTRY_AUDIT_LABEL: Record<string, string> = {
 
 export function toPerformanceView(
   summary: PerformanceSummaryDto,
-  series: PerformancePointDto[]
+  series: PerformancePointDto[],
+  zone: string = DEFAULT_ZONE
 ): PerformanceView {
   const settledTrades = summary.closed_trades;
 
@@ -583,8 +574,8 @@ export function toPerformanceView(
     push: summary.pushes,
     void: summary.voids,
     settledTrades,
-    windowLabel: `${formatEtDateLong(summary.since)} → ${formatEtDateLong(summary.until)}`,
-    series: series.map(toPerformancePointView),
+    windowLabel: `${formatEtDateLong(summary.since, zone)} → ${formatEtDateLong(summary.until, zone)}`,
+    series: series.map((item) => toPerformancePointView(item, zone)),
     openStakedLabel: formatCurrency(summary.open_staked ?? 0),
     openExpectedPnlLabel: formatOptionalCurrency(summary.open_expected_net_pnl),
     openExpectedPnlValue: summary.open_expected_net_pnl ?? null,
@@ -632,10 +623,10 @@ export function toPerformanceView(
   };
 }
 
-export function toPerformancePointView(dto: PerformancePointDto): PerformancePointView {
+export function toPerformancePointView(dto: PerformancePointDto, zone: string = DEFAULT_ZONE): PerformancePointView {
   return {
-    label: formatEtDate(dto.bucket_start),
-    bucketStartEt: formatEtDate(dto.bucket_start),
+    label: formatEtDate(dto.bucket_start, zone),
+    bucketStartEt: formatEtDate(dto.bucket_start, zone),
     netPnlValue: dto.incremental_net_pnl,
     cumulativeValue: dto.cumulative_realized_net_pnl,
     cumulativeLabel: formatCurrency(dto.cumulative_realized_net_pnl, { signed: true }),
@@ -643,7 +634,7 @@ export function toPerformancePointView(dto: PerformancePointDto): PerformancePoi
   };
 }
 
-export function toHealthView(dto: HealthDto): HealthView {
+export function toHealthView(dto: HealthDto, zone: string = DEFAULT_ZONE): HealthView {
   const environmentLabel: Record<string, string> = {
     live: "Live data",
     synthetic: "Synthetic seed data",
@@ -657,7 +648,7 @@ export function toHealthView(dto: HealthDto): HealthView {
     environment: dto.data_environment,
     environmentLabel: environmentLabel[dto.data_environment] ?? dto.data_environment,
     lastIngest: Object.entries(dto.last_ingest_at ?? {})
-      .map(([source, at]) => ({ source, atEt: formatEtDateTime(at) }))
+      .map(([source, at]) => ({ source, atEt: formatEtDateTime(at, zone) }))
       .sort((left, right) => left.source.localeCompare(right.source))
   };
 }
@@ -677,7 +668,7 @@ function describeRunnerStatus(status: string) {
   return labels[status] ?? status;
 }
 
-export function toMonitoringView(dto: MonitoringDto): MonitoringView {
+export function toMonitoringView(dto: MonitoringDto, zone: string = DEFAULT_ZONE): MonitoringView {
   const budgetRows: BudgetRowView[] = Object.entries(dto.runner.budget.limits).map(
     ([provider, limit]) => {
       const spent = dto.runner.budget.spent[provider] ?? 0;
@@ -707,18 +698,18 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
     statusTone: degraded ? "negative" : dto.runner.status === "running" ? "positive" : "neutral",
     stale: dto.runner.stale,
     heartbeatLabel: age === null ? "no heartbeat yet" : `${Math.round(age)}s old`,
-    lastSuccessLabel: dto.runner.last_success_at ? formatEtDateTime(dto.runner.last_success_at) : "never",
+    lastSuccessLabel: dto.runner.last_success_at ? formatEtDateTime(dto.runner.last_success_at, zone) : "never",
     lastFailureAtLabel: dto.runner.last_failure_at
-      ? formatEtDateTime(dto.runner.last_failure_at)
+      ? formatEtDateTime(dto.runner.last_failure_at, zone)
       : null,
     lastFailure: dto.runner.last_failure ?? null,
     cyclesLabel: `${dto.runner.cycles_completed} completed / ${dto.runner.cycles_failed} failed`,
     budgetRows,
     budgetWindowLabel: dto.runner.budget.next_window_at
-      ? `Resets ${formatEtDateTime(dto.runner.budget.next_window_at)}`
+      ? `Resets ${formatEtDateTime(dto.runner.budget.next_window_at, zone)}`
       : "Reset time not reported",
     budgetRolloversLabel: String(dto.runner.budget.rollovers ?? 0),
-    prospectiveDecisions: dto.prospective.recent_decisions.map(toProspectiveDecisionView),
+    prospectiveDecisions: dto.prospective.recent_decisions.map((item) => toProspectiveDecisionView(item, zone)),
     prospectiveInUse,
     // An empty ledger shows no rows: its zeros are not a P&L figure (bug hunt M11).
     paperRows: !prospectiveInUse ? [] : [
@@ -742,8 +733,8 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
         tone: drawdown > 0 ? "negative" : "neutral"
       }
     ],
-    generatedAtLabel: formatEtDateTime(dto.generated_at),
-    coverageGeneratedAtLabel: formatEtDateTime(coverage?.generated_at),
+    generatedAtLabel: formatEtDateTime(dto.generated_at, zone),
+    coverageGeneratedAtLabel: formatEtDateTime(coverage?.generated_at, zone),
     coverageRows: (coverage?.leagues ?? []).map((row) => ({
       sport: row.sport,
       league: row.league,
@@ -768,10 +759,10 @@ export function toMonitoringView(dto: MonitoringDto): MonitoringView {
   };
 }
 
-export function toProspectiveDecisionView(dto: ProspectiveDecisionDto): ProspectiveDecisionView {
+export function toProspectiveDecisionView(dto: ProspectiveDecisionDto, zone: string = DEFAULT_ZONE): ProspectiveDecisionView {
   return {
     id: dto.decision_key,
-    decidedAtLabel: formatEtDateTime(dto.decided_at),
+    decidedAtLabel: formatEtDateTime(dto.decided_at, zone),
     decisionLabel: dto.decision === "qualified" ? "Qualified" : "Rejected",
     reason: dto.reason,
     expectedValueLabel: formatSignedPercentFromDecimal(Number(dto.expected_value_per_contract)),
@@ -952,7 +943,7 @@ function formatOptionalCurrency(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : formatCurrency(value, { signed: true });
 }
 
-export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemView {
+export function toClosingLineItemView(dto: ClosingLineItemDto, zone: string = DEFAULT_ZONE): ClosingLineItemView {
   // Spread strikes are home-anchored: show the selected side's own line (bug hunt H10).
   const sideLine =
     dto.market_type === "SPREAD" && dto.strike !== null && dto.strike !== undefined
@@ -970,7 +961,7 @@ export function toClosingLineItemView(dto: ClosingLineItemDto): ClosingLineItemV
     eventName: dto.event_name,
     league: dto.league,
     marketLabel: `${dto.market_type}${line} · ${dto.selection}`,
-    startLabel: formatEtDateTime(dto.scheduled_start),
+    startLabel: formatEtDateTime(dto.scheduled_start, zone),
     status: dto.status,
     statusLabel: CLOSING_LINE_STATUS_LABELS[dto.status] ?? dto.status,
     entryAskLabel: formatCents(dto.entry_ask),
@@ -1038,7 +1029,7 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
   ];
 }
 
-export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
+export function toClosingLineView(dto: ClosingLineReportDto, zone: string = DEFAULT_ZONE): ClosingLineView {
   const summary = dto.summary;
   const mean = summary.mean_net_clv_by_event;
   const error = summary.standard_error_by_event;
@@ -1051,7 +1042,7 @@ export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
 
   return {
     methodologyVersion: dto.methodology_version,
-    generatedAtLabel: formatEtDateTime(dto.generated_at),
+    generatedAtLabel: formatEtDateTime(dto.generated_at, zone),
     windowLabel: `Upcoming events and those that started in the last ${dto.lookback_days} days; a close must fall within ${dto.close_window_minutes} min of the start`,
     entryRule: dto.entry_rule,
     closeRule: dto.close_rule,
@@ -1085,7 +1076,7 @@ export function toClosingLineView(dto: ClosingLineReportDto): ClosingLineView {
       tone: cohort.sample_sufficient ? toneOf(cohort.mean_net_clv_by_event) : "neutral",
       sampleSufficient: cohort.sample_sufficient
     })),
-    items: dto.items.map(toClosingLineItemView)
+    items: dto.items.map((item) => toClosingLineItemView(item, zone))
   };
 }
 

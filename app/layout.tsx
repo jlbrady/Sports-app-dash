@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 
 import { AppThemeProvider } from "@/components/app-theme-provider";
 import { AppHeader } from "@/components/app-header";
+import { TimeZoneProvider } from "@/components/time-zone";
 import { ViewerProvider } from "@/components/viewer";
 import { isSignedIn } from "@/lib/security/viewer";
+import { getViewerZone } from "@/lib/time-zone-server";
 import "./globals.css";
 
 const bodyFont = IBM_Plex_Sans({
@@ -31,15 +33,17 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const signedIn = await isSignedIn();
+  const [signedIn, zone] = await Promise.all([isSignedIn(), getViewerZone()]);
   return (
     <html lang="en" className={`${bodyFont.variable} ${monoFont.variable}`}>
       <body>
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <AppThemeProvider>
             <ViewerProvider signedIn={signedIn}>
-              <AppHeader />
-              {children}
+              <TimeZoneProvider zone={zone}>
+                <AppHeader />
+                {children}
+              </TimeZoneProvider>
             </ViewerProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>

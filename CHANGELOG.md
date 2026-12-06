@@ -8,6 +8,15 @@ when they ship together.
 
 ### Changed
 
+- **Times in the viewer's own time zone** (owner request 2026-12-06), site-wide: home, Research,
+  System and Live. The browser reports its zone into the `ssd-tz` cookie
+  (`components/time-zone.tsx`) so server-rendered times match (`lib/time-zone-server.ts`);
+  labels say which zone ("1:00 PM ET", "10:00 AM PT"). US Eastern until known, and when the
+  browser reports plain UTC (Firefox fingerprinting protection). The Live page's "Today (UTC)"
+  now says when the day resets, in the viewer's zone.
+
+### Changed
+
 - **Readable without signing in; every change needs sign-in** (owner decision 2026-12-06).
   Visitors may read every page and read API; the Paper/Live switch, the book switches and a
   forced board rebuild need the owner's session (or Basic auth). The switch route re-checks

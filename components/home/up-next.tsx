@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useResearchRefresh } from "@/components/research/research-auto-refresh";
 import { cents, cleanTeam, clock, dayLabel, pct, tone, until, usd, venueName } from "@/lib/home/format";
+import { zoneLabel } from "@/lib/time-zone";
+import { useTimeZone } from "@/components/time-zone";
 import { buildGames, expected, leagueColor, nickname, phaseOf, riding, scoreOf, type Game, type Phase } from "@/lib/home/games";
 import type { HomeSnapshot } from "@/lib/home/snapshot";
 
@@ -42,6 +44,7 @@ const matches = (g: Game, show: Show) =>
  */
 export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
   const now = useNow(snapshot.generatedAt, 1_000);
+  const zone = useTimeZone();
   useResearchRefresh();
   const [show, setShow] = useState<Show>("everything");
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
   // Always there, so it never looks like it disappeared: empty, it says when play resumes.
   sections.push({ id: "live", title: "LIVE NOW", games: inPlay });
   for (const g of shown.filter((x) => phase(x) === "upcoming")) {
-    const title = dayHeading(g.startsAt, now);
+    const title = dayHeading(g.startsAt, now, zone);
     const last = sections.at(-1);
     if (last && last.title === title) last.games.push(g);
     else sections.push({ id: title, title, games: [g] });
@@ -144,7 +147,7 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
                 {section.title} <span>{section.games.length}</span>
               </h2>
               <div className={s.board}>
-                {section.games.length === 0 ? <div className={u.quiet}>{nextUp(shown, now)}</div> : null}
+                {section.games.length === 0 ? <div className={u.quiet}>{nextUp(shown, now, zone)}</div> : null}
                 {section.games.map((g) => (
                   <Row
                     game={g}
@@ -172,13 +175,13 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
 }
 
 /** "Nothing live right now · next: 1:00 PM, 12 games". */
-function nextUp(games: Game[], now: number) {
+function nextUp(games: Game[], now: number, zone: string) {
   const upcoming = games.filter((g) => g.startsAt && new Date(g.startsAt).getTime() > now);
   if (!upcoming.length) return "Nothing live right now.";
   const first = upcoming.reduce((a, b) => (a.startsAt! < b.startsAt! ? a : b)).startsAt!;
   const together = upcoming.filter((g) => g.startsAt === first).length;
-  const day = dayLabel(first, now);
-  return `Nothing live right now · next: ${day === "Today" ? "" : `${day} `}${clock(first)}${together > 1 ? `, ${together} games` : ""} (in ${until(first, now)})`;
+  const day = dayLabel(first, now, zone);
+  return `Nothing live right now · next: ${day === "Today" ? "" : `${day} `}${clock(first, zone)}${together > 1 ? `, ${together} games` : ""} (in ${until(first, now)})`;
 }
 
 function statusText(game: Game, phase: Phase) {
@@ -188,6 +191,7 @@ function statusText(game: Game, phase: Phase) {
 }
 
 function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; phase: Phase; open: boolean; onToggle: () => void }) {
+  const zone = useTimeZone();
   const score = scoreOf(game);
   const realMoney = riding(game, true);
   const paperMoney = riding(game, false);
@@ -227,7 +231,7 @@ function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; ph
             </>
           ) : (
             <>
-              {game.startsAt ? clock(game.startsAt) : "TBA"}
+              {game.startsAt ? clock(game.startsAt, zone) : "TBA"}
               {game.startsAt ? <small>in {until(game.startsAt, now)}</small> : null}
             </>
           )}
@@ -295,7 +299,7 @@ function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; ph
           </h3>
           <p className={s.dim}>
             {game.league}
-            {game.startsAt ? ` · ${dayLabel(game.startsAt, now)} ${clock(game.startsAt)} ET` : ""}
+            {game.startsAt ? ` · ${dayLabel(game.startsAt, now, zone)} ${clock(game.startsAt, zone)} ${zoneLabel(zone, new Date(game.startsAt))}` : ""}
           </p>
           {fav || game.stream ? (
             <div className={s.detailWatch}>
@@ -353,9 +357,9 @@ function Row({ game, now, phase, open, onToggle }: { game: Game; now: number; ph
   );
 }
 
-function dayHeading(iso: string | null, now: number) {
+function dayHeading(iso: string | null, now: number, zone: string) {
   if (!iso) return "DATE TBA";
-  const label = dayLabel(iso, now);
-  const date = new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" });
+  const label = dayLabel(iso, now, zone);
+  const date = new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone });
   return (label === "Today" || label === "Tomorrow" ? `${label} · ${date}` : date).toUpperCase();
 }

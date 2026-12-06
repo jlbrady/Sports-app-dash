@@ -23,11 +23,13 @@ import {
   getPerformanceSummary,
   getSystemHealth
 } from "@/lib/research/service";
+import { getViewerZone } from "@/lib/time-zone-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchActivePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const book = parseBook((await searchParams).book);
+  const zone = await getViewerZone();
   const [opportunities, performance, health, system, closingLine] = await Promise.all([
     getActiveOpportunities(book),
     getPerformanceSummary(book),
@@ -36,7 +38,7 @@ export default async function ResearchActivePage({ searchParams }: { searchParam
     getClosingLine(book)
   ]);
 
-  const views = (opportunities.data?.items ?? []).map(toOpportunityView);
+  const views = (opportunities.data?.items ?? []).map((item) => toOpportunityView(item, zone));
   const tracked = opportunities.data?.total ?? null;
   const positive = opportunities.data ? countPositiveExpectedReturns(views) : null;
   const summary = performance.data;
@@ -117,7 +119,7 @@ export default async function ResearchActivePage({ searchParams }: { searchParam
       )}
 
       {closingLine.data ? (
-        <ClosingLinePanel freshness={freshness.closingLine} view={toClosingLineView(closingLine.data)} />
+        <ClosingLinePanel freshness={freshness.closingLine} view={toClosingLineView(closingLine.data, zone)} />
       ) : (
         <SourceNotice status={freshness.closingLine} />
       )}

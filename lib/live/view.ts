@@ -1,4 +1,5 @@
 import type { LiveBookBalanceDto, LiveOrderDto, LiveStatusDto } from "@/lib/live/types";
+import { DEFAULT_ZONE, zoneLabel } from "@/lib/time-zone";
 
 /**
  * Pure view helpers for the real-money toggle and the Live page. No fetching, no state: every
@@ -93,12 +94,12 @@ export interface VenueAlert {
 const LOCATION_RECENT_MS = 24 * 60 * 60 * 1000;
 
 /** Banners for the top of the Live page: a book paused by the location check or its balance. */
-export function venueAlerts(status: LiveStatusDto, now: number = Date.now()): VenueAlert[] {
+export function venueAlerts(status: LiveStatusDto, now: number = Date.now(), zone: string = DEFAULT_ZONE): VenueAlert[] {
   const alerts: VenueAlert[] = [];
   for (const [venue, report] of Object.entries(status.multi_venue?.venues ?? {})) {
     const name = venueLabel(venue);
     const until = pausedUntil(report.problem);
-    const retry = until ? ` It tries again automatically at ${clock(until)}.` : "";
+    const retry = until ? ` It tries again automatically at ${clock(until, zone)}.` : "";
     if (report.pause_kind === "location") {
       alerts.push({
         venue,
@@ -124,7 +125,7 @@ export function venueAlerts(status: LiveStatusDto, now: number = Date.now()): Ve
         alerts.push({
           venue,
           severity: "info",
-          title: `${name}'s location check failed at ${clock(at)}`,
+          title: `${name}'s location check failed at ${clock(at, zone)}`,
           body: `${name} is trading again. If it keeps happening, open the ${name} app on your phone at least every 3 days.`
         });
       }
@@ -139,8 +140,9 @@ function pausedUntil(problem: string | null | undefined): number | null {
   return Number.isFinite(at) ? at : null;
 }
 
-function clock(ms: number): string {
-  return new Date(ms).toLocaleString("en-US", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" });
+function clock(ms: number, zone: string): string {
+  const at = new Date(ms);
+  return `${at.toLocaleString("en-US", { hour: "numeric", minute: "2-digit", month: "short", day: "numeric", timeZone: zone })} ${zoneLabel(zone, at)}`;
 }
 
 export type Tone = "good" | "bad" | "warn" | "neutral";

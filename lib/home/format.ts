@@ -1,4 +1,5 @@
 /** Small, dependency-free formatters for the home page (client-safe). Times are Eastern. */
+import { DEFAULT_ZONE } from "@/lib/time-zone";
 
 export function usd(value: number | null | undefined, { signed = false, cents = true } = {}): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
@@ -44,27 +45,26 @@ export function until(iso: string | null | undefined, now = Date.now()): string 
   return span(new Date(iso).getTime() - now);
 }
 
-const ET = "America/New_York";
-
-export function clock(iso: string | null | undefined): string {
+/** Times show in the viewer's zone (components/time-zone.tsx; US Eastern until known). */
+export function clock(iso: string | null | undefined, zone: string = DEFAULT_ZONE): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: ET });
+  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
 }
 
-/** Eastern calendar date as a day number, so "tomorrow" is right across daylight-saving changes. */
-function etDay(ms: number): number {
-  const [m, d, y] = new Date(ms).toLocaleDateString("en-US", { timeZone: ET, year: "numeric", month: "2-digit", day: "2-digit" }).split("/");
+/** Calendar date in the zone as a day number, so "tomorrow" is right across daylight-saving changes. */
+function etDay(ms: number, zone: string): number {
+  const [m, d, y] = new Date(ms).toLocaleDateString("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).split("/");
   return Date.UTC(Number(y), Number(m) - 1, Number(d)) / 86_400_000;
 }
 
 /** "Today", "Tomorrow", "Yesterday", else "Tue, Dec 8". */
-export function dayLabel(iso: string | null | undefined, now = Date.now()): string {
+export function dayLabel(iso: string | null | undefined, now = Date.now(), zone: string = DEFAULT_ZONE): string {
   if (!iso) return "—";
-  const diff = etDay(new Date(iso).getTime()) - etDay(now);
+  const diff = etDay(new Date(iso).getTime(), zone) - etDay(now, zone);
   if (diff === 0) return "Today";
   if (diff === 1) return "Tomorrow";
   if (diff === -1) return "Yesterday";
-  return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: ET });
+  return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: zone });
 }
 
 export const VENUE_NAME: Record<string, string> = { kalshi: "Kalshi", novig: "Novig", prophetx: "ProphetX" };

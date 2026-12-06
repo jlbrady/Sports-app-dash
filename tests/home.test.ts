@@ -3,7 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { WatchChips } from "@/components/home/watch-chips";
-import { dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
+import { clock, dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
+import { formatEtDateTime } from "@/lib/research/adapter";
+import { validZone, zoneLabel } from "@/lib/time-zone";
+import { zoneOfRequest } from "@/lib/time-zone-server";
 import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
 import { currentEdges, withTeamDetails, type HomeEdge, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
 import { parseScoreboard, type GameScore } from "@/lib/home/scores";
@@ -78,6 +81,34 @@ describe("home formatting", () => {
     expect(nickname("Phoenix Suns", "NBA")).toBe("Suns");
     expect(nickname("Michigan State", "NCAAB")).toBe("Michigan State");
     expect(nickname("Michigan Basketball", "NCAAMB")).toBe("Michigan");
+  });
+});
+
+describe("viewer time zone", () => {
+  const at = "2026-12-06T18:00:00Z";
+
+  it("shows times in the viewer's zone, labelled, and Eastern until it is known", () => {
+    expect(clock(at)).toBe("1:00 PM");
+    expect(clock(at, "America/Los_Angeles")).toBe("10:00 AM");
+    expect(formatEtDateTime(at)).toBe("Dec 6, 1:00 PM ET");
+    expect(formatEtDateTime(at, "America/Chicago")).toBe("Dec 6, 12:00 PM CT");
+    expect(formatEtDateTime(at, "Europe/Berlin")).toBe("Dec 6, 7:00 PM GMT+1");
+    expect(zoneLabel("UTC", new Date(at))).toBe("UTC");
+    // "Tomorrow" is by the viewer's calendar: 11 PM Pacific is already tomorrow in New York.
+    const lateWest = Date.parse("2026-12-07T07:00:00Z");
+    expect(dayLabel("2026-12-07T18:00:00Z", lateWest, "America/Los_Angeles")).toBe("Tomorrow");
+    expect(dayLabel("2026-12-07T18:00:00Z", lateWest, "America/New_York")).toBe("Today");
+  });
+
+  it("accepts only real zone names from the cookie", () => {
+    expect(validZone("America/Denver")).toBe("America/Denver");
+    expect(validZone("Not/AZone")).toBeNull();
+    expect(validZone("x; Path=/")).toBeNull();
+    expect(validZone(undefined)).toBeNull();
+    const request = (cookie: string) => new Request("https://example.test/", { headers: { cookie } });
+    expect(zoneOfRequest(request("ssd-session=abc; ssd-tz=America%2FPhoenix"))).toBe("America/Phoenix");
+    expect(zoneOfRequest(request("ssd-tz=%E0%A4%A"))).toBe("America/New_York");
+    expect(zoneOfRequest(request(""))).toBe("America/New_York");
   });
 });
 

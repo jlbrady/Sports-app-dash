@@ -18,6 +18,8 @@ import { SortableHeader, useTableSort } from "@/components/sortable";
 import { StatusPill } from "@/components/system/status";
 import type { SystemHealthDto } from "@/lib/system/types";
 import { formatBytes, formatDuration } from "@/lib/system/view";
+import { zoneLabel } from "@/lib/time-zone";
+import { useTimeZone } from "@/components/time-zone";
 
 const mono = { fontFamily: "var(--font-mono)" } as const;
 
@@ -232,6 +234,7 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
 
 /** Provider request allowances: the runner's rolling window and Owls' monthly quota. */
 export function BudgetPanel({ system }: { system: SystemHealthDto }) {
+  const zone = useTimeZone();
   const budget = system.request_budget ?? {};
   const windows = Object.entries(budget.windows ?? {});
   const monthly = budget.owls_monthly_remaining;
@@ -242,7 +245,7 @@ export function BudgetPanel({ system }: { system: SystemHealthDto }) {
     <Section
       description={
         hours
-          ? `The runner's own allowance per ${hours} h window${budget.window_resets_at ? `, resetting ${new Date(budget.window_resets_at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET` : ""}, and Owls Insight's monthly quota.`
+          ? `The runner's own allowance per ${hours} h window${budget.window_resets_at ? `, resetting ${new Date(budget.window_resets_at).toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" })} ${zoneLabel(zone, new Date(budget.window_resets_at))}` : ""}, and Owls Insight's monthly quota.`
           : "The runner's allowance per window and Owls Insight's monthly quota."
       }
       title="Request budget"

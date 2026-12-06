@@ -61,7 +61,7 @@ describe("Live page", () => {
       today: { ...liveStatus().today, loss_used: "100.00", loss_remaining: "0.00", loss_limit_reached: true }
     });
     const html = renderToStaticMarkup(createElement(LiveView, { status, error: null }));
-    expect(html).toContain("Reached: no new orders until 00:00 UTC");
+    expect(html).toMatch(/Reached: no new orders until [A-Z][a-z]{2} \d+, \d+:\d{2} [AP]M E[ST]/);
   });
 
   it("starts as a loading skeleton, never as an assumed mode", () => {
