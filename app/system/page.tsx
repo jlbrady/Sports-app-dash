@@ -17,6 +17,7 @@ import { SystemRefresh } from "@/components/system/system-refresh";
 import { toMonitoringView } from "@/lib/research/adapter";
 import { getMonitoring } from "@/lib/research/service";
 import { loadSystem } from "@/lib/system/service";
+import { getViewerZone } from "@/lib/time-zone-server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export const dynamic = "force-dynamic";
  * healthy state when data is missing ("unknown" is never green).
  */
 export default async function SystemPage() {
+  const zone = await getViewerZone();
   const [{ overview, system }, monitoring] = await Promise.all([loadSystem(), getMonitoring()]);
   const data = system.data;
   const checkedAt = new Date().toISOString();
@@ -84,7 +86,7 @@ export default async function SystemPage() {
         title="League coverage (last cycle)"
       >
         {monitoring.data ? (
-          <MonitoringPanel view={toMonitoringView(monitoring.data)} />
+          <MonitoringPanel view={toMonitoringView(monitoring.data, zone)} />
         ) : (
           <Typography color="text.secondary" variant="body2">
             Monitoring unavailable: {monitoring.error}

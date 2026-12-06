@@ -7,17 +7,19 @@ import { sourceStatus } from "@/lib/research/freshness";
 import { TradesTable } from "@/components/research/trades-table";
 import { formatCurrency, toRealizedPnlKpi, toTradeView } from "@/lib/research/adapter";
 import { getDemoTrades, getHealth, getPerformanceSummary } from "@/lib/research/service";
+import { getViewerZone } from "@/lib/time-zone-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchTradesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const book = parseBook((await searchParams).book);
+  const zone = await getViewerZone();
   const [trades, summary, health] = await Promise.all([
     getDemoTrades(book),
     getPerformanceSummary(book),
     getHealth()
   ]);
-  const views = (trades.data?.items ?? []).map(toTradeView);
+  const views = (trades.data?.items ?? []).map((item) => toTradeView(item, zone));
   const s = summary.data;
 
   return (

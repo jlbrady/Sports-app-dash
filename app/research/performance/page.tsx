@@ -24,11 +24,13 @@ import {
   getPerformanceSummary,
   getTradeClosingLine
 } from "@/lib/research/service";
+import { getViewerZone } from "@/lib/time-zone-server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResearchPerformancePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const book = parseBook((await searchParams).book);
+  const zone = await getViewerZone();
   const [summary, series, health, tradeClv, best] = await Promise.all([
     getPerformanceSummary(book),
     getPerformanceSeries(book),
@@ -44,7 +46,7 @@ export default async function ResearchPerformancePage({ searchParams }: { search
     tradeClv: sourceStatus("paper-trade closing-line value", tradeClv),
     best: sourceStatus("best-venue strategy", best)
   };
-  const view = summary.data ? toPerformanceView(summary.data, series.data ?? []) : null;
+  const view = summary.data ? toPerformanceView(summary.data, series.data ?? [], zone) : null;
 
   return (
     <Box sx={{ display: "grid", gap: 2.5, gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
@@ -204,7 +206,7 @@ export default async function ResearchPerformancePage({ searchParams }: { search
         <BestVenuePanel
           freshness={freshness.best}
           summary={best.data.summary}
-          trades={best.data.trades.map(toTradeView)}
+          trades={best.data.trades.map((item) => toTradeView(item, zone))}
         />
       ) : (
         <SourceNotice status={freshness.best} />

@@ -26,6 +26,8 @@ import { SortableHeader, useTableSort } from "@/components/sortable";
 import { BookDialog } from "@/components/live/book-dialog";
 import { requestBook, useLiveStatus } from "@/components/live/use-live-status";
 import { useSignedIn } from "@/components/viewer";
+import { useTimeZone } from "@/components/time-zone";
+import { zoneLabel } from "@/lib/time-zone";
 import type { LiveOrderDto, LivePaperParityDto, LiveStatusDto } from "@/lib/live/types";
 import {
   TOGGLE_META,
@@ -67,12 +69,13 @@ const VENUE_STATE_COLOR: Record<VenueState, "success" | "warning" | "default" | 
   off: "default"
 };
 
-function when(value: string | null | undefined) {
+/** In the viewer's zone (server and browser agree, so no UTC on first render). */
+function when(value: string | null | undefined, zone: string) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    : `${date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone })} ${zoneLabel(zone, date)}`;
 }
 
 function Tile({ label, value, sub, children }: { label: string; value: ReactNode; sub?: ReactNode; children?: ReactNode }) {
@@ -102,6 +105,7 @@ function cents(value: string): string {
 }
 
 function ParitySection({ parity }: { parity: LivePaperParityDto }) {
+  const zone = useTimeZone();
   const counts = parity.counts;
   const { rows, sort, onSort } = useTableSort(parity.items, {
     opened: (r) => (r.opened_at ? Date.parse(r.opened_at) : null),
@@ -136,7 +140,7 @@ function ParitySection({ parity }: { parity: LivePaperParityDto }) {
             <TableBody>
               {rows.map((row) => (
                 <TableRow key={row.demo_trade_id}>
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.opened_at)}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.opened_at, zone)}</TableCell>
                   <TableCell sx={{ minWidth: 180 }}>
                     <Typography variant="body2">{row.bet_label ?? "—"}</Typography>
                     <Typography color="text.secondary" variant="caption">
@@ -174,6 +178,7 @@ function ParitySection({ parity }: { parity: LivePaperParityDto }) {
 }
 
 function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: string }) {
+  const zone = useTimeZone();
   const { rows, sort, onSort } = useTableSort(orders, {
     sent: (r) => (r.submitted_at ? Date.parse(r.submitted_at) : null),
     book: (r) => venueLabel(r.venue),
@@ -214,7 +219,7 @@ function OrdersTable({ rows: orders, empty }: { rows: LiveOrderDto[]; empty: str
         <TableBody>
           {rows.map((row) => (
             <TableRow key={row.live_order_id}>
-              <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.submitted_at)}</TableCell>
+              <TableCell sx={{ whiteSpace: "nowrap" }}>{when(row.submitted_at, zone)}</TableCell>
               <TableCell>{venueLabel(row.venue)}</TableCell>
               <TableCell sx={{ minWidth: 200 }}>
                 <Typography sx={{ fontWeight: 600 }} variant="body2">
@@ -402,6 +407,7 @@ export function LiveDashboard() {
 }
 
 export function LiveView({ status, error }: { status: LiveStatusDto; error: string | null }) {
+  const zone = useTimeZone();
   const state = toggleState(status);
   const live = state !== "paper";
   const pnlToday = Number(status.today.realized_pnl);
@@ -409,7 +415,7 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
   return (
     <Stack spacing={2.5} sx={{ minWidth: 0 }}>
       {error ? <Alert severity="warning">Showing the last known state: {error}</Alert> : null}
-      {venueAlerts(status).map((alert) => (
+      {venueAlerts(status, Date.now(), zone).map((alert) => (
         <Alert key={alert.venue} severity={alert.severity} variant={alert.severity === "info" ? "outlined" : "standard"}>
           <Typography sx={{ fontWeight: 700 }} variant="body2">
             {alert.title}
@@ -433,9 +439,9 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
             <Typography color="text.secondary" variant="body2">
               {TOGGLE_META[state].hint}{" "}
               {status.control.armed
-                ? `Switched on ${when(status.control.armed_at)} by ${status.control.armed_by ?? "unknown"}.`
+                ? `Switched on ${when(status.control.armed_at, zone)} by ${status.control.armed_by ?? "unknown"}.`
                 : status.control.reason
-                  ? `Last change: ${status.control.reason}${status.control.changed_at ? ` (${when(status.control.changed_at)})` : ""}.`
+                  ? `Last change: ${status.control.reason}${status.control.changed_at ? ` (${when(status.control.changed_at, zone)})` : ""}.`
                   : ""}
             </Typography>
           </Box>
@@ -454,8 +460,9 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
         sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)", lg: "repeat(5, 1fr)" } }}
       >
         <Tile
-          label="Today (UTC)"
-          sub={`${status.today.orders_sent} orders sent · resets ${when(status.today.resets_at)}`}
+          // The backend's day runs 00:00–24:00 UTC; shown by its reset time in the viewer's zone.
+          label="Today"
+          sub={`${status.today.orders_sent} orders sent · resets ${when(status.today.resets_at, zone)}`}
           value={
             <Box component="span" sx={{ color: pnlToday < 0 ? "error.main" : pnlToday > 0 ? "success.main" : undefined }}>
               {money(status.today.realized_pnl, { signed: true })}
@@ -466,7 +473,7 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
           label="Daily loss limit"
           sub={
             status.today.loss_limit_reached
-              ? "Reached: no new orders until 00:00 UTC"
+              ? `Reached: no new orders until ${when(status.today.resets_at, zone)}`
               : `${money(status.today.loss_remaining)} of ${money(status.limits.max_daily_loss)} left`
           }
           value={money(status.today.loss_used)}
@@ -513,7 +520,7 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
                   {gate.label}
                 </Typography>
                 <Typography color="text.secondary" variant="caption">
-                  {gate.id === "armed" && gate.ok ? `since ${when(status.control.armed_at)}` : gate.detail}
+                  {gate.id === "armed" && gate.ok ? `since ${when(status.control.armed_at, zone)}` : gate.detail}
                 </Typography>
               </Box>
             </Stack>
@@ -549,7 +556,7 @@ export function LiveView({ status, error }: { status: LiveStatusDto; error: stri
             {status.events.map((event, index) => (
               <Stack direction="row" key={`${event.at}-${index}`} spacing={1.5} sx={{ alignItems: "baseline" }}>
                 <Typography color="text.secondary" sx={{ minWidth: 120 }} variant="caption">
-                  {when(event.at)}
+                  {when(event.at, zone)}
                 </Typography>
                 <Chip
                   color={event.action === "arm" ? "error" : event.action === "auto_disarm" ? "warning" : "default"}

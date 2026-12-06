@@ -205,7 +205,7 @@ describe("research view models", () => {
 });
 
 describe("research filtering and sorting", () => {
-  const views = fixtureOpportunities.map(toOpportunityView);
+  const views = fixtureOpportunities.map((item) => toOpportunityView(item));
 
   it("keeps cost-negative rows by default and filters when a threshold is set", () => {
     const unfiltered = filterOpportunities(views, defaultOpportunityFilters);

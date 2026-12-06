@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { tone, usd } from "@/lib/home/format";
+import { useTimeZone } from "@/components/time-zone";
 import type { HomeSnapshot } from "@/lib/home/snapshot";
 
 import s from "./home.module.css";
@@ -10,6 +11,7 @@ import s from "./home.module.css";
  * site header and on /live; nothing here can change it). Paper trades are summed separately.
  */
 export function MoneyStrip({ snapshot, now }: { snapshot: HomeSnapshot; now: number }) {
+  const zone = useTimeZone();
   const m = snapshot.money;
   const paper = snapshot.positions.filter((p) => !p.real);
   return (
@@ -40,7 +42,7 @@ export function MoneyStrip({ snapshot, now }: { snapshot: HomeSnapshot; now: num
         ) : null}
       </div>
       <div className={s.clock} suppressHydrationWarning>
-        {new Date(now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "America/New_York" })}
+        {new Date(now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: zone })}
       </div>
     </header>
   );
