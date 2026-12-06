@@ -204,6 +204,16 @@ season-type segment is not valid on this path.
 
 ---
 
+## ppv.st stream list — INTEGRATED (links only), 200
+
+Added 2026-12-06 at the owner's request. `GET https://api.ppv.st/api/streams` returns
+`{ streams: [{ category, streams: [{ name, uri_name, starts_at, ends_at, always_live, … }] }] }`
+(times in Unix seconds). `lib/home/streams.ts` keeps game streams only (two teams in the name,
+not `always_live`), builds `https://ppv.st/live/{uri_name}`, and caches for 5 minutes; any
+failure means no stream chips. ppv.st is an unofficial free-stream site, not a licensed
+broadcaster, and says its API is not open for general use ("Interested in using our API?
+Contact us"); the site only links to it, one small read per 5 minutes.
+
 ## Additional free, no-credential sources verified reachable
 
 ### TheSportsDB (public test key `3`)

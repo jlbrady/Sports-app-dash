@@ -7,7 +7,9 @@ architecture, routes, data flow, state, styling conventions, deployment model, a
 - Do not trust `README.md` over `docs/AGENT_CONTEXT.md`.
 - Follow existing patterns: server-side data access under `lib/`, route handlers under
   `app/api/`, client components in `components/`, MUI theme + `sx` styling, shared types in
-  `lib/*/types.ts`. Do not add a second styling, state, or data-fetching system.
+  `lib/*/types.ts`. Do not add a second styling, state, or data-fetching system. Exception
+  (owner decision 2026-12-06): the home page (`/`, `components/home/*`) is styled with CSS
+  Modules (`home.module.css`, `up-next.module.css`) in its own design, not the MUI theme.
 - Keep all external API calls server-side. Do not expose credentials through `NEXT_PUBLIC_*`.
 - A separate Python research backend will own quantitative semantics (opportunities, trades, P&L).
   Do not duplicate that logic in this repo.
