@@ -26,7 +26,7 @@ export function MoneyStrip({ snapshot, now }: { snapshot: HomeSnapshot; now: num
             <Cell href="/live" label="MODEL" t={tone(m.openExpected)} title="What the model expects the open real-money bets to make" value={usd(m.openExpected, { signed: true })} />
             <Cell href="/live" label="LOSS STOP" title="Today's losses against the daily loss limit" value={`${Math.round(m.lossUsed)}/${Math.round(m.lossLimit)}`} />
             {m.venues.map((v) => (
-              <Cell dot={v.state} href="/live" key={v.id} label={v.label.toUpperCase()} title={`${v.label}: ${v.stateLabel} — ${v.detail}`} value={usd(v.balance, { cents: false })} />
+              <Cell dot={v.state} href="/live" key={v.id} label={v.label.toUpperCase()} title={`${v.label}${v.id === "novig" ? " trading subaccount" : ""}: ${v.stateLabel} — ${v.detail}`} value={usd(v.balance, { cents: false })} />
             ))}
           </>
         ) : (

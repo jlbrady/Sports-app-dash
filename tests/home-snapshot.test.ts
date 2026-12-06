@@ -80,6 +80,14 @@ describe("home snapshot", () => {
     expect(snapshot.positions.every((p) => p.real)).toBe(true);
   });
 
+  it("shows Novig's trading subaccount at the top, never its main wallet", async () => {
+    const balances = { novig: { wallet: "0.00", subaccount: "11.54", error: null, read_at: "2026-12-06T17:40:00Z" } };
+    getLiveStatus.mockResolvedValue(liveStatus({ balances } as never));
+    expect((await loadHomeSnapshot()).money?.venues.find((v) => v.id === "novig")?.balance).toBe(11.54);
+    getLiveStatus.mockResolvedValue(liveStatus({ balances: { novig: { ...balances.novig, subaccount: null, subaccount_error: "timeout" } } } as never));
+    expect((await loadHomeSnapshot()).money?.venues.find((v) => v.id === "novig")?.balance).toBeNull();
+  });
+
   it("says what failed instead of filling in, when the backend is down", async () => {
     getLiveStatus.mockRejectedValue(new Error("access token required"));
     getActiveOpportunities.mockResolvedValue({ data: null, source: "unavailable", error: "timeout" });
