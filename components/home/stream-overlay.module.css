@@ -11,7 +11,8 @@
 }
 
 .panel {
-  width: min(1280px, 100%, calc((100vh - 120px) * 16 / 9));
+  position: relative;
+  width: min(1440px, 100%, calc((100vh - 40px) * 16 / 9));
   background: #0b1424;
   border: 1px solid #243556;
   border-radius: 8px;
@@ -21,12 +22,32 @@
   font-family: system-ui, sans-serif;
 }
 
+/* Over the top of the video; fades out, and fades back in when the pointer comes to it. */
 .bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-bottom: 1px solid #1c2a45;
+  padding: 10px 12px 18px;
+  background: linear-gradient(rgba(6, 12, 26, 0.92), rgba(6, 12, 26, 0.7) 70%, rgba(6, 12, 26, 0));
+  transition: opacity 0.4s ease;
+}
+
+.barHidden {
+  opacity: 0;
+}
+
+/* A keyboard user tabbing through the controls always sees them. */
+.barHidden:has(:focus-visible) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar { transition: none; }
 }
 
 .title {

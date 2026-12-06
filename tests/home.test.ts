@@ -273,6 +273,9 @@ describe("watch chips", () => {
     expect(source).toContain("Open in new tab");
     // Unsandboxed by owner decision (the player refuses any sandbox); the overlay says so.
     expect(source).toContain("its ads may open new tabs");
+    // Its bar fades after a few seconds and comes back on the pointer.
+    expect(source).toMatch(/HIDE_AFTER_MS = 3_000/);
+    expect(source).toContain("onMouseMove={showBar}");
   });
 
   it("adds the ppv.st stream without sending a referrer", () => {

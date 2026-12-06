@@ -8,9 +8,11 @@ import type { GameStream } from "@/lib/home/streams";
 import o from "./stream-overlay.module.css";
 
 /**
- * Trial (owner, 2026-12-06): a ppv.st stream played in an overlay on this page, with a button
- * to open it in a new tab instead. Esc (before clicking into the player), the backdrop or
- * Close shuts it.
+ * A ppv.st stream played in an overlay on this page (owner, 2026-12-06), with a button to open
+ * it in a new tab instead. Esc (before clicking into the player), the backdrop or Close shuts
+ * it. The bar over the top of the video fades after HIDE_AFTER_MS without the pointer on it or
+ * around the player (movement inside the player is the player's own and can't be seen here),
+ * and stays while a control has keyboard focus.
  *
  * The player runs UNSANDBOXED, by owner decision after a trial: it refuses any sandbox
  * ("Remove sandbox attributes on the iframe tag"). Unsandboxed it behaves as on ppv.st: its
@@ -41,8 +43,23 @@ export function usePlayStream() {
   return useContext(Play);
 }
 
+export const HIDE_AFTER_MS = 3_000;
+
 function StreamOverlay({ stream, onClose }: { stream: Playable; onClose: () => void }) {
   const close = useRef<HTMLButtonElement>(null);
+  const [barShown, setBarShown] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showBar = useCallback(() => {
+    setBarShown(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setBarShown(false), HIDE_AFTER_MS);
+  }, []);
+  useEffect(() => {
+    showBar();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [showBar]);
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -71,10 +88,12 @@ function StreamOverlay({ stream, onClose }: { stream: Playable; onClose: () => v
         if (event.target === event.currentTarget) onClose();
       }}
       onKeyDown={(event) => event.stopPropagation()}
+      onMouseMove={showBar}
+      onTouchStart={showBar}
       role="dialog"
     >
       <div className={o.panel}>
-        <div className={o.bar}>
+        <div className={`${o.bar} ${barShown ? "" : o.barHidden}`} onFocus={showBar} onMouseEnter={showBar}>
           <b className={o.title}>{stream.title}</b>
           <span className={o.note}>ppv.st · unofficial stream · its ads may open new tabs</span>
           <a className={o.button} href={stream.url} onClick={onClose} referrerPolicy="no-referrer" rel="noopener noreferrer" target="_blank">
