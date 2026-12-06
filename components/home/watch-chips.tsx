@@ -3,6 +3,7 @@
 import type { HomeTeam } from "@/lib/home/snapshot";
 import type { GameStream } from "@/lib/home/streams";
 
+import { usePlayStream } from "./stream-overlay";
 import w from "./watch-chips.module.css";
 
 /**
@@ -27,6 +28,8 @@ export function WatchChips({
   const channels = team?.channels ?? [];
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const gameUrl = showGame ? (team?.url ?? null) : null;
+  const play = usePlayStream();
+  const embedUrl = play ? (stream?.embedUrl ?? null) : null;
 
   if (!channels.length && !team?.fallback && !gameUrl && !stream) {
     return team ? <span className={w.none}>Channel TBA</span> : null;
@@ -80,12 +83,18 @@ export function WatchChips({
         <a
           className={`${w.chip} ${w.ppv}`}
           href={stream.url}
-          onClick={stop}
+          onClick={(event) => {
+            stop(event);
+            // Plain click plays here; Ctrl/Cmd/Shift/middle click still opens a new tab.
+            if (!embedUrl || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            play?.({ ...stream, embedUrl });
+          }}
           onKeyDown={stop}
           referrerPolicy="no-referrer"
           rel="noopener noreferrer"
           target="_blank"
-          title={`${stream.title} on ppv.st (unofficial stream site)`}
+          title={`${stream.title} on ppv.st (unofficial stream site)${embedUrl ? ". Click to watch here; Ctrl-click for a new tab" : ""}`}
         >
           <i aria-hidden>▶</i>
           <b>ppv.st</b>

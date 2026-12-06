@@ -7,6 +7,7 @@ import { useResearchRefresh } from "@/components/research/research-auto-refresh"
 import { cents, cleanTeam, clock, dayLabel, pct, tone, until, usd, venueName } from "@/lib/home/format";
 import { zoneLabel } from "@/lib/time-zone";
 import { useTimeZone } from "@/components/time-zone";
+import { StreamPlayer } from "./stream-overlay";
 import { buildGames, expected, leagueColor, nickname, phaseOf, riding, scoreOf, type Game, type Phase } from "@/lib/home/games";
 import type { HomeSnapshot } from "@/lib/home/snapshot";
 
@@ -83,6 +84,7 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
   const ticker = current.filter((g) => phase(g) === "live" || phase(g) === "started");
 
   return (
+    <StreamPlayer>
     <div className={`${s.page} ${s[`theme_${shade}`]}`}>
       <MoneyStrip now={now} snapshot={snapshot} />
 
@@ -171,6 +173,7 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
 
       <Footer snapshot={snapshot} />
     </div>
+    </StreamPlayer>
   );
 }
 

@@ -102,7 +102,7 @@ export function sampleSnapshot(): HomeSnapshot {
     boardGeneratedAt: new Date().toISOString(),
     // Invented stream links, pointing at ppv.st's home page rather than a made-up path.
     streams: [
-      { title: "Boston Bruins vs. New York Rangers", teams: ["Boston Bruins", "New York Rangers"], startsAt: at(-70 * M), endsAt: at(110 * M), url: "https://ppv.st/" },
+      { title: "Boston Bruins vs. New York Rangers", teams: ["Boston Bruins", "New York Rangers"], startsAt: at(-70 * M), endsAt: at(110 * M), url: "https://ppv.st/", embedUrl: "https://example.com/" },
       { title: "Sacramento Kings at Phoenix Suns", teams: ["Sacramento Kings", "Phoenix Suns"], startsAt: at(5.5 * H), endsAt: at(8.5 * H), url: "https://ppv.st/" }
     ],
     // Invented scoreboard: an in-play game nobody bet on, and a score for a listed game.

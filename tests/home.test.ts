@@ -10,7 +10,7 @@ import { zoneOfRequest } from "@/lib/time-zone-server";
 import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
 import { currentEdges, withTeamDetails, type HomeEdge, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
 import { parseScoreboard, type GameScore } from "@/lib/home/scores";
-import { parseStreams, type GameStream } from "@/lib/home/streams";
+import { embedFrom, parseStreams, type GameStream } from "@/lib/home/streams";
 
 const NOW = Date.parse("2026-12-06T17:00:00Z"); // noon ET, Sunday
 const H = 3_600_000;
@@ -205,7 +205,7 @@ describe("ppv.st streams", () => {
       {
         category: "Basketball",
         streams: [
-          { name: "Washington Wizards vs. New York Knicks", uri_name: "nba/2026-12-06/wsh-ny", starts_at: NOW / 1000, ends_at: NOW / 1000 + 10_800, always_live: 0 },
+          { name: "Washington Wizards vs. New York Knicks", uri_name: "nba/2026-12-06/wsh-ny", starts_at: NOW / 1000, ends_at: NOW / 1000 + 10_800, always_live: 0, iframe: "https://player.example/embed/nba/2026-12-06/wsh-ny" },
           { name: "NBA TV", uri_name: "nba-tv", starts_at: 0, ends_at: 0, always_live: 1 },
           { name: "Bad Path at Somewhere", uri_name: "../../x?y=1", starts_at: NOW / 1000, always_live: 0 }
         ]
@@ -220,8 +220,14 @@ describe("ppv.st streams", () => {
     expect(streams[0]).toMatchObject({
       teams: ["Washington Wizards", "New York Knicks"],
       url: "https://ppv.st/live/nba/2026-12-06/wsh-ny",
-      startsAt: new Date(NOW).toISOString()
+      startsAt: new Date(NOW).toISOString(),
+      embedUrl: "https://player.example/embed/nba/2026-12-06/wsh-ny"
     });
+    // Only a plain https player is ever framed.
+    expect(embedFrom("http://player.example/x")).toBeNull();
+    expect(embedFrom("javascript:alert(1)")).toBeNull();
+    expect(embedFrom("https://user:pw@player.example/x")).toBeNull();
+    expect(embedFrom(42)).toBeNull();
     expect(parseStreams(null)).toEqual([]);
     expect(parseStreams({ streams: "nope" })).toEqual([]);
   });
@@ -258,6 +264,15 @@ describe("watch chips", () => {
     const html = renderToStaticMarkup(createElement(WatchChips, { team: team({ broadcasts: [{ name: "MyMi", inferred: false }] }) }));
     expect(html).toContain("MyMi");
     expect(html).not.toContain("<a");
+  });
+
+  it("plays the stream in an overlay that sends no referrer and always offers a new tab", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("components/home/stream-overlay.tsx", "utf8");
+    expect(source).toContain('referrerPolicy="no-referrer"');
+    expect(source).toContain("Open in new tab");
+    // Unsandboxed by owner decision (the player refuses any sandbox); the overlay says so.
+    expect(source).toContain("its ads may open new tabs");
   });
 
   it("adds the ppv.st stream without sending a referrer", () => {
