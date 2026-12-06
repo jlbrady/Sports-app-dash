@@ -344,3 +344,10 @@
   box-shadow: 0 0 0 1px var(--cell-line);
 }
 
+
+/* LIVE NOW with nothing in play: one quiet line saying when play resumes. */
+.quiet {
+  padding: 14px 16px;
+  font-size: 14px;
+  color: var(--ink3);
+}

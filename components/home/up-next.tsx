@@ -66,7 +66,8 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
 
   const sections: { id: string; title: string; games: Game[] }[] = [];
   const inPlay = shown.filter((g) => phase(g) === "live" || phase(g) === "started");
-  if (inPlay.length) sections.push({ id: "live", title: "LIVE NOW", games: inPlay });
+  // Always there, so it never looks like it disappeared: empty, it says when play resumes.
+  sections.push({ id: "live", title: "LIVE NOW", games: inPlay });
   for (const g of shown.filter((x) => phase(x) === "upcoming")) {
     const title = dayHeading(g.startsAt, now);
     const last = sections.at(-1);
@@ -136,7 +137,6 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
             </span>
           </nav>
 
-          {sections.length === 0 ? <div className={`${s.board} ${s.empty}`}>NOTHING TO SHOW</div> : null}
           {sections.map((section) => (
             <section className={u.section} key={section.id}>
               <h2 className={s.blockTitle}>
@@ -144,6 +144,7 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
                 {section.title} <span>{section.games.length}</span>
               </h2>
               <div className={s.board}>
+                {section.games.length === 0 ? <div className={u.quiet}>{nextUp(shown, now)}</div> : null}
                 {section.games.map((g) => (
                   <Row
                     game={g}
@@ -168,6 +169,16 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
       <Footer snapshot={snapshot} />
     </div>
   );
+}
+
+/** "Nothing live right now · next: 1:00 PM, 12 games". */
+function nextUp(games: Game[], now: number) {
+  const upcoming = games.filter((g) => g.startsAt && new Date(g.startsAt).getTime() > now);
+  if (!upcoming.length) return "Nothing live right now.";
+  const first = upcoming.reduce((a, b) => (a.startsAt! < b.startsAt! ? a : b)).startsAt!;
+  const together = upcoming.filter((g) => g.startsAt === first).length;
+  const day = dayLabel(first, now);
+  return `Nothing live right now · next: ${day === "Today" ? "" : `${day} `}${clock(first)}${together > 1 ? `, ${together} games` : ""} (in ${until(first, now)})`;
 }
 
 function statusText(game: Game, phase: Phase) {

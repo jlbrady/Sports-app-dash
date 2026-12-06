@@ -285,6 +285,15 @@ export function withTeamDetails({ broadcasts, ...team }: TeamBase): HomeTeam {
   };
 }
 
+/**
+ * Edges worth showing now: positive expected return at the latest quote, best first. The
+ * backend keeps an opportunity "active" after its price moves against it (2026-12-06: 71 of
+ * 78 games showed an "edge", many at −1% or worse); at today's price those are not edges.
+ */
+export function currentEdges(edges: HomeEdge[]): HomeEdge[] {
+  return edges.filter((e) => e.ev !== null && e.ev > 0).sort((a, b) => (b.ev ?? 0) - (a.ev ?? 0));
+}
+
 const HEALTH: Record<string, Health> = { ok: "ok", warn: "warn", critical: "critical" };
 
 /** ?sample=1 is honoured by a local development server only; production never invents data. */
@@ -334,7 +343,7 @@ export async function loadHomeSnapshot({ sample = false }: { sample?: boolean } 
     generatedAt: new Date().toISOString(),
     problems,
     money: live.data ? moneyFrom(live.data) : null,
-    edges: (opportunities.data?.items ?? []).map(edgeFrom).sort((a, b) => (b.ev ?? -1) - (a.ev ?? -1)),
+    edges: currentEdges((opportunities.data?.items ?? []).map(edgeFrom)),
     positions: [...real, ...paperOpen],
     settled: settled.slice(0, 12),
     system: system.data
