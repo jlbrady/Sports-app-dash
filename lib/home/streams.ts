@@ -23,6 +23,11 @@ export interface GameStream {
   startsAt: string | null;
   endsAt: string | null;
   url: string;
+  /**
+   * The list's embeddable player for the game (a third-party host that allows framing; ppv.st's
+   * own pages do not), for the in-page overlay. Null when absent or not a plain https URL.
+   */
+  embedUrl?: string | null;
 }
 
 interface RawStream {
@@ -31,6 +36,7 @@ interface RawStream {
   starts_at?: unknown;
   ends_at?: unknown;
   always_live?: unknown;
+  iframe?: unknown;
 }
 
 /** Real games only: 24/7 channels and one-off shows have no two teams to match. */
@@ -54,11 +60,23 @@ export function parseStreams(payload: unknown): GameStream[] {
         teams,
         startsAt: time(raw.starts_at),
         endsAt: time(raw.ends_at),
-        url: `${PAGE_URL}${raw.uri_name}`
+        url: `${PAGE_URL}${raw.uri_name}`,
+        embedUrl: embedFrom(raw.iframe)
       });
     }
   }
   return out;
+}
+
+/** Only an absolute https URL with no credentials is ever framed. */
+export function embedFrom(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 500) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 let cache: { at: number; streams: GameStream[] } | null = null;
