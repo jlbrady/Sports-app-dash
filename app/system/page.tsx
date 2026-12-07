@@ -29,7 +29,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function SystemPage() {
   const zone = await getViewerZone();
-  const [{ overview, system }, monitoring] = await Promise.all([loadSystem(), getMonitoring()]);
+  const [{ overview, system }, monitoring] = await Promise.all([loadSystem(zone), getMonitoring()]);
   const data = system.data;
   const checkedAt = new Date().toISOString();
 

@@ -26,3 +26,21 @@ export function zoneLabel(zone: string, at: Date = new Date()): string {
   const generic = part("shortGeneric");
   return generic && generic.length <= 4 && !generic.startsWith("GMT") ? generic : part("short") || zone;
 }
+
+const ISO_IN_TEXT = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})/g;
+
+/**
+ * Text from the backend (health-check summaries) with every ISO timestamp in it rewritten in
+ * the viewer's zone: "Window resets 2026-12-07T06:51:48Z" → "Window resets Dec 7, 1:51 AM ET".
+ */
+export function localizeTimes(text: string, zone?: string): string;
+export function localizeTimes(text: string | null | undefined, zone?: string): string | null | undefined;
+export function localizeTimes(text: string | null | undefined, zone: string = DEFAULT_ZONE) {
+  if (!text) return text;
+  return text.replace(ISO_IN_TEXT, (iso) => {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return iso;
+    const shown = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone });
+    return `${shown} ${zoneLabel(zone, at)}`;
+  });
+}

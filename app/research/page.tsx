@@ -49,7 +49,7 @@ export default async function ResearchActivePage({ searchParams }: { searchParam
   };
 
   // A system problem is shown above the table; a healthy system stays a line at the bottom.
-  const systemCard = <SystemSummaryCard checks={system.data?.checks ?? null} error={system.error} />;
+  const systemCard = <SystemSummaryCard checks={system.data?.checks ?? null} error={system.error} zone={zone} />;
   const systemHealthy = system.data ? buildOverview(system.data.checks, []).status === "ok" : false;
 
   return (

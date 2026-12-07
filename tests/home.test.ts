@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { WatchChips } from "@/components/home/watch-chips";
 import { clock, dayLabel, sameMatch, sameTeam } from "@/lib/home/format";
 import { formatEtDateTime } from "@/lib/research/adapter";
-import { validZone, zoneLabel } from "@/lib/time-zone";
+import { localizeTimes, validZone, zoneLabel } from "@/lib/time-zone";
 import { zoneOfRequest } from "@/lib/time-zone-server";
 import { buildGames, nickname, phaseOf, scoreOf, streamFor } from "@/lib/home/games";
 import { currentEdges, withTeamDetails, type HomeEdge, type HomePosition, type HomeTeam } from "@/lib/home/snapshot";
@@ -98,6 +98,13 @@ describe("viewer time zone", () => {
     const lateWest = Date.parse("2026-12-07T07:00:00Z");
     expect(dayLabel("2026-12-07T18:00:00Z", lateWest, "America/Los_Angeles")).toBe("Tomorrow");
     expect(dayLabel("2026-12-07T18:00:00Z", lateWest, "America/New_York")).toBe("Today");
+  });
+
+  it("rewrites timestamps inside backend text, e.g. the Owls window reset", () => {
+    expect(localizeTimes("Window resets 2026-12-07T06:51:48.073008Z")).toBe("Window resets Dec 7, 1:51 AM ET");
+    expect(localizeTimes("Window resets 2026-12-07T06:51:48+00:00", "America/Los_Angeles")).toBe("Window resets Dec 6, 10:51 PM PT");
+    expect(localizeTimes("2,112 of 2,160 used (98%)")).toBe("2,112 of 2,160 used (98%)");
+    expect(localizeTimes(null)).toBeNull();
   });
 
   it("accepts only real zone names from the cookie", () => {

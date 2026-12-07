@@ -10,7 +10,7 @@ import { STATUS_META, buildOverview } from "@/lib/system/view";
  * One line of system health for a research page, linking to the full System page. Shows the
  * worst problems by name so a degraded server is visible without leaving the page.
  */
-export function SystemSummaryCard({ checks, error }: { checks: SystemCheckDto[] | null; error: string | null }) {
+export function SystemSummaryCard({ checks, error, zone }: { checks: SystemCheckDto[] | null; error: string | null; zone?: string }) {
   const overview = buildOverview(
     checks ?? [
       {
@@ -22,7 +22,8 @@ export function SystemSummaryCard({ checks, error }: { checks: SystemCheckDto[] 
         detail: error
       }
     ],
-    []
+    [],
+    zone
   );
   const meta = STATUS_META[overview.status];
   const issues = overview.attention.slice(0, 3);
