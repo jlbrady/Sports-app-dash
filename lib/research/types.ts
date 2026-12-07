@@ -679,6 +679,9 @@ export interface TradeClosingLineReportDto {
   by_strategy_version: Record<string, ClosingLineCohortDto>;
   by_entry_audit: Record<string, ClosingLineCohortDto>;
   by_line_source: Record<string, ClosingLineCohortDto>;
+  /** Owner, 2026-12-07: which book each trade went to, and its expected profit per contract at entry. */
+  by_venue?: Record<string, ClosingLineCohortDto>;
+  by_entry_edge?: Record<string, ClosingLineCohortDto>;
 }
 
 /** `/api/v1/paper/maker/orders`: simulated resting orders of ssd-paper-maker. */

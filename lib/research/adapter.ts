@@ -1010,6 +1010,15 @@ function toTradeClosingLineRow(
 }
 
 /** Rows for the paper-trade CLV table: overall, valid entries, then each split. */
+// Edge at entry: expected profit per contract after fees (backend nfr.services.closing_line).
+const ENTRY_EDGE_ORDER = ["<0.5c", "0.5-1c", ">=1c", "unknown"] as const;
+const ENTRY_EDGE_LABEL: Record<string, string> = {
+  "<0.5c": "Under 0.5¢",
+  "0.5-1c": "0.5¢ to 1¢",
+  ">=1c": "1¢ or more",
+  unknown: "Not recorded"
+};
+
 export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClosingLineRowView[] {
   return [
     toTradeClosingLineRow("All", "all", "All paper trades", dto.summary),
@@ -1022,6 +1031,12 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
     ),
     ...Object.entries(dto.by_line_source).map(([key, cohort]) =>
       toTradeClosingLineRow("Reference line", key, formatLineSource(key), cohort)
+    ),
+    ...Object.entries(dto.by_venue ?? {}).map(([key, cohort]) =>
+      toTradeClosingLineRow("Book", key, bookLabel(key), cohort)
+    ),
+    ...ENTRY_EDGE_ORDER.filter((key) => dto.by_entry_edge?.[key]).map((key) =>
+      toTradeClosingLineRow("Edge at entry", key, ENTRY_EDGE_LABEL[key] ?? key, dto.by_entry_edge![key])
     ),
     ...Object.entries(dto.by_entry_audit).map(([key, cohort]) =>
       toTradeClosingLineRow("Entry", key, TRADE_AUDIT_LABEL[key] ?? key, cohort)

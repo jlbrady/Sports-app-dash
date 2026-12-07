@@ -228,7 +228,9 @@ describe("paper-trade closing-line rows", () => {
       clean_summary: cohort(-0.0025, 0.004, 22),
       by_strategy_version: { "2.1.0": cohort(null, null, 0) },
       by_entry_audit: { withdrawn_reference_line: cohort(0.0073, 0.0069, 7) },
-      by_line_source: { main: cohort(-0.0067, 0.0062, 13) }
+      by_line_source: { main: cohort(-0.0067, 0.0062, 13) },
+      by_venue: { novig: cohort(-0.006, 0.003, 40) },
+      by_entry_edge: { ">=1c": cohort(0.002, 0.004, 12), "<0.5c": cohort(-0.007, 0.003, 80) }
     });
 
     expect(rows.map((row) => row.label)).toEqual([
@@ -236,11 +238,16 @@ describe("paper-trade closing-line rows", () => {
       "Valid entries only",
       "v2.1.0",
       "Main line",
+      "Novig",
+      "Under 0.5¢",
+      "1¢ or more",
       "Withdrawn line (invalid)"
     ]);
+    expect(rows.find((row) => row.label === "Novig")?.group).toBe("Book");
+    expect(rows.find((row) => row.label === "Under 0.5¢")?.group).toBe("Edge at entry");
     expect(rows[1].meanLabel).toContain("±");
     expect(rows[2].meanLabel).toBe("—");
-    expect(rows.every((row) => row.tone === "neutral")).toBe(true);
+    expect(rows.filter((row) => row.group !== "Book" && row.group !== "Edge at entry").every((row) => row.tone === "neutral")).toBe(true);
   });
 });
 
