@@ -233,6 +233,9 @@ function OpenPositions({ trades: rows }: { trades: TradeView[] }) {
                     {trade.strategyKind === "Maker" ? (
                       <Chip color="info" label="Maker" size="small" sx={{ mr: 0.75 }} variant="outlined" />
                     ) : null}
+                    {trade.strategyKind === "Research" ? (
+                      <Chip color="warning" label="Research" size="small" sx={{ mr: 0.75 }} variant="outlined" />
+                    ) : null}
                     <Chip
                       color={INVALID_ENTRY_NOTE[trade.lineSourceLabel] ? "warning" : "default"}
                       label={trade.lineSourceLabel}
@@ -382,6 +385,7 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
         <MenuItem value="Taker">Taker (buys at the ask)</MenuItem>
         <MenuItem value="Maker">Maker (resting bids)</MenuItem>
         <MenuItem value="Best venue">Best venue ($10, any book)</MenuItem>
+        <MenuItem value="Research">Pinnacle-led (research)</MenuItem>
       </TextField>
       <TextField label="League" onChange={(event) => setLeague(event.target.value)} select size="small" sx={{ minWidth: 130 }} value={league}>
         <MenuItem value="ALL">All leagues</MenuItem>

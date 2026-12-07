@@ -400,7 +400,7 @@ export interface TradeView {
   alternatives: BestVenueAlternativeView[];
   strategyLabel: string;
   /** "Taker" (ssd-paper-ev, fills at the ask) or "Maker" (ssd-paper-maker, resting bids). */
-  strategyKind: "Taker" | "Maker" | "Best venue";
+  strategyKind: "Taker" | "Maker" | "Best venue" | "Research";
   eventName: string;
   sport: string;
   league: string;
