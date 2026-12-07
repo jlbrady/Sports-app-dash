@@ -6,6 +6,7 @@ import {
   type SystemCheckDto,
   type SystemHealthDto
 } from "@/lib/system/types";
+import { DEFAULT_ZONE, localizeTimes } from "@/lib/time-zone";
 
 /**
  * Pure view logic for the System page. The backend judges the server, storage, pipeline,
@@ -121,8 +122,9 @@ export interface SystemOverview {
   groups: { name: string; status: CheckStatus; checks: SystemCheckDto[] }[];
 }
 
-export function buildOverview(backend: SystemCheckDto[], website: SystemCheckDto[]): SystemOverview {
-  const checks = [...backend, ...website];
+export function buildOverview(backend: SystemCheckDto[], website: SystemCheckDto[], zone: string = DEFAULT_ZONE): SystemOverview {
+  // Timestamps inside check text are shown in the viewer's zone, like every other time.
+  const checks = [...backend, ...website].map((c) => ({ ...c, summary: localizeTimes(c.summary, zone), detail: localizeTimes(c.detail, zone) }));
   const counts: Record<CheckStatus, number> = { ok: 0, warn: 0, critical: 0, unknown: 0 };
   for (const c of checks) counts[c.status] += 1;
   const names = [

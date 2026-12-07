@@ -22,9 +22,9 @@ export function buildInfo() {
  * The Board's sports feeds are not part of it (owner, 2026-12-02); the Board shows their
  * health itself, in its footer.
  */
-export async function loadSystem(): Promise<SystemLoad> {
+export async function loadSystem(zone?: string): Promise<SystemLoad> {
   const [system, probe] = await Promise.all([getSystemHealth(), probeResearchApi()]);
   const website = websiteChecks({ probe, report: system, build: buildInfo(), now: Date.now() });
   const backend = system.data?.checks ?? unreachableBackendChecks(system.error);
-  return { overview: buildOverview(backend, website), system, probe };
+  return { overview: buildOverview(backend, website, zone), system, probe };
 }
