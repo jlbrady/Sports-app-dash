@@ -16,8 +16,22 @@ export const BOOK_LABELS: Record<Book, string> = {
 
 /** The $10 best-venue paper strategy: one position per game on the most lucrative book. */
 export const BEST_STRATEGY_ID = "ssd-paper-ev-best";
-/** Research (owner, 2026-12-07): best-venue entries only when Pinnacle moved first. Paper only. */
+/** Research (owner, 2026-12-07): best-venue entries passing one extra test. Paper only. */
 export const LEAD_STRATEGY_ID = "ssd-paper-lead";
+export const RESEARCH_STRATEGY_LABELS: Record<string, string> = {
+  [LEAD_STRATEGY_ID]: "Pinnacle moved first",
+  "ssd-paper-steam": "Pinnacle moved 2¢+ first",
+  "ssd-paper-persist": "Edge held two scans",
+  "ssd-paper-fresh": "Pinnacle quote ≤ 15 s old",
+  "ssd-paper-late": "Last hour before start",
+  "ssd-paper-early": "6 h+ before start",
+  "ssd-paper-mid": "Prices 30–70¢",
+  "ssd-paper-major": "Major leagues only"
+};
+
+export function isResearchStrategy(id: string | null | undefined): boolean {
+  return Boolean(id && id in RESEARCH_STRATEGY_LABELS);
+}
 
 export function parseBook(value: string | string[] | undefined | null): Book {
   const text = (Array.isArray(value) ? value[0] : value)?.toLowerCase();

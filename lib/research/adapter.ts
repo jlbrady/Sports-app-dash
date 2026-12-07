@@ -1,4 +1,4 @@
-import { BEST_STRATEGY_ID, LEAD_STRATEGY_ID, bookLabel } from "@/lib/research/books";
+import { BEST_STRATEGY_ID, RESEARCH_STRATEGY_LABELS, bookLabel, isResearchStrategy } from "@/lib/research/books";
 import { compareSortValues } from "@/lib/ui/sort";
 import type {
   BestVenueAlternativeView,
@@ -424,7 +424,9 @@ export const MAKER_STRATEGY_ID = "ssd-paper-maker";
 const STRATEGY_LABEL: Record<string, string> = {
   "ssd-paper-ev": "Taker (buys at the ask)",
   [MAKER_STRATEGY_ID]: "Maker (resting bids, retired)",
-  [LEAD_STRATEGY_ID]: "Pinnacle-led (research, paper only)"
+  ...Object.fromEntries(
+    Object.entries(RESEARCH_STRATEGY_LABELS).map(([id, label]) => [id, `Research: ${label}`])
+  )
 };
 
 export const WITHDRAWN_LINE_LABEL = "Withdrawn line";
@@ -478,7 +480,7 @@ export function toTradeView(dto: DemoTradeDto, zone: string = DEFAULT_ZONE): Tra
         ? "Maker"
         : dto.strategy_id === BEST_STRATEGY_ID
           ? "Best venue"
-          : dto.strategy_id === LEAD_STRATEGY_ID
+          : isResearchStrategy(dto.strategy_id)
             ? "Research"
             : "Taker",
     eventName: dto.event?.display_name ?? `Event ${dto.event?.event_id ?? dto.event_id ?? "unknown"}`,

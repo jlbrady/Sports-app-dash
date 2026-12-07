@@ -229,7 +229,7 @@ describe("paper-trade closing-line rows", () => {
       by_strategy_version: { "2.1.0": cohort(null, null, 0) },
       by_entry_audit: { withdrawn_reference_line: cohort(0.0073, 0.0069, 7) },
       by_line_source: { main: cohort(-0.0067, 0.0062, 13) },
-      by_strategy: { "ssd-paper-lead": cohort(null, null, 0) },
+      by_strategy: { "ssd-paper-lead": cohort(null, null, 0), "ssd-paper-mid": cohort(null, null, 0) },
       by_venue: { novig: cohort(-0.006, 0.003, 40) },
       by_entry_edge: { ">=1c": cohort(0.002, 0.004, 12), "<0.5c": cohort(-0.007, 0.003, 80) }
     });
@@ -237,7 +237,8 @@ describe("paper-trade closing-line rows", () => {
     expect(rows.map((row) => row.label)).toEqual([
       "All paper trades",
       "Valid entries only",
-      "Pinnacle-led (research, paper only)",
+      "Research: Pinnacle moved first",
+      "Research: Prices 30–70¢",
       "v2.1.0",
       "Main line",
       "Novig",
