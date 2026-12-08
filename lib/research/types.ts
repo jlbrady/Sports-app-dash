@@ -682,6 +682,8 @@ export interface TradeClosingLineReportDto {
   /** Owner, 2026-12-07: which book each trade went to, and its expected profit per contract at entry. */
   by_venue?: Record<string, ClosingLineCohortDto>;
   by_entry_edge?: Record<string, ClosingLineCohortDto>;
+  /** Flagged (invalid) trades in the same scope: counted in no other figure. */
+  flagged_summary?: ClosingLineCohortDto | null;
   /** The research paper strategies' own trades (hidden from every other view). */
   by_research_strategy?: Record<string, ClosingLineCohortDto>;
   /** Past valid entries re-cut by each research check; `baseline` = every checkable one. */
