@@ -385,7 +385,6 @@ export function TradesTable({ trades, freshness }: { trades: TradeView[]; freshn
         <MenuItem value="Taker">Taker (buys at the ask)</MenuItem>
         <MenuItem value="Maker">Maker (resting bids)</MenuItem>
         <MenuItem value="Best venue">Best venue ($10, any book)</MenuItem>
-        <MenuItem value="Research">Research (paper only)</MenuItem>
       </TextField>
       <TextField label="League" onChange={(event) => setLeague(event.target.value)} select size="small" sx={{ minWidth: 130 }} value={league}>
         <MenuItem value="ALL">All leagues</MenuItem>

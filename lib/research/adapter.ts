@@ -1049,6 +1049,21 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
     ),
     ...Object.entries(dto.by_entry_audit).map(([key, cohort]) =>
       toTradeClosingLineRow("Entry", key, TRADE_AUDIT_LABEL[key] ?? key, cohort)
+    ),
+    // Research (owner, 2026-12-07; paper only): each strategy's own bets once it has any.
+    ...Object.entries(dto.by_research_strategy ?? {})
+      .filter(([, cohort]) => cohort.candidates > 0)
+      .map(([key, cohort]) =>
+        toTradeClosingLineRow("Research bets", key, RESEARCH_STRATEGY_LABELS[key] ?? key, cohort)
+      ),
+    // The same checks run on past valid bets at their entry: a lead to watch, not proof.
+    ...Object.entries(dto.by_research_filter ?? {}).map(([key, cohort]) =>
+      toTradeClosingLineRow(
+        "Research re-cut of past bets",
+        key,
+        key === "baseline" ? "All checkable past bets" : (RESEARCH_STRATEGY_LABELS[key] ?? key),
+        cohort
+      )
     )
   ];
 }
