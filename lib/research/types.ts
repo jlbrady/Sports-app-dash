@@ -688,6 +688,36 @@ export interface TradeClosingLineReportDto {
   by_research_strategy?: Record<string, ClosingLineCohortDto>;
   /** Past valid entries re-cut by each research check; `baseline` = every checkable one. */
   by_research_filter?: Record<string, ClosingLineCohortDto>;
+  /** Every best-venue strategy replayed over the saved scans (daily; null before the first run). */
+  research_replay?: ResearchReplayDto | null;
+}
+
+/** One strategy replayed over the saved scans (backend `research/replay_research_strategies.py`). */
+export interface ResearchReplayStrategyDto {
+  trades: number;
+  closed: number;
+  censored: number;
+  awaiting_close: number;
+  closed_events: number;
+  mean_net_clv_by_event: number | null;
+  standard_error_by_event: number | null;
+  median_net_clv: number | null;
+  positive_share: number | null;
+  mean_fair_move: number | null;
+  /** Sensitivity: unscorable closes (lines moved past the conversion range) at their bound. */
+  mean_net_clv_by_event_with_bounds?: number | null;
+  censored_line_moved?: Record<string, number>;
+  sample_sufficient: boolean;
+  excluded?: Record<string, number>;
+}
+
+export interface ResearchReplayDto {
+  methodology_version: string | null;
+  generated_at: string | null;
+  coverage: { scans?: number; first?: string; last?: string };
+  /** How closely the replayed best-venue strategy matches the bets it really made. */
+  check_against_live_best?: { live_events: number; same_bet: number } | null;
+  by_strategy: Record<string, ResearchReplayStrategyDto>;
 }
 
 /** `/api/v1/paper/maker/orders`: simulated resting orders of ssd-paper-maker. */

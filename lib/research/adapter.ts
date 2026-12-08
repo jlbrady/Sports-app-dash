@@ -34,6 +34,7 @@ import type {
   ClosingLineCohortDto,
   ClosingLineReportDto,
   TradeClosingLineReportDto,
+  ResearchReplayDto,
   TradeClosingLineRowView,
   ClosingLineStatus,
   ClosingLineView
@@ -1080,8 +1081,46 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
         key === "baseline" ? "All checkable past bets" : (RESEARCH_STRATEGY_LABELS[key] ?? key),
         cohort
       )
-    )
+    ),
+    // Each strategy replayed scan by scan over the saved scans (owner, 2026-12-08: backfill).
+    ...replayRows(dto.research_replay)
   ];
+}
+
+export const REPLAY_GROUP = "Research backfill (replayed scans)";
+
+function replayRows(replay: ResearchReplayDto | null | undefined): TradeClosingLineRowView[] {
+  if (!replay) return [];
+  const check = replay.check_against_live_best;
+  return Object.entries(replay.by_strategy).map(([key, summary]) => {
+    const base =
+      key === BEST_STRATEGY_ID
+        ? `Best venue${check ? ` (same bet as real on ${check.same_bet} of ${check.live_events} games)` : ""}`
+        : (RESEARCH_STRATEGY_LABELS[key] ?? key);
+    // Lines that moved past the conversion range cannot be scored; mostly against the bet,
+    // so the figure with them at their bound is shown beside it (backend CLV audit).
+    const bounded = summary.mean_net_clv_by_event_with_bounds;
+    const against = summary.censored_line_moved?.against ?? 0;
+    const label =
+      against > 0 && bounded !== null && bounded !== undefined
+        ? `${base} · ${formatCents(bounded, { signed: true, digits: 2 })} with ${against} unscorable`
+        : base;
+    return toTradeClosingLineRow(REPLAY_GROUP, key, label, {
+      candidates: summary.trades,
+      awaiting_close: summary.awaiting_close,
+      censored: summary.censored,
+      closed: summary.closed,
+      closed_events: summary.closed_events,
+      mean_net_clv_by_event: summary.mean_net_clv_by_event,
+      standard_error_by_event: summary.standard_error_by_event,
+      mean_net_clv: null,
+      median_net_clv: summary.median_net_clv,
+      positive_share: summary.positive_share,
+      mean_entry_raw_edge: null,
+      mean_fair_move: summary.mean_fair_move,
+      sample_sufficient: summary.sample_sufficient
+    });
+  });
 }
 
 export function toClosingLineView(dto: ClosingLineReportDto, zone: string = DEFAULT_ZONE): ClosingLineView {
