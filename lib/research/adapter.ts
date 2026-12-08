@@ -562,7 +562,13 @@ function toBreakdownRow(label: string, row: BreakdownRow): LeaguePerformanceView
 const ENTRY_AUDIT_LABEL: Record<string, string> = {
   clean: "Valid reference",
   withdrawn_reference_line: "Withdrawn line (invalid)",
-  stale_reference_fill: "Stale-reference fill (invalid)"
+  stale_reference_fill: "Stale-reference fill (invalid)",
+  // Backend nfr.services.trade_integrity (owner, 2026-12-08): flagged trades count nowhere.
+  wrong_game_mapping: "Wrong game matched (invalid)",
+  entered_after_start: "Entered after the start (invalid)",
+  stale_reference_quote: "Pinnacle quote over 120 s (invalid)",
+  implausible_entry_price: "Implausible price (invalid)",
+  settlement_inconsistent: "Settlement inconsistent (invalid)"
 };
 
 export function toPerformanceView(
@@ -986,7 +992,13 @@ export function toClosingLineItemView(dto: ClosingLineItemDto, zone: string = DE
 const TRADE_AUDIT_LABEL: Record<string, string> = {
   clean: "Valid reference",
   withdrawn_reference_line: "Withdrawn line (invalid)",
-  stale_reference_fill: "Stale-reference fill (invalid)"
+  stale_reference_fill: "Stale-reference fill (invalid)",
+  // Backend nfr.services.trade_integrity (owner, 2026-12-08): flagged trades count nowhere.
+  wrong_game_mapping: "Wrong game matched (invalid)",
+  entered_after_start: "Entered after the start (invalid)",
+  stale_reference_quote: "Pinnacle quote over 120 s (invalid)",
+  implausible_entry_price: "Implausible price (invalid)",
+  settlement_inconsistent: "Settlement inconsistent (invalid)"
 };
 
 function toTradeClosingLineRow(
@@ -1032,6 +1044,10 @@ export function toTradeClosingLineRows(dto: TradeClosingLineReportDto): TradeClo
   return [
     toTradeClosingLineRow("All", "all", "All paper trades", dto.summary),
     toTradeClosingLineRow("All", "clean", "Valid entries only", dto.clean_summary),
+    // Invalid bets are excluded from every figure (owner, 2026-12-08); shown here, apart.
+    ...(dto.flagged_summary && dto.flagged_summary.candidates > 0
+      ? [toTradeClosingLineRow("All", "flagged", "Excluded: invalid bets (not counted)", dto.flagged_summary)]
+      : []),
     ...Object.entries(dto.by_strategy ?? {}).map(([key, cohort]) =>
       toTradeClosingLineRow("Strategy", key, STRATEGY_LABEL[key] ?? key, cohort)
     ),

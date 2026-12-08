@@ -226,6 +226,7 @@ describe("paper-trade closing-line rows", () => {
       min_events_for_evidence: 30,
       summary: cohort(-0.0002, 0.0035, 29),
       clean_summary: cohort(-0.0025, 0.004, 22),
+      flagged_summary: cohort(0.43, null, 1),
       by_strategy_version: { "2.1.0": cohort(null, null, 0) },
       by_entry_audit: { withdrawn_reference_line: cohort(0.0073, 0.0069, 7) },
       by_line_source: { main: cohort(-0.0067, 0.0062, 13) },
@@ -242,6 +243,7 @@ describe("paper-trade closing-line rows", () => {
     expect(rows.map((row) => row.label)).toEqual([
       "All paper trades",
       "Valid entries only",
+      "Excluded: invalid bets (not counted)",
       "Research: Pinnacle moved first",
       "Research: Prices 30–70¢",
       "v2.1.0",
@@ -259,7 +261,9 @@ describe("paper-trade closing-line rows", () => {
     expect(rows.find((row) => row.label === "Novig")?.group).toBe("Book");
     expect(rows.find((row) => row.label === "Under 0.5¢")?.group).toBe("Edge at entry");
     expect(rows[1].meanLabel).toContain("±");
-    expect(rows[2].meanLabel).toBe("—");
+    expect(rows[2].label).toBe("Excluded: invalid bets (not counted)");
+    expect(rows[2].meanLabel).toBe("+43.00¢");
+    expect(rows[3].meanLabel).toBe("—");
     expect(
       rows
         .filter((row) => !["Book", "Edge at entry", "Research re-cut of past bets"].includes(row.group))
