@@ -1,6 +1,6 @@
-import { Oxanium, Share_Tech_Mono } from "next/font/google";
 import { after } from "next/server";
 
+import { homeFonts } from "@/components/home/fonts";
 import { UpNext } from "@/components/home/up-next";
 import { loadHomeSnapshot } from "@/lib/home/snapshot";
 import { boardNeedsRefresh } from "@/lib/sports/board-age";
@@ -8,9 +8,6 @@ import { getDashboardPayload } from "@/lib/sports/service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const display = Oxanium({ subsets: ["latin"], variable: "--home-display", weight: ["500", "600", "700", "800"] });
-const led = Share_Tech_Mono({ subsets: ["latin"], variable: "--home-led", weight: ["400"] });
 
 /**
  * Up Next (owner's pick, 2026-12-06): every game that matters — favourite teams, open bets,
@@ -30,7 +27,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <div className={`${display.variable} ${led.variable}`}>
+    <div className={homeFonts}>
       <UpNext snapshot={snapshot} />
     </div>
   );

@@ -3,10 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 // next/font and the App Router only exist inside a Next build; stub them to render the layout.
-vi.mock("next/font/google", () => ({
-  Oxanium: () => ({ variable: "font-display" }),
-  Share_Tech_Mono: () => ({ variable: "font-led" })
-}));
+vi.mock("@/components/home/fonts", () => ({ homeFonts: "font-display font-led" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/research/trades",
   useSearchParams: () => new URLSearchParams("book=all")
