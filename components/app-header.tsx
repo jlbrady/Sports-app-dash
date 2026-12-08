@@ -35,7 +35,7 @@ const navItems: NavItem[] = [
   {
     href: "/research",
     label: "Research",
-    hint: "Opportunities and paper trades",
+    hint: "Strategies: live, paper and testing",
     icon: <ScienceRoundedIcon fontSize="small" />
   },
   {

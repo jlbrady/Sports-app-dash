@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useResearchRefresh } from "@/components/research/research-auto-refresh";
 import { cents, cleanTeam, clock, dayLabel, pct, tone, until, usd, venueName } from "@/lib/home/format";
@@ -16,14 +16,9 @@ import { Footer, MoneyStrip } from "./money-strip";
 import { Logo, MyTeams, WhereToWatch } from "./teams";
 import u from "./up-next.module.css";
 import { useNow } from "./use-now";
+import { SHADES, useShade } from "./use-shade";
 import { WatchChips } from "./watch-chips";
 
-const SHADES = [
-  { id: "blue", label: "Blue", swatch: ["#edf1f7", "#1d4ed8"] },
-  { id: "navy", label: "Navy", swatch: ["#0c1a33", "#7cb2ff"] }
-] as const;
-type Shade = (typeof SHADES)[number]["id"];
-const SHADE_KEY = "ssd-home-shade";
 
 type Show = "everything" | "mine" | "money" | "edges";
 const SHOW: [Show, string][] = [
@@ -49,18 +44,9 @@ export function UpNext({ snapshot }: { snapshot: HomeSnapshot }) {
   useResearchRefresh();
   const [show, setShow] = useState<Show>("everything");
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [shade, setShade] = useState<Shade>("blue");
+  const [shade, pickShade] = useShade();
   const games = useMemo(() => buildGames(snapshot), [snapshot]);
 
-  // ?theme=navy, else this device's last choice.
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("theme") ?? window.localStorage.getItem(SHADE_KEY);
-    if (SHADES.some((x) => x.id === wanted)) setShade(wanted as Shade);
-  }, []);
-  const pickShade = (id: Shade) => {
-    setShade(id);
-    window.localStorage.setItem(SHADE_KEY, id);
-  };
 
   const phases = new Map(games.map((g) => [g.key, phaseOf(g, now)]));
   const phase = (g: Game) => phases.get(g.key) ?? "upcoming";

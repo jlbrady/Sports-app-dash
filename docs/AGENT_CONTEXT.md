@@ -98,7 +98,8 @@ Routes (all server-rendered on demand):
 | `/` | `app/page.tsx` → `loadHomeSnapshot()` (live status, active edges, open paper trades, system health, board, ppv.st streams) → `UpNext` |
 | `/api/dashboard` | `app/api/dashboard/route.ts` (GET, `?force=1` bypasses the cache) |
 | `/api/research/opportunities/[opportunity_id]/observations` | server-side proxy to the Python observation-history endpoint |
-| `/research` | active opportunities (`app/research/page.tsx`) |
+| `/research` | strategy board: every strategy by tier (live, paper, testing, retired) with its closing-line evidence (`app/research/page.tsx`, `lib/research/strategies.ts`) |
+| `/research/edges` | active opportunities (`app/research/edges/page.tsx`) |
 | `/research/history` | historical opportunities + observation timelines |
 | `/research/observations` | observation census, including unattached/rejected rows |
 | `/research/trades` | demo/paper trades |
@@ -134,7 +135,8 @@ Sports-app-dash/
                                 teams.tsx, watch-chips.tsx, CSS Modules
     app-theme-provider.tsx      CLIENT MUI ThemeProvider + CssBaseline
     research/
-      research-tabs.tsx         CLIENT route-aware tabs
+      lab/lab-shell.tsx         CLIENT lab frame in the home design: header, section links, Blue/Navy, MUI lab theme
+      lab/strategy-board.tsx    CLIENT strategy board (filters, expandable rows)
       opportunities-table.tsx   CLIENT sortable/filterable table + observation timeline
       observations-table.tsx    CLIENT census/rejection table with decision filters
       trades-table.tsx          CLIENT demo-trade table

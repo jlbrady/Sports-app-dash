@@ -1,6 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// next/font and the App Router only exist inside a Next build; stub them to render the layout.
+vi.mock("@/components/home/fonts", () => ({ homeFonts: "font-display font-led" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/research/trades",
+  useSearchParams: () => new URLSearchParams("book=all")
+}));
 
 import ResearchLayout from "@/app/research/layout";
 import { PerformanceBreakdown } from "@/components/research/performance-breakdown";
@@ -63,8 +70,9 @@ describe("paper demo presentation", () => {
       createElement(ResearchLayout, { children: createElement("div", null, "content") })
     );
 
-    expect(markup).toContain("Simulated · no real orders");
+    expect(markup).toContain("PAPER TRADING · NO REAL ORDERS FROM HERE");
     expect(markup).toContain("positions are simulated $10 taker");
+    expect(markup).toContain("content");
   });
 
   it("separates open estimates from settled results and shows the reference line", () => {
