@@ -9,7 +9,11 @@ architecture, routes, data flow, state, styling conventions, deployment model, a
   `app/api/`, client components in `components/`, MUI theme + `sx` styling, shared types in
   `lib/*/types.ts`. Do not add a second styling, state, or data-fetching system. Exception
   (owner decision 2026-12-06): the home page (`/`, `components/home/*`) is styled with CSS
-  Modules (`home.module.css`, `up-next.module.css`) in its own design, not the MUI theme.
+  Modules (`home.module.css`, `up-next.module.css`) in its own design, not the MUI theme. The
+  research lab (owner, 2026-12-08: "more in line with the updated homepage") uses the same design:
+  its frame and strategy board are CSS Modules on the home colours (`components/research/lab/*`),
+  and its MUI pages run on a matching theme (`lib/research/lab-theme.ts`) with the shared Blue/Navy
+  choice (`components/home/use-shade.ts`).
 - Keep all external API calls server-side. Do not expose credentials through `NEXT_PUBLIC_*`.
 - A separate Python research backend will own quantitative semantics (opportunities, trades, P&L).
   Do not duplicate that logic in this repo.

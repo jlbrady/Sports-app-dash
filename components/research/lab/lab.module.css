@@ -1,0 +1,329 @@
+/* Research lab: layout on top of the home page's colours (components/home/home.module.css). */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 24px;
+  border-bottom: 3px solid var(--line);
+  background: var(--header);
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--ink);
+}
+
+.title small {
+  margin-left: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink3);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 24px 0;
+}
+
+.nav a {
+  padding: 7px 12px;
+  border: 1px solid var(--cell-line);
+  border-radius: 3px;
+  background: var(--cell);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink3);
+  text-decoration: none;
+}
+
+.nav a:hover,
+.nav a:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.nav a[aria-current="page"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.body {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 24px 0;
+  min-width: 0;
+}
+
+.bookBar {
+  margin-bottom: 14px;
+}
+
+.bookBar .intro {
+  margin-bottom: 10px;
+}
+
+/* ── Strategy board ─────────────────────── */
+.intro {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--ink3);
+  max-width: 980px;
+}
+
+.section {
+  margin-top: 18px;
+}
+
+.section .note {
+  margin: -4px 0 10px;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+.head2 {
+  margin: 0 0 10px;
+}
+
+.stripe_live { --tc: var(--hot); }
+.stripe_paper { --tc: var(--accent); }
+.stripe_test { --tc: var(--ppv); }
+.stripe_retired { --tc: var(--dim); }
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) 150px 120px minmax(150px, 1fr) minmax(150px, 1fr) minmax(200px, 1.2fr);
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 16px 10px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+  transition: background 0.12s;
+}
+
+.row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--tc);
+}
+
+.row:hover,
+.row[aria-expanded="true"] {
+  background: var(--panel2);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.name b {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.name span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  justify-self: start;
+  padding: 3px 7px;
+  border: 1px solid var(--cell-line);
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--ink3);
+  white-space: nowrap;
+}
+
+.status_hot {
+  border-color: var(--hot);
+  color: var(--hot);
+  background: color-mix(in srgb, var(--hot) 10%, transparent);
+}
+
+.status_accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.status_dim {
+  color: var(--dim);
+}
+
+.metric {
+  min-width: 0;
+}
+
+.metric small {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink3);
+}
+
+.metric b {
+  display: block;
+  font-family: var(--home-led), monospace;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.metric em {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter {
+  display: block;
+  position: relative;
+  height: 6px;
+  margin: 5px 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  overflow: hidden;
+}
+
+.meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.meter_pos i { background: var(--pos); }
+.meter_neg i { background: var(--neg); }
+.meter_dim i { background: var(--dim); }
+
+.verdict {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 20px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel2);
+  font-size: 13px;
+}
+
+.detail p {
+  margin: 0 0 6px;
+}
+
+.detail dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink3);
+}
+
+.detail dd {
+  margin: 0 0 8px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.links a {
+  padding: 5px 10px;
+  border: 1px solid var(--cell-line);
+  border-radius: 3px;
+  background: var(--cell);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.links a:hover {
+  border-color: var(--accent);
+}
+
+.foot {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--ink3);
+}
+
+/* Narrow screens: the row becomes a card. */
+@container (max-width: 980px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .name {
+    grid-column: 1 / -1;
+  }
+  .name span {
+    white-space: normal;
+  }
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.boardWrap {
+  container-type: inline-size;
+}
+
+@media (max-width: 720px) {
+  .head,
+  .nav,
+  .body {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+.shadeBox {
+  margin-left: auto;
+}
+
+.shadeBox button {
+  border: 1px solid var(--cell-line);
+  background: var(--cell);
+  font-weight: 700;
+  color: var(--ink3);
+}

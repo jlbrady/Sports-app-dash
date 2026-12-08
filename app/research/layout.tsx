@@ -1,56 +1,23 @@
-import { Box, Chip, Stack, Typography } from "@mui/material";
 import type { Metadata } from "next";
+import { Oxanium, Share_Tech_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
-import { BookSelector } from "@/components/research/book-selector";
-import { ResearchTabs } from "@/components/research/research-tabs";
+import { LabShell } from "@/components/research/lab/lab-shell";
 
 export const metadata: Metadata = {
-  title: "Research — SillySportsDash",
-  description: "Market opportunities, paper trades and simulated results."
+  title: "Research lab — SillySportsDash",
+  description: "Every strategy, live, paper and testing, with its closing-line evidence."
 };
+
+// The home page's type (owner, 2026-12-08: the lab in line with the home page).
+const display = Oxanium({ subsets: ["latin"], variable: "--home-display", weight: ["500", "600", "700", "800"] });
+const led = Share_Tech_Mono({ subsets: ["latin"], variable: "--home-led", weight: ["400"] });
 
 export default function ResearchLayout({ children }: { children: ReactNode }) {
   return (
-    <Box
-      component="main"
-      id="main-content"
-      sx={{
-        boxSizing: "border-box",
-        maxWidth: 1440,
-        minWidth: 0,
-        mx: "auto",
-        px: { xs: 2, md: 3 },
-        py: { xs: 2.5, md: 3.5 },
-        width: "100%"
-      }}
-    >
-      <Stack spacing={2} sx={{ minWidth: 0, "& > *": { minWidth: 0 } }}>
-        <Box component="header" sx={{ minWidth: 0 }}>
-          <Stack
-            direction="row"
-            useFlexGap
-            sx={{ alignItems: "baseline", flexWrap: "wrap", gap: 1.5 }}
-          >
-            <Typography component="h1" sx={{ fontWeight: 700, fontSize: { xs: "1.5rem", md: "1.75rem" } }}>
-              Paper trading research
-            </Typography>
-            <Chip label="Simulated · no real orders" size="small" variant="outlined" />
-          </Stack>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }} variant="body2">
-            Pregame asks on Kalshi, Novig and ProphetX priced against Pinnacle no-vig odds. Kalshi
-            positions are simulated $10 taker fills; the best-venue strategy takes one $10 position per
-            game on whichever book is most lucrative. Results settle from each venue&apos;s final result;
-            ProphetX publishes none, so its positions settle from the matching Kalshi contract.
-          </Typography>
-        </Box>
-        <Suspense fallback={null}>
-          <ResearchTabs />
-          <BookSelector />
-        </Suspense>
-        {children}
-      </Stack>
-    </Box>
+    <Suspense fallback={null}>
+      <LabShell fonts={`${display.variable} ${led.variable}`}>{children}</LabShell>
+    </Suspense>
   );
 }

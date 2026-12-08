@@ -38,6 +38,7 @@ const viewportTag = `${width}x${height}${mobile ? "-mobile" : ""}`;
 const ROUTES = [
   "/",
   "/research",
+  "/research/edges",
   "/research/history",
   "/research/observations",
   "/research/trades",
