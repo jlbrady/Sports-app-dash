@@ -237,7 +237,11 @@ describe("paper-trade closing-line rows", () => {
         "ssd-paper-steam": cohort(0.004, 0.006, 5),
         "ssd-paper-late": { ...cohort(null, null, 0), candidates: 0 }
       },
-      by_research_filter: { baseline: cohort(-0.004, 0.002, 200), "ssd-paper-mid": cohort(-0.003, 0.003, 90) }
+      by_research_filter: {
+        baseline: cohort(-0.004, 0.002, 200),
+        "ssd-paper-mid": cohort(-0.003, 0.003, 90),
+        "ssd-paper-pct": cohort(-0.002, 0.003, 70)
+      }
     });
 
     expect(rows.map((row) => row.label)).toEqual([
@@ -254,7 +258,8 @@ describe("paper-trade closing-line rows", () => {
       "Withdrawn line (invalid)",
       "Pinnacle moved 2¢+ first",
       "All checkable past bets",
-      "Prices 30–70¢"
+      "Prices 30–70¢",
+      "1% minimum (not 0.5¢)"
     ]);
     expect(rows.find((row) => row.label === "Pinnacle moved 2¢+ first")?.group).toBe("Research bets");
     expect(rows.find((row) => row.label === "Prices 30–70¢")?.group).toBe("Research re-cut of past bets");
