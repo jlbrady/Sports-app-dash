@@ -277,6 +277,62 @@ describe("paper-trade closing-line rows", () => {
     // Colour only once a cohort has enough games (30 events).
     expect(rows.find((row) => row.label === "Prices 30–70¢")?.tone).not.toBe("neutral");
   });
+
+  it("adds the replayed strategies with the best-venue check and the unscorable sensitivity", async () => {
+    const { toTradeClosingLineRows, REPLAY_GROUP } = await import("@/lib/research/adapter");
+    const summary = (mean: number, events: number, extra = {}) => ({
+      trades: events + 2,
+      closed: events,
+      censored: 2,
+      awaiting_close: 0,
+      closed_events: events,
+      mean_net_clv_by_event: mean,
+      standard_error_by_event: 0.0025,
+      median_net_clv: mean,
+      positive_share: 0.4,
+      mean_fair_move: -0.01,
+      sample_sufficient: events >= 30,
+      ...extra
+    });
+    const empty = {
+      candidates: 0, awaiting_close: 0, censored: 0, closed: 0, closed_events: 0,
+      mean_net_clv_by_event: null, standard_error_by_event: null, mean_net_clv: null,
+      median_net_clv: null, positive_share: null, mean_entry_raw_edge: null, mean_fair_move: null,
+      sample_sufficient: false
+    };
+    const rows = toTradeClosingLineRows({
+      methodology_version: "clv-trades-v3",
+      generated_at: "2026-12-08T17:00:00Z",
+      close_window_minutes: 30,
+      min_events_for_evidence: 30,
+      summary: empty,
+      clean_summary: empty,
+      by_strategy_version: {},
+      by_entry_audit: {},
+      by_line_source: {},
+      research_replay: {
+        methodology_version: "replay-1.0.0",
+        generated_at: "2026-12-08T17:00:00Z",
+        coverage: { scans: 9473 },
+        check_against_live_best: { live_events: 228, same_bet: 188 },
+        by_strategy: {
+          "ssd-paper-ev-best": summary(-0.0055, 176, {
+            mean_net_clv_by_event_with_bounds: -0.0072,
+            censored_line_moved: { against: 10, for: 2 }
+          }),
+          "ssd-paper-steam": summary(0.0039, 60)
+        }
+      }
+    });
+    const replayed = rows.filter((row) => row.group === REPLAY_GROUP);
+    expect(replayed.map((row) => row.label)).toEqual([
+      "Best venue (same bet as real on 188 of 228 games) · -0.72¢ with 10 unscorable",
+      "Pinnacle moved 2¢+ first"
+    ]);
+    expect(replayed[0].meanLabel).toBe("-0.55¢ ± 0.25¢");
+    expect(replayed[0].trades).toBe(178);
+    expect(replayed[1].tone).toBe("positive");
+  });
 });
 
 describe("closing-line spread labels", () => {
