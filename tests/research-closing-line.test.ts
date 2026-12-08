@@ -231,7 +231,12 @@ describe("paper-trade closing-line rows", () => {
       by_line_source: { main: cohort(-0.0067, 0.0062, 13) },
       by_strategy: { "ssd-paper-lead": cohort(null, null, 0), "ssd-paper-mid": cohort(null, null, 0) },
       by_venue: { novig: cohort(-0.006, 0.003, 40) },
-      by_entry_edge: { ">=1c": cohort(0.002, 0.004, 12), "<0.5c": cohort(-0.007, 0.003, 80) }
+      by_entry_edge: { ">=1c": cohort(0.002, 0.004, 12), "<0.5c": cohort(-0.007, 0.003, 80) },
+      by_research_strategy: {
+        "ssd-paper-steam": cohort(0.004, 0.006, 5),
+        "ssd-paper-late": { ...cohort(null, null, 0), candidates: 0 }
+      },
+      by_research_filter: { baseline: cohort(-0.004, 0.002, 200), "ssd-paper-mid": cohort(-0.003, 0.003, 90) }
     });
 
     expect(rows.map((row) => row.label)).toEqual([
@@ -244,13 +249,24 @@ describe("paper-trade closing-line rows", () => {
       "Novig",
       "Under 0.5¢",
       "1¢ or more",
-      "Withdrawn line (invalid)"
+      "Withdrawn line (invalid)",
+      "Pinnacle moved 2¢+ first",
+      "All checkable past bets",
+      "Prices 30–70¢"
     ]);
+    expect(rows.find((row) => row.label === "Pinnacle moved 2¢+ first")?.group).toBe("Research bets");
+    expect(rows.find((row) => row.label === "Prices 30–70¢")?.group).toBe("Research re-cut of past bets");
     expect(rows.find((row) => row.label === "Novig")?.group).toBe("Book");
     expect(rows.find((row) => row.label === "Under 0.5¢")?.group).toBe("Edge at entry");
     expect(rows[1].meanLabel).toContain("±");
     expect(rows[2].meanLabel).toBe("—");
-    expect(rows.filter((row) => row.group !== "Book" && row.group !== "Edge at entry").every((row) => row.tone === "neutral")).toBe(true);
+    expect(
+      rows
+        .filter((row) => !["Book", "Edge at entry", "Research re-cut of past bets"].includes(row.group))
+        .every((row) => row.tone === "neutral")
+    ).toBe(true);
+    // Colour only once a cohort has enough games (30 events).
+    expect(rows.find((row) => row.label === "Prices 30–70¢")?.tone).not.toBe("neutral");
   });
 });
 
