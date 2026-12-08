@@ -28,7 +28,8 @@ export const RESEARCH_STRATEGY_LABELS: Record<string, string> = {
   "ssd-paper-mid": "Prices 30–70¢",
   "ssd-paper-major": "Major leagues only",
   "ssd-paper-no-longshot": "No longshots (30¢+)",
-  "ssd-paper-pct": "1% minimum (not 0.5¢)"
+  "ssd-paper-pct": "1% minimum (not 0.5¢)",
+  "ssd-paper-within6h": "Commit within 6 h (best per scan)"
 };
 
 export function isResearchStrategy(id: string | null | undefined): boolean {
