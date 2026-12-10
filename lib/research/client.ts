@@ -11,6 +11,7 @@ import type {
   PerformancePointDto,
   MakerOrderReportDto,
   PerformanceSummaryDto,
+  ResearchExplorerDto,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
 import type { SystemHealthDto } from "@/lib/system/types";
@@ -151,6 +152,7 @@ export interface ResearchClient {
   getSystemHealth(): Promise<SystemHealthDto>;
   getClosingLine(params?: { environment?: string; venue?: string; limit?: number }): Promise<ClosingLineReportDto>;
   getTradeClosingLine(params?: { environment?: string; venue?: string; strategy_id?: string }): Promise<TradeClosingLineReportDto>;
+  getResearchExplorer(params?: { environment?: string }): Promise<ResearchExplorerDto>;
   getBestVenueSummary(params?: { environment?: string }): Promise<BestVenueSummaryDto>;
   getMakerOrders(params?: { environment?: string; limit?: number }): Promise<MakerOrderReportDto>;
 }
@@ -317,6 +319,9 @@ export function createResearchClient(baseUrl: string, timeoutMs = DEFAULT_TIMEOU
     },
     async getTradeClosingLine(params = {}) {
       return request<TradeClosingLineReportDto>("/api/v1/evaluation/closing-line/trades", params);
+    },
+    async getResearchExplorer(params = {}) {
+      return request<ResearchExplorerDto>("/api/v1/research/explorer", params);
     },
     async getBestVenueSummary(params = {}) {
       return request<BestVenueSummaryDto>("/api/v1/paper/best/summary", params);

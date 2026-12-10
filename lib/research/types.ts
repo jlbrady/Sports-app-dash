@@ -668,6 +668,26 @@ export interface ClosingLineCohortDto {
 }
 
 /** `/api/v1/evaluation/closing-line/trades` (`clv-trades-v1`): CLV of the paper trades. */
+/**
+ * Every scored bet of every strategy as compact rows (`GET /api/v1/research/explorer`, owner
+ * 2026-12-10): own paper bets and the replayed backfill, re-cut on the site by league, market,
+ * book, price and timing. `columns` names each row's fields.
+ */
+export interface ResearchExplorerDto {
+  methodology_version: string;
+  clv_methodology_version: string;
+  generated_at: string;
+  environment: string;
+  replay_generated_at?: string | null;
+  replay_coverage?: Record<string, unknown>;
+  min_events_for_evidence: number;
+  columns: string[];
+  events: number;
+  rows: (string | number | null)[][];
+  /** Per strategy and source ("own" | "backfill"): closed, awaiting_close, censored, excluded. */
+  counts: Record<string, Record<string, Record<string, number>>>;
+}
+
 export interface TradeClosingLineReportDto {
   methodology_version: string;
   generated_at: string;
