@@ -100,6 +100,7 @@ Routes (all server-rendered on demand):
 | `/api/research/opportunities/[opportunity_id]/observations` | server-side proxy to the Python observation-history endpoint |
 | `/research` | strategy board: every strategy by tier (live, paper, testing, retired) with its closing-line evidence (`app/research/page.tsx`, `lib/research/strategies.ts`) |
 | `/research/edges` | active opportunities (`app/research/edges/page.tsx`) |
+| `/research/explorer` | every research report re-cut by league, market, book, price and timing, with a bar raised for the number of combinations on screen (`lib/research/explorer.ts`, backend `/api/v1/research/explorer`) |
 | `/research/history` | historical opportunities + observation timelines |
 | `/research/observations` | observation census, including unattached/rejected rows |
 | `/research/trades` | demo/paper trades |

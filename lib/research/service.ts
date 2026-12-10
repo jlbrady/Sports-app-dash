@@ -18,6 +18,7 @@ import type {
   PerformanceSummaryDto,
   MakerOrderReportDto,
   ResearchDataSource,
+  ResearchExplorerDto,
   TradeClosingLineReportDto
 } from "@/lib/research/types";
 import type { ApiProbe, SystemHealthDto } from "@/lib/system/types";
@@ -288,6 +289,13 @@ export async function getClosingLine(book: Book = "kalshi"): Promise<ResearchRes
 export async function getTradeClosingLine(book: Book = "kalshi"): Promise<ResearchResult<TradeClosingLineReportDto>> {
   return load(`closing-line:trades:${book}`, "Paper-trade closing-line value", (client) =>
     client.getTradeClosingLine({ environment: getResearchEnvironment(), venue: venueParam(book) })
+  );
+}
+
+/** Every scored bet of every strategy, for the explorer (rebuilt at most every 10 min). */
+export async function getResearchExplorer(): Promise<ResearchResult<ResearchExplorerDto>> {
+  return load("research-explorer", "Research explorer", (client) =>
+    client.getResearchExplorer({ environment: getResearchEnvironment() })
   );
 }
 

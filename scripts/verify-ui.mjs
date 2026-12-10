@@ -39,6 +39,7 @@ const ROUTES = [
   "/",
   "/research",
   "/research/edges",
+  "/research/explorer",
   "/research/history",
   "/research/observations",
   "/research/trades",

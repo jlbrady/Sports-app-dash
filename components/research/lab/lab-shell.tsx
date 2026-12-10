@@ -16,6 +16,7 @@ import l from "./lab.module.css";
 
 export const LAB_TABS = [
   { href: "/research", label: "STRATEGIES" },
+  { href: "/research/explorer", label: "EXPLORER" },
   { href: "/research/edges", label: "EDGES NOW" },
   { href: "/research/trades", label: "PAPER TRADES" },
   { href: "/research/performance", label: "RESULTS" },
@@ -32,7 +33,8 @@ export function LabShell({ children, fonts }: { children: ReactNode; fonts: stri
   const [shade, pickShade] = useShade();
   const pathname = usePathname() ?? "/research";
   const book = parseBook(useSearchParams()?.get("book"));
-  const board = pathname === "/research";
+  // The board and the explorer bring their own controls: no book bar.
+  const board = pathname === "/research" || pathname === "/research/explorer";
 
   return (
     <div className={`${fonts} ${s.page} ${s[`theme_${shade}`]}`}>
