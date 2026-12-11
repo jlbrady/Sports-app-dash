@@ -25,7 +25,7 @@ import { Section } from "@/components/research/section";
 import { SortableHeader, useTableSort } from "@/components/sortable";
 import { BookDialog } from "@/components/live/book-dialog";
 import { requestBook, useLiveStatus } from "@/components/live/use-live-status";
-import { useSignedIn } from "@/components/viewer";
+import { GUEST_HINT, useCanChange } from "@/components/viewer";
 import { useTimeZone } from "@/components/time-zone";
 import { zoneLabel } from "@/lib/time-zone";
 import type { LiveOrderDto, LivePaperParityDto, LiveStatusDto } from "@/lib/live/types";
@@ -279,7 +279,7 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
   const totals = status.totals.by_venue ?? {};
   const counters = multi?.counters ?? {};
   const switches = hasBookSwitches(status);
-  const signedIn = useSignedIn();
+  const canChange = useCanChange();
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -305,6 +305,11 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
       description="Switch each book on or off for real money. Each signal goes to the switched-on book with the best expected profit at the live size. Switching a book on asks for the site password; switching it off never does."
       title="Books"
     >
+      {switches && !canChange ? (
+        <Typography color="text.secondary" sx={{ display: "block", mb: 1 }} variant="caption">
+          {GUEST_HINT}
+        </Typography>
+      ) : null}
       <Typography sx={{ mb: 1.5 }} variant="body2">
         Strategy followed: <b>{strategyLabel(status)}</b>
         {multi?.version ? ` · engine ${multi.version}` : ""}
@@ -322,8 +327,8 @@ function VenuesSection({ status }: { status: LiveStatusDto }) {
                   {switches ? (
                     <Switch
                       checked={on}
-                      // Signed in: OFF is always possible; ON only where the server can trade the book.
-                      disabled={!signedIn || busy === venue || (!on && !canSwitchOn(status, venue))}
+                      // Owner: OFF is always possible; ON only where the server can trade the book.
+                      disabled={!canChange || busy === venue || (!on && !canSwitchOn(status, venue))}
                       slotProps={{ input: { "aria-label": `${venueLabel(venue)} real money` } }}
                       onChange={(event) => void flip(venue, event.target.checked)}
                       size="small"

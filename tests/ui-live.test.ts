@@ -107,6 +107,12 @@ describe("secrets stay on the server", () => {
     }
   });
 
+  it("the login page never prints the guest credentials (the owner shares them directly)", () => {
+    for (const file of ["components/auth/login-form.tsx", "app/login/page.tsx"]) {
+      expect(readFileSync(path.join(ROOT, file), "utf8"), file).not.toMatch(/guest/i);
+    }
+  });
+
   it("the website never calls a venue directly", () => {
     for (const file of [...files(path.join(ROOT, "app")), ...files(path.join(ROOT, "lib")), ...files(path.join(ROOT, "components"))]) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/kalshi\.com|portfolio\/(events\/)?orders/i);

@@ -109,7 +109,7 @@ Routes (all server-rendered on demand):
 | `/api/system/status` | overall status for the header's System dot (`app/api/system/status/route.ts`, never cached) |
 | `/live` | real-money trading (`app/live/page.tsx`): switch state, safety gates, limits used today, positions, orders, control log |
 | `/api/live/status` | backend `GET /api/v1/live/status`, never cached (`app/api/live/status/route.ts`) |
-| `/api/live/control` | the Paper/Live switch (`app/api/live/control/route.ts`): same-origin POST; `{"mode":"live"}` needs the site password + confirm; `{"mode":"paper"}` needs nothing; forwards to backend `POST /api/v1/live/control` with `LIVE_CONTROL_TOKEN` |
+| `/api/live/control` | the Paper/Live switch (`app/api/live/control/route.ts`): owner-only (guest 403), same-origin POST; `{"mode":"live"}` needs the site password + confirm; `{"mode":"paper"}` needs nothing; forwards to backend `POST /api/v1/live/control` with `LIVE_CONTROL_TOKEN` |
 
 `/` and `/api/dashboard` declare `runtime = "nodejs"` and `dynamic = "force-dynamic"`. The research
 pages declare `dynamic = "force-dynamic"`. There is no `middleware.ts`, no `src/`, and no `public/`.
@@ -310,16 +310,29 @@ lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
 - **Board: no environment variables.** All board sources are keyless.
 - **Research: `RESEARCH_API_BASE_URL`** (server-only, optional) overrides the hosted API URL.
   Never prefix it with `NEXT_PUBLIC_`.
-- **Owner gate: `SITE_PASSWORD`** (+ optional `SITE_USERNAME`) turns on the owner gate
-  (`proxy.ts`, `lib/security/viewer.ts`). Since 2026-12-06 (owner decision) anyone may **read**
-  (GET/HEAD pages and read APIs); every **change** — any other method, and a forced
-  `/api/dashboard?force=1` — needs sign-in at `/login` (signed HttpOnly session cookie,
-  `lib/security/session.ts`; 7 days, or 90 days renewed on each visit with "Trust this device")
-  or HTTP Basic auth for scripts (`curl -u`); otherwise APIs answer 401 "Sign in to change
-  anything". `app/api/live/control` re-checks sign-in itself. Visitors see the Paper/Live switch
-  and the book switches disabled and a Sign in icon in the header (`components/viewer.tsx`).
-  It is also the password the Paper/Live switch asks for again. Real money cannot be turned on
-  without it. Everything shown is public to anyone with the URL (crawlers are asked to stay out).
+- **Sign-in wall: `SITE_PASSWORD`** (+ optional `SITE_USERNAME`, default `owner`) turns on the
+  gate (`proxy.ts`, `lib/security/viewer.ts`). **Owner decision 2026-12-11: every page and API needs sign-in. The owner account can change things; the guest account (guest / guest) can only read.** (This replaced the 2026-12-06 decision
+  that anyone could read.)
+  - Signed out: only `/login`, `/api/auth/login`, `/api/auth/logout`, `robots.txt`, static assets
+    and the icon answer. Pages redirect (303) to `/login?next=<path>`; APIs answer 401 JSON "Sign
+    in required" (no `WWW-Authenticate`), for every method.
+  - Guest (`lib/security/accounts.ts`; shared on purpose, so in code, not an env var, and never
+    printed on the login page): GET/HEAD every page and read API. Any other method, and a forced
+    `/api/dashboard?force=1`, answers 403 "Guest access is read-only". The UI shows the
+    Paper/Live switch and the book switches disabled with that hint (`useCanChange()` in
+    `components/viewer.tsx`), and the header shows "Guest" and a sign-out icon. The guest is off
+    while the gate is off, and turned off if `SITE_USERNAME` is ever `guest`.
+  - Owner: everything. Header shows "Owner" (never `SITE_USERNAME` itself).
+  - Sign-in is at `/login` (signed HttpOnly session cookie, `lib/security/session.ts`: token
+    `v2.<expires>.<t|s>.<o|g>.<HMAC>` with the role inside the signed payload; a pre-2026-12-11
+    `v1` token is still accepted as the owner; 7 days, or 90 days renewed on each visit with
+    "Trust this device", keeping the role) or HTTP Basic auth for scripts (`curl -u
+    guest:guest` to read, `curl -u owner:…` to change). The 5-tries-per-10-minutes lockout
+    (`lib/live/auth.ts`) counts owner attempts only: wrong attempts for username `guest` are not
+    counted, and a guest sign-in never resets it.
+  - `app/api/live/control` re-checks the owner role itself (guest 403 in either direction).
+    `SITE_PASSWORD` is also the password the Paper/Live switch asks for again. Real money cannot
+    be turned on without it.
 - **`SESSION_SECRET`** (server-only, optional): mixed into the session signing key. Setting or
   changing it (or changing `SITE_PASSWORD`) signs out every device; then redeploy.
 - **Real-money switch: `LIVE_CONTROL_TOKEN`** (server-only, 32+ chars) must equal the backend's
@@ -372,7 +385,8 @@ npx tsc --noEmit
 ESPN_LIVE=1 npx vitest run tests/espn-live.integration.test.ts
 
 # UI verification against a running server + DevTools endpoint on :9222
-node scripts/verify-ui.mjs http://localhost:3000/ http://localhost:3000/research
+# (with SITE_PASSWORD set, sign in: PROBE_BASIC_AUTH=guest:guest to read, owner:<password> to change)
+node scripts/verify-ui.mjs url http://localhost:3000/ http://localhost:3000/research
 
 # point the research section at a local Python API
 RESEARCH_API_BASE_URL=http://127.0.0.1:8000 npm run dev

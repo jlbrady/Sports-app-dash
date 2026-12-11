@@ -15,7 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import { TradingModeToggle } from "@/components/live/trading-mode-toggle";
 import { StatusDot } from "@/components/system/status";
-import { useSignedIn } from "@/components/viewer";
+import { GUEST_HINT, useViewerRole } from "@/components/viewer";
 import type { CheckStatus } from "@/lib/system/types";
 
 interface NavItem {
@@ -113,7 +113,7 @@ export function AppHeader() {
   const pathname = usePathname() ?? "/";
   const onLogin = pathname === "/login";
   const systemStatus = useSystemStatus(!onLogin);
-  const signedIn = useSignedIn();
+  const role = useViewerRole();
 
   if (onLogin) return null;
 
@@ -258,14 +258,26 @@ export function AppHeader() {
             );
           })}
           <TradingModeToggle />
-          {signedIn ? (
-            <Tooltip title="Sign out of this device">
-              <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: "text.secondary" }}>
-                <LogoutRoundedIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
+          {role ? (
+            <Stack alignItems="center" direction="row" gap={0.25}>
+              <Tooltip title={role === "guest" ? GUEST_HINT : "Signed in as the owner"}>
+                <Typography
+                  aria-label={`Signed in as ${role === "guest" ? "Guest" : "Owner"}`}
+                  color="text.secondary"
+                  sx={{ display: { xs: "none", sm: "inline" }, fontSize: "0.8rem", fontWeight: 600, pl: 0.5 }}
+                  variant="inherit"
+                >
+                  {role === "guest" ? "Guest" : "Owner"}
+                </Typography>
+              </Tooltip>
+              <Tooltip title="Sign out of this device">
+                <IconButton aria-label="Sign out" onClick={signOut} size="small" sx={{ color: "text.secondary" }}>
+                  <LogoutRoundedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
           ) : (
-            <Tooltip title="Viewing read-only. Sign in to change anything.">
+            <Tooltip title="Sign in to see this site.">
               <IconButton
                 aria-label="Sign in"
                 component={Link}

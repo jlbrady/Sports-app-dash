@@ -14,6 +14,9 @@ architecture, routes, data flow, state, styling conventions, deployment model, a
   its frame and strategy board are CSS Modules on the home colours (`components/research/lab/*`),
   and its MUI pages run on a matching theme (`lib/research/lab-theme.ts`) with the shared Blue/Navy
   choice (`components/home/use-shade.ts`).
+- Access: Owner decision 2026-12-11: every page and API needs sign-in. The owner account can change things; the guest account (guest / guest) can only read. Every page and API is behind `proxy.ts`; gate changes on `canChange` from
+  `lib/security/viewer.ts` (server) or `useCanChange()` from `components/viewer.tsx` (UI), never
+  on "signed in". Scripts sign in with HTTP Basic (`curl -u guest:guest` to read).
 - Keep all external API calls server-side. Do not expose credentials through `NEXT_PUBLIC_*`.
 - A separate Python research backend will own quantitative semantics (opportunities, trades, P&L).
   Do not duplicate that logic in this repo.

@@ -21,11 +21,15 @@ Turning it off is one click on **Paper**. Typical edges are under 2¢ per contra
 demonstrated yet (closing-line value −0.74¢ ± 0.32¢ over 64 events at release), so a short
 winning sample proves nothing.
 
-Production: <https://sillysportsdash.com> (Vercel deploys `main` of
+Production: <https://sports.jamesbrady.dev> (`sillysportsdash.com` redirects there; Vercel deploys `main` of
 `github.com/jlbrady/Sports-app-dash` automatically). Companion backend, which owns all
 quantitative logic, the runner, the database, deployment and backups:
 **<https://github.com/jlbrady/novig-fair-value-research>**. Start with its README for the whole
 system.
+
+Everyone signs in (owner decision 2026-12-11: every page and API needs sign-in; the owner account
+can change things, the guest account (guest / guest) can only read). The owner shares the guest
+login directly; it is not printed on the site.
 
 Authoritative architecture notes for this repo are in [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md).
 
@@ -65,7 +69,7 @@ to an existing deployment.
 | --- | --- |
 | `RESEARCH_API_BASE_URL` | Research API base URL. Defaults to the hosted API (`https://162-243-122-231.sslip.io`). |
 | `RESEARCH_API_TOKEN` | Sent as `X-Research-Token`; must equal the backend's `API_ACCESS_TOKEN`. Without it the site shows Offline. |
-| `SITE_PASSWORD`, `SITE_USERNAME` (optional, default `owner`) | Site-wide login (HTTP Basic, `proxy.ts`). Also the password the Paper | Live switch asks for; real money cannot be turned on without it. |
+| `SITE_PASSWORD`, `SITE_USERNAME` (optional, default `owner`) | The owner account and the sign-in wall (`/login` or HTTP Basic, `proxy.ts`); with it on, the read-only guest account (guest / guest) exists too. Also the password the Paper | Live switch asks for; real money cannot be turned on without it. |
 | `LIVE_CONTROL_TOKEN` | Must equal the backend's `LIVE_CONTROL_TOKEN` (32+ chars); lets the switch reach the backend. |
 
 Locally none is required: without `SITE_PASSWORD` the site is open and the Live switch refuses
@@ -86,7 +90,9 @@ npm test
 npm run build
 # browser check (needs a headless Chromium with --remote-debugging-port=9222):
 node scripts/verify-ui.mjs url http://localhost:3000/research
-# with the site gate on, and the Paper | Live flow against a LOCAL backend only:
+# with SITE_PASSWORD set every page needs sign-in: read as the guest
+PROBE_BASIC_AUTH=guest:guest node scripts/verify-ui.mjs full
+# the Paper | Live flow (owner only) against a LOCAL backend only:
 PROBE_BASIC_AUTH=owner:<password> node scripts/verify-ui.mjs live-toggle
 ```
 
@@ -100,7 +106,7 @@ on Node 24 (npm 11, which wrote the lockfile) for every pull request and push to
 Open a PR, wait for CI and the Vercel preview check, then merge to `main`. Vercel builds and
 deploys `main` automatically, so do not trigger a second deploy.
 Confirm with `gh api repos/jlbrady/Sports-app-dash/deployments` or by loading
-<https://sillysportsdash.com/research>. To roll back, revert the commit on `main`, or promote
+<https://sports.jamesbrady.dev/research> (signed in). To roll back, revert the commit on `main`, or promote
 the previous deployment in the Vercel dashboard. Releases are tagged (`v1.0.0`) and listed in
 `CHANGELOG.md`. Backend deployment, the server (SSH, `.env`, containers, real-money commands),
 backups and restore are in the backend's `docs/SERVER_OPERATIONS.md`.

@@ -166,14 +166,24 @@ describe("book switches", () => {
     expect(prophetx).toContain('disabled=""');
   });
 
-  it("shows a visitor every switch, all disabled (the site is readable without sign-in)", () => {
+  it.each([["the guest", "guest"], ["a signed-out viewer", null]] as const)(
+    "shows %s every switch, all disabled, with the read-only hint",
+    (_name, role) => {
+      const status = switched({ kalshi: true });
+      const html = renderToStaticMarkup(createElement(ViewerProvider, { role }, createElement(LiveView, { status, error: null })));
+      const inputs = html.match(/<input[^>]*role="switch"[^>]*>/g) ?? [];
+      expect(inputs).toHaveLength(3);
+      for (const input of inputs) expect(input).toContain('disabled=""');
+      if (role === "guest") expect(html).toContain("Guest access is read-only.");
+    }
+  );
+
+  it("enables the switches for the owner", () => {
     const status = switched({ kalshi: true });
-    const html = renderToStaticMarkup(
-      createElement(ViewerProvider, { signedIn: false }, createElement(LiveView, { status, error: null }))
-    );
+    const html = renderToStaticMarkup(createElement(ViewerProvider, { role: "owner" }, createElement(LiveView, { status, error: null })));
+    expect(html).not.toContain("Guest access is read-only.");
     const inputs = html.match(/<input[^>]*role="switch"[^>]*>/g) ?? [];
-    expect(inputs).toHaveLength(3);
-    for (const input of inputs) expect(input).toContain('disabled=""');
+    expect(inputs[0]).not.toContain("disabled");
   });
 });
 

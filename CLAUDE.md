@@ -12,12 +12,17 @@ Read `AGENTS.md` and `docs/AGENT_CONTEXT.md` before changing code.
   responses or logs. `RESEARCH_API_TOKEN`, `RESEARCH_API_BASE_URL`, `SITE_PASSWORD`,
   `SITE_USERNAME`, `SESSION_SECRET` and `LIVE_CONTROL_TOKEN` are server-only (`tests/ui-live.test.ts` checks
   client components never name them).
-- The site is **readable without signing in; every change needs sign-in** (owner decision
-  2026-12-06). Never weaken that: `proxy.ts` lets visitors GET/HEAD only (no forced
-  `/api/dashboard?force=1`), `app/api/live/control` re-checks sign-in itself, and
-  `lib/security/viewer.ts` is the one sign-in check. Never add a write route, server action or
-  GET with side effects that a visitor could reach, and never weaken the signed login session
-  (`lib/security/session.ts`: HttpOnly cookie, 7 days or 90 days renewed on use for a trusted
+- **Owner decision 2026-12-11: every page and API needs sign-in. The owner account can change
+  things; the guest account (guest / guest) can only read.** (This replaces the 2026-12-06
+  decision that the site was readable without signing in.) Never weaken that: signed out,
+  `proxy.ts` serves only `/login`, the sign-in/out routes and `robots.txt` (pages redirect to
+  `/login`, APIs answer 401); the guest may GET/HEAD only (no forced `/api/dashboard?force=1`,
+  anything else 403); `app/api/live/control` re-checks the owner role itself; and
+  `lib/security/viewer.ts` (`canChange`) is the one sign-in check. The guest credentials live in
+  `lib/security/accounts.ts`, never on the login page. Never add a write route, server action or
+  GET with side effects that a guest could reach, never let a guest's wrong passwords count
+  toward the owner lockout, and never weaken the signed login session (`lib/security/session.ts`:
+  role inside the signed token, HttpOnly cookie, 7 days or 90 days renewed on use for a trusted
   device, owner request 2026-12-02) or the security headers in `next.config.ts`.
 - Never spend money or raise a recurring cost (Vercel plan, paid APIs). Ask the owner.
 - Validate with `npx tsc --noEmit`, `npm test` and `npm run build`.

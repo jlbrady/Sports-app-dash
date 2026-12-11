@@ -8,6 +8,16 @@ when they ship together.
 
 ### Changed
 
+- **Everyone signs in** (owner decision 2026-12-11: every page and API needs sign-in; the owner
+  account can change things, the guest account (guest / guest) can only read). Signed out,
+  pages redirect to `/login` and APIs answer 401. The guest sees everything visitors used to
+  see, with every control disabled ("Guest access is read-only") and 403 for any change; the
+  owner keeps everything. Sessions carry the role (`v2` token); sessions from before stay
+  signed in as the owner. Wrong guest passwords never count toward the owner's lockout. The
+  guest credentials are not printed on the login page. Replaces the 2026-12-06 entry below.
+
+### Changed
+
 - **Times in the viewer's own time zone** (owner request 2026-12-06), site-wide: home, Research,
   System and Live. The browser reports its zone into the `ssd-tz` cookie
   (`components/time-zone.tsx`) so server-rendered times match (`lib/time-zone-server.ts`);
