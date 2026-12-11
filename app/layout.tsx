@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v15-appRouter";
+import { Analytics } from "@vercel/analytics/next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -47,6 +48,8 @@ export default async function RootLayout({
             </ViewerProvider>
           </AppThemeProvider>
         </AppRouterCacheProvider>
+        {/* Vercel Web Analytics (owner request 2026-12-11): page views, no cookies. */}
+        <Analytics />
       </body>
     </html>
   );

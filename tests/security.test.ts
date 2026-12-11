@@ -57,6 +57,17 @@ describe("owner gate", () => {
     expect((await proxy(new NextRequest("https://example.test/api/auth/login", { method: "POST" }))).status).toBe(200);
   });
 
+  it("leaves Vercel's own /_vercel/ routes (Web Analytics) and static assets outside the gate", async () => {
+    const { config } = await import("@/proxy");
+    const gated = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+    expect(gated("/_vercel/insights/script.js")).toBe(false);
+    expect(gated("/_vercel/insights/view")).toBe(false);
+    expect(gated("/_next/static/chunk.js")).toBe(false);
+    for (const path of ["/", "/research", "/api/dashboard", "/api/live/control", "/_vercelx", "/login"]) {
+      expect(gated(path), path).toBe(true);
+    }
+  });
+
   it("sends the research API token only when configured", () => {
     expect(researchAuthHeaders()).toEqual({});
     process.env.RESEARCH_API_TOKEN = "tok";

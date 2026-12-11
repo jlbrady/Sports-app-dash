@@ -307,6 +307,9 @@ lib/research/service.ts   (pages lists via `total`; last-good cache → "stale")
 
 ## Environment and configuration
 
+- **Vercel Web Analytics** (owner request 2026-12-11): `<Analytics />` from `@vercel/analytics/next`
+  in `app/layout.tsx` records page views (no cookies) once Analytics is enabled on the Vercel
+  project. Its `/_vercel/` routes are outside the `proxy.ts` gate; they serve no site data.
 - **Board: no environment variables.** All board sources are keyless.
 - **Research: `RESEARCH_API_BASE_URL`** (server-only, optional) overrides the hosted API URL.
   Never prefix it with `NEXT_PUBLIC_`.
