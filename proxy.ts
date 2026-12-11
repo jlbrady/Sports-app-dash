@@ -57,6 +57,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except Next's static assets and the icon.
-  matcher: ["/((?!_next/static|_next/image|icon.svg|favicon.ico).*)"]
+  // Everything except Next's static assets, the icon and Vercel's own /_vercel/ routes (Web
+  // Analytics script and page-view beacon; they serve no site data).
+  matcher: ["/((?!_next/static|_next/image|_vercel/|icon.svg|favicon.ico).*)"]
 };

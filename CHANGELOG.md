@@ -6,6 +6,13 @@ when they ship together.
 
 ## Unreleased
 
+### Added
+
+- **Vercel Web Analytics** (owner request 2026-12-11): page views through `@vercel/analytics`
+  (`<Analytics />` in the root layout; no cookies). Vercel's `/_vercel/` routes are left outside
+  the sign-in gate so the page-view beacon works. Counts appear once Analytics is enabled in the
+  Vercel project.
+
 ### Changed
 
 - **Times in the viewer's own time zone** (owner request 2026-12-06), site-wide: home, Research,
