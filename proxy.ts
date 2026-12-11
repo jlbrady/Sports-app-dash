@@ -1,59 +1,65 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { GUEST_READ_ONLY } from "@/lib/security/accounts";
 import { RENEW_BELOW_MS, SESSION_COOKIE, createSessionToken, sessionCookieOptions } from "@/lib/security/session";
-import { viewerFrom } from "@/lib/security/viewer";
+import { canChange, viewerFrom } from "@/lib/security/viewer";
 
 export { isAuthorized } from "@/lib/security/viewer";
 
 /**
- * Owner gate. Off until SITE_PASSWORD is set on Vercel. Then:
+ * The sign-in wall. Off until SITE_PASSWORD is set on Vercel (local development: everything
+ * open). Then (owner decision 2026-12-11: every page and API needs sign-in; the owner account can
+ * change things, the guest account (guest / guest) can only read):
  *
- * - Reading is open (owner decision 2026-12-06: "make the entire site read only when not
- *   signed in"): anyone may GET or HEAD pages and read APIs.
- * - Every change needs the owner: any other method answers 401 (APIs) or goes to /login (pages)
- *   unless the request carries a signed login session from /login (lib/security/session.ts: 7
- *   days, or 90 days renewed on use with "Trust this device") or HTTP Basic auth with
- *   SITE_USERNAME / SITE_PASSWORD. A forced board rebuild (/api/dashboard?force=1) counts as a
- *   change, since it makes the server call every upstream at once.
+ * - Signed out: only the login page, the sign-in/out routes and robots.txt answer. Every other
+ *   page redirects to /login (303), every API answers 401, whatever the method.
+ * - Guest: may GET or HEAD every page and read API. Anything else answers 403 "Guest access is
+ *   read-only", and so does a forced board rebuild (/api/dashboard?force=1), which makes the
+ *   server call every upstream at once.
+ * - Owner: everything.
  *
- * The Paper/Live switch (app/api/live/control) checks sign-in again itself, and arming real
- * money asks for the password again regardless.
+ * Sign-in is a signed login session from /login (lib/security/session.ts: 7 days, or 90 days
+ * renewed on use with "Trust this device") or HTTP Basic auth for scripts (curl -u), checked by
+ * lib/security/viewer.ts. The Paper/Live switch (app/api/live/control) checks the owner role
+ * again itself, and arming real money asks for the owner password again regardless.
  */
-const AUTH_PATHS = new Set(["/login", "/api/auth/login", "/api/auth/logout"]);
+const OPEN_PATHS = new Set(["/login", "/api/auth/login", "/api/auth/logout", "/robots.txt"]);
 const READ_METHODS = new Set(["GET", "HEAD"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (AUTH_PATHS.has(pathname)) {
+  if (OPEN_PATHS.has(pathname)) {
     return NextResponse.next();
   }
+  const isApi = pathname.startsWith("/api/");
 
   const viewer = await viewerFrom(request.cookies.get(SESSION_COOKIE)?.value, request.headers.get("authorization"));
-  if (viewer.signedIn) {
-    const response = NextResponse.next();
-    // Sliding renewal: a trusted device in use never reaches its 90-day expiry.
-    if (viewer.via === "session" && viewer.session.trusted && viewer.session.expiresAt - Date.now() < RENEW_BELOW_MS) {
-      const renewed = await createSessionToken(true);
-      if (renewed) response.cookies.set(SESSION_COOKIE, renewed.token, sessionCookieOptions(renewed.session));
+  if (!viewer.signedIn) {
+    if (isApi) {
+      // No WWW-Authenticate: a page's background fetch must not pop the browser's Basic dialog.
+      return refuse("Sign in required", 401);
     }
-    return response;
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(login, 303);
   }
 
   const forcedRebuild = pathname === "/api/dashboard" && request.nextUrl.searchParams.get("force") === "1";
-  if (READ_METHODS.has(request.method) && !forcedRebuild) {
-    return NextResponse.next();
+  if (!canChange(viewer) && (!READ_METHODS.has(request.method) || forcedRebuild)) {
+    return refuse(GUEST_READ_ONLY, 403);
   }
 
-  if (pathname.startsWith("/api/")) {
-    // No WWW-Authenticate: a page's background fetch must not pop the browser's Basic dialog.
-    return NextResponse.json(
-      { ok: false, error: "Sign in to change anything" },
-      { status: 401, headers: { "cache-control": "no-store" } }
-    );
+  const response = NextResponse.next();
+  // Sliding renewal: a trusted device in use never reaches its 90-day expiry. Keeps the role.
+  if (viewer.via === "session" && viewer.session.trusted && viewer.session.expiresAt - Date.now() < RENEW_BELOW_MS) {
+    const renewed = await createSessionToken(viewer.role, true);
+    if (renewed) response.cookies.set(SESSION_COOKIE, renewed.token, sessionCookieOptions(renewed.session));
   }
-  const login = new URL("/login", request.url);
-  login.searchParams.set("next", pathname);
-  return NextResponse.redirect(login, 303);
+  return response;
+}
+
+function refuse(error: string, status: 401 | 403) {
+  return NextResponse.json({ ok: false, error }, { status, headers: { "cache-control": "no-store" } });
 }
 
 export const config = {

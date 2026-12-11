@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/live/control/route";
 import { GET } from "@/app/api/live/status/route";
 import { resetPasswordAttempts } from "@/lib/live/auth";
+import { SESSION_COOKIE, createSessionToken } from "@/lib/security/session";
 
 import { armedStatus, liveStatus } from "./live-fixtures";
 
@@ -48,24 +49,62 @@ afterEach(() => {
   delete process.env.RESEARCH_API_TOKEN;
 });
 
-describe("POST /api/live/control: visitors (site readable without sign-in)", () => {
-  const VISITOR = { origin: ORIGIN, host: "sillysportsdash.com" };
+describe("POST /api/live/control: signed out (owner decision 2026-12-11: every page and API needs sign-in)", () => {
+  const SIGNED_OUT = { origin: ORIGIN, host: "sillysportsdash.com" };
 
-  it("refuses a visitor's switch in either direction without calling the backend", async () => {
+  it("refuses the switch in either direction without calling the backend", async () => {
     const fetchMock = backendReturns(200, liveStatus());
     for (const body of [{ mode: "paper" }, { mode: "live", password: "owner-pw", confirm: true }, { book: "novig", on: false }]) {
-      const response = await control(body, VISITOR);
+      const response = await control(body, SIGNED_OUT);
       expect(response.status).toBe(401);
-      expect((await response.json()).error).toBe("Sign in to change anything");
+      expect((await response.json()).error).toBe("Sign in required");
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("refuses a wrong Basic password as a visitor", async () => {
+  it("refuses a wrong Basic password", async () => {
     const fetchMock = backendReturns(200, liveStatus());
-    const response = await control({ mode: "paper" }, { ...VISITOR, authorization: `Basic ${btoa("owner:nope")}` });
+    const response = await control({ mode: "paper" }, { ...SIGNED_OUT, authorization: `Basic ${btoa("owner:nope")}` });
     expect(response.status).toBe(401);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/live/control: the guest account can only read", () => {
+  const ARM = { mode: "live", password: "owner-pw", confirm: true };
+  const BOOK_ON = { book: "novig", on: true, password: "owner-pw", confirm: true };
+
+  it.each([
+    ["Basic auth", { origin: ORIGIN, host: "sillysportsdash.com", authorization: `Basic ${btoa("guest:guest")}` }],
+    ["a session", null]
+  ])("refuses a guest by %s: arm, disarm and book switches, without calling the backend", async (_name, given) => {
+    const headers =
+      given ?? {
+        origin: ORIGIN,
+        host: "sillysportsdash.com",
+        cookie: `${SESSION_COOKIE}=${(await createSessionToken("guest", true))!.token}`
+      };
+    const fetchMock = backendReturns(200, armedStatus());
+    for (const body of [ARM, { mode: "paper" }, BOOK_ON, { book: "novig", on: false }]) {
+      const response = await control(body, headers);
+      expect(response.status, JSON.stringify(body)).toBe(403);
+      expect((await response.json()).error).toBe("Guest access is read-only");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("a guest's attempts never touch the owner's password lockout", async () => {
+    const guest = { origin: ORIGIN, host: "sillysportsdash.com", authorization: `Basic ${btoa("guest:guest")}` };
+    backendReturns(200, armedStatus());
+    for (let i = 0; i < 6; i += 1) await control({ ...ARM, password: "nope" }, guest);
+    expect((await control(ARM)).status).toBe(200);
+  });
+
+  it("the owner's session flow is unchanged", async () => {
+    const owner = { origin: ORIGIN, host: "sillysportsdash.com", cookie: `${SESSION_COOKIE}=${(await createSessionToken("owner", true))!.token}` };
+    backendReturns(200, armedStatus());
+    expect((await control(ARM, owner)).status).toBe(200);
+    expect((await control({ mode: "paper" }, owner)).status).toBe(200);
   });
 });
 

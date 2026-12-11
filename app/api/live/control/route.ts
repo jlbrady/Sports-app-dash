@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { isSameOrigin, verifySitePassword } from "@/lib/live/auth";
 import { LIVE_BOOKS, LiveBackendError, setLiveArmed, setLiveBook, type LiveBook } from "@/lib/live/backend";
 import type { LiveStatusDto, LiveStatusResponse } from "@/lib/live/types";
-import { viewerOfRequest } from "@/lib/security/viewer";
+import { GUEST_READ_ONLY } from "@/lib/security/accounts";
+import { canChange, viewerOfRequest } from "@/lib/security/viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,11 @@ const WRONG_PASSWORD_DELAY_MS = 750;
  *                                                           -> that book may get real money
  *   { "book": "novig", "on": false }                        -> that book gets none (no password)
  *
- * Same-origin and signed-in only (the site is readable by anyone, owner decision 2026-12-06;
- * proxy.ts refuses a visitor's POST first, and this repeats it so the switch never depends on
- * the gate alone). Turning OFF needs nothing more than that, as before. ON requires the site password (SITE_PASSWORD) and an explicit confirm;
+ * Same-origin and owner only (owner decision 2026-12-11: every page and API needs sign-in; the
+ * owner account can change things, the guest account can only read). proxy.ts refuses a
+ * signed-out or guest POST first, and this repeats it so the switch never depends on the gate
+ * alone: a guest gets 403 in either direction. Turning OFF needs nothing more than the owner's
+ * sign-in, as before. ON requires the site password (SITE_PASSWORD) and an explicit confirm;
  * the backend then also requires its control token and a ready executor. This route never
  * talks to a venue: it flips the backend's arm switch, and the backend's executor trades.
  */
@@ -29,8 +32,12 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return json({ ok: false, error: "cross-site request refused" }, 403);
   }
-  if (!(await viewerOfRequest(request)).signedIn) {
-    return json({ ok: false, error: "Sign in to change anything" }, 401);
+  const viewer = await viewerOfRequest(request);
+  if (!viewer.signedIn) {
+    return json({ ok: false, error: "Sign in required" }, 401);
+  }
+  if (!canChange(viewer)) {
+    return json({ ok: false, error: GUEST_READ_ONLY }, 403);
   }
   let body: Record<string, unknown>;
   try {

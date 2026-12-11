@@ -7,7 +7,9 @@ import {
   resetPasswordAttempts,
   verifySitePassword
 } from "@/lib/live/auth";
+import { POST as login } from "@/app/api/auth/login/route";
 import { constantTimeEqual } from "@/lib/security/constant-time";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/security/session";
 
 describe("site password check for real money", () => {
   beforeEach(() => resetPasswordAttempts());
@@ -94,4 +96,77 @@ describe("constant-time comparison", () => {
     expect(constantTimeEqual("", "")).toBe(true);
     expect(constantTimeEqual("é", "e")).toBe(false);
   });
+});
+
+/**
+ * Sign-in and the lockout (owner decision 2026-12-11: owner + guest accounts). The lockout
+ * counter is shared by everyone, and the guest password is public, so wrong guest attempts
+ * never count toward it and a guest sign-in never resets it.
+ */
+describe("sign-in: owner and guest", () => {
+  const ORIGIN = "https://example.test";
+  const signIn = (username: string, password: string, trust = false) =>
+    login(
+      new Request(`${ORIGIN}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN, host: "example.test" },
+        body: JSON.stringify({ username, password, trust, next: "/research" })
+      })
+    );
+  const roleOf = async (response: Response) => {
+    const token = (response.headers.get("set-cookie") ?? "").match(new RegExp(`${SESSION_COOKIE}=([^;]*)`))?.[1];
+    return (await verifySessionToken(token))?.role ?? null;
+  };
+
+  beforeEach(() => {
+    process.env.SITE_PASSWORD = "owner-pw";
+    resetPasswordAttempts();
+  });
+  afterEach(() => {
+    delete process.env.SITE_PASSWORD;
+    delete process.env.SITE_USERNAME;
+    resetPasswordAttempts();
+  });
+
+  it("gives each account its own role", async () => {
+    const owner = await signIn("owner", "owner-pw", true);
+    expect(owner.status).toBe(200);
+    expect(await roleOf(owner)).toBe("owner");
+    const guest = await signIn("guest", "guest");
+    expect(guest.status).toBe(200);
+    expect(await guest.json()).toEqual({ ok: true, next: "/research" });
+    expect(await roleOf(guest)).toBe("guest");
+    // Usernames are trimmed; the guest's is not case-sensitive.
+    expect(await roleOf(await signIn(" Guest ", "guest"))).toBe("guest");
+  });
+
+  it("refuses the guest password for the owner and the owner password for the guest", async () => {
+    expect((await signIn("owner", "guest")).status).toBe(401);
+    expect((await signIn("guest", "owner-pw")).status).toBe(401);
+  }, 10_000);
+
+  it("never lets wrong guest attempts lock the owner out", async () => {
+    await Promise.all(Array.from({ length: MAX_FAILED_ATTEMPTS * 2 }, () => signIn("guest", "wrong")));
+    const owner = await signIn("owner", "owner-pw");
+    expect(owner.status).toBe(200);
+    expect(await roleOf(owner)).toBe("owner");
+    // ...nor the real-money password re-entry, which shares the owner's counter.
+    expect(verifySitePassword("owner-pw")).toBe("ok");
+  }, 10_000);
+
+  it("still locks after 5 wrong owner attempts, and a guest sign-in does not reset that", async () => {
+    await Promise.all(Array.from({ length: MAX_FAILED_ATTEMPTS - 1 }, () => signIn("owner", "wrong")));
+    expect((await signIn("guest", "guest")).status).toBe(200); // must not clear the 4 failures
+    expect((await signIn("owner", "wrong")).status).toBe(401); // the 5th
+    expect((await signIn("owner", "owner-pw")).status).toBe(429);
+    // The guest can still sign in while the owner is locked out.
+    expect((await signIn("guest", "guest")).status).toBe(200);
+  }, 10_000);
+
+  it("turns the guest off when SITE_USERNAME is 'guest'", async () => {
+    process.env.SITE_USERNAME = "guest";
+    expect((await signIn("guest", "guest")).status).toBe(401);
+    const owner = await signIn("guest", "owner-pw");
+    expect(await roleOf(owner)).toBe("owner");
+  }, 10_000);
 });

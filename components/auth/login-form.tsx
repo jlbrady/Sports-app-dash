@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { BrandMark } from "@/components/brand-mark";
 
 export function LoginForm({ next }: { next: string }) {
-  const [username, setUsername] = useState("owner");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [trust, setTrust] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,13 +44,14 @@ export function LoginForm({ next }: { next: string }) {
                 Sign in
               </Typography>
               <Typography color="text.secondary" variant="body2">
-                SillySportsDash is owner-only.
+                Sign in to see SillySportsDash.
               </Typography>
             </Box>
           </Stack>
           {error ? <Alert severity="error">{error}</Alert> : null}
           <TextField
             autoComplete="username"
+            autoFocus
             label="Username"
             name="username"
             onChange={(e) => setUsername(e.target.value)}
@@ -60,7 +61,6 @@ export function LoginForm({ next }: { next: string }) {
           />
           <TextField
             autoComplete="current-password"
-            autoFocus
             label="Password"
             name="password"
             onChange={(e) => setPassword(e.target.value)}
@@ -79,11 +79,11 @@ export function LoginForm({ next }: { next: string }) {
               </Box>
             }
           />
-          <Button disabled={busy || !password} size="large" startIcon={<LockRoundedIcon />} type="submit" variant="contained">
+          <Button disabled={busy || !username.trim() || !password} size="large" startIcon={<LockRoundedIcon />} type="submit" variant="contained">
             {busy ? "Signing in…" : "Sign in"}
           </Button>
           <Typography color="text.secondary" variant="caption">
-            Turning real money on always asks for the password again.
+            Turning real money on always asks for the owner password again.
           </Typography>
         </Stack>
       </Paper>

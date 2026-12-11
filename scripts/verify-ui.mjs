@@ -20,8 +20,10 @@
  *   PROBE_WIDTH     Viewport width (default 1440)   PROBE_HEIGHT (default 1000)
  *   PROBE_HOLD_MS   Settle time after navigation (default 3500)
  *   PROBE_MOBILE    "1" to emulate a mobile viewport
- *   PROBE_BASIC_AUTH "user:password" when the owner gate (SITE_PASSWORD) is on; the
- *                   "live-toggle" scenario also types the password part into the arm dialog
+ *   PROBE_BASIC_AUTH "user:password", required when SITE_PASSWORD is set (owner decision
+ *                   2026-12-11: every page and API needs sign-in; signed out, every route
+ *                   lands on /login). "guest:guest" reads everything; "live-toggle" needs the
+ *                   owner and also types the password part into the arm dialog
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

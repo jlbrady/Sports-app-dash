@@ -25,6 +25,10 @@ export function resetPasswordAttempts() {
 }
 
 /**
+ * The owner's counter only (owner decision 2026-12-11 added a guest account): the login route
+ * never calls this for the username "guest", whose password is public, so strangers mistyping
+ * it can neither lock the owner out nor, by signing in, clear the owner's failures.
+ *
  * Compare a candidate with `SITE_PASSWORD`. Without a configured site password real money
  * cannot be armed at all. Repeated wrong guesses lock this instance for `FAILURE_WINDOW_MS`
  * (per serverless instance; the owner gate in front already requires the password too).

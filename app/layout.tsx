@@ -8,7 +8,7 @@ import { AppThemeProvider } from "@/components/app-theme-provider";
 import { AppHeader } from "@/components/app-header";
 import { TimeZoneProvider } from "@/components/time-zone";
 import { ViewerProvider } from "@/components/viewer";
-import { isSignedIn } from "@/lib/security/viewer";
+import { viewerRole } from "@/lib/security/viewer";
 import { getViewerZone } from "@/lib/time-zone-server";
 import "./globals.css";
 
@@ -34,13 +34,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: ReactNode;
 }>) {
-  const [signedIn, zone] = await Promise.all([isSignedIn(), getViewerZone()]);
+  const [role, zone] = await Promise.all([viewerRole(), getViewerZone()]);
   return (
     <html lang="en" className={`${bodyFont.variable} ${monoFont.variable}`}>
       <body>
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <AppThemeProvider>
-            <ViewerProvider signedIn={signedIn}>
+            <ViewerProvider role={role}>
               <TimeZoneProvider zone={zone}>
                 <AppHeader />
                 {children}
